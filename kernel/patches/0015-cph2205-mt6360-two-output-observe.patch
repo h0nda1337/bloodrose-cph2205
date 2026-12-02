@@ -1,0 +1,541 @@
+diff --git a/drivers/mfd/mt6360-core.c b/drivers/mfd/mt6360-core.c
+--- a/drivers/mfd/mt6360-core.c
++++ b/drivers/mfd/mt6360-core.c
+@@ -11,6 +11,8 @@
+ #include <linux/interrupt.h>
+ #include <linux/kernel.h>
+ #include <linux/mfd/core.h>
++#include <linux/mfd/mt6360-observe.h>
++#include <linux/of.h>
+ #include <linux/module.h>
+ #include <linux/regmap.h>
+ #include <linux/slab.h>
+@@ -30,6 +32,9 @@
+ 	struct regmap_irq_chip_data *irq_data;
+ 	unsigned int chip_rev;
+ 	u8 crc8_tbl[CRC8_TABLE_SIZE];
++	bool observe_only;
++	atomic_t observe_reads;
++	atomic_t observe_denied_writes;
+ };
+ 
+ #define MT6360_TCPC_SLAVEID		0x4E
+@@ -410,6 +415,10 @@
+ 	u8 crc;
+ 	int ret;
+ 
++	if (ddata->observe_only &&
++	    !bloodrose_mt6360_read_allowed(bank, reg_addr, val_size))
++		return -EPERM;
++
+ 	if (bank >= MT6360_SLAVE_MAX)
+ 		return -EINVAL;
+ 
+@@ -429,6 +438,9 @@
+ 
+ 	buf[0] = I2C_ADDR_XLATE_8BIT(i2c->addr, I2C_SMBUS_READ);
+ 	buf[1] = reg_addr;
++
++	if (ddata->observe_only)
++		atomic_inc(&ddata->observe_reads);
+ 
+ 	ret = i2c_smbus_read_i2c_block_data(i2c, reg_addr, read_size,
+ 					    buf + MT6360_CRC_PREDATA_OFFSET);
+@@ -465,6 +477,11 @@
+ 	int write_size = val_size - MT6360_REGMAP_REG_BYTE_SIZE;
+ 	int ret;
+ 
++	if (ddata->observe_only) {
++		atomic_inc(&ddata->observe_denied_writes);
++		return -EPERM;
++	}
++
+ 	if (bank >= MT6360_SLAVE_MAX)
+ 		return -EINVAL;
+ 
+@@ -531,6 +548,87 @@
+ 	.readable_reg		= mt6360_is_readwrite_reg,
+ };
+ 
++/* Private opt-in laboratory path: no IRQ setup, no register VALUE writes.
++ * A later active implementation must translate the real GPIO descriptor with
++ * gpiod_to_irq() and request FALLING|ONESHOT before enabling IRQ demux policy.
++ * Never substitute hardware GPIO offset 3 directly for a Linux IRQ number.
++ */
++static ssize_t policy_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct mt6360_ddata *ddata = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf,
++		"profile=%s\nphase=observe-only\nirq_policy=none\n"
++		"register_value_writes=blocked\nread_allowlist=300:1,204:4,209:1,20b:1,20f:1\n"
++		"read_transactions=%d\ndenied_writes=%d\n",
++		BLOODROSE_MT6360_PROFILE, atomic_read(&ddata->observe_reads),
++		atomic_read(&ddata->observe_denied_writes));
++}
++static DEVICE_ATTR_RO(policy);
++
++static struct attribute *mt6360_observe_attrs[] = { &dev_attr_policy.attr, NULL };
++static const struct attribute_group mt6360_observe_group = {
++	.name = "bloodrose_observe", .attrs = mt6360_observe_attrs,
++};
++
++static int mt6360_observe_probe(struct i2c_client *client, struct mt6360_ddata *ddata)
++{
++	struct bloodrose_mt6360_snapshot sample = {};
++	struct mfd_cell child = { .name = BLOODROSE_MT6360_CHILD,
++		.platform_data = &sample, .pdata_size = sizeof(sample) };
++	unsigned int value;
++	int ret;
++
++	if (!IS_ENABLED(CONFIG_BLOODROSE_MT6360_OBSERVE) ||
++	    !of_machine_is_compatible("mediatek,MT6779") ||
++	    !of_property_read_bool(client->dev.of_node, BLOODROSE_MT6360_PROPERTY) ||
++	    client->addr != MT6360_PMU_SLAVEID)
++		return -ENODEV;
++	atomic_set(&ddata->observe_reads, 0);
++	atomic_set(&ddata->observe_denied_writes, 0);
++	ddata->i2c[MT6360_SLAVE_PMU] = client;
++	ddata->i2c[MT6360_SLAVE_LDO] = devm_i2c_new_dummy_device(&client->dev,
++					client->adapter, MT6360_LDO_SLAVEID);
++	if (IS_ERR(ddata->i2c[MT6360_SLAVE_LDO]))
++		return PTR_ERR(ddata->i2c[MT6360_SLAVE_LDO]);
++	crc8_populate_msb(ddata->crc8_tbl, MT6360_CRC8_POLYNOMIAL);
++	ddata->regmap = devm_regmap_init(ddata->dev, &mt6360_regmap_bus, ddata,
++					&mt6360_regmap_config);
++	if (IS_ERR(ddata->regmap))
++		return PTR_ERR(ddata->regmap);
++	ret = regmap_read(ddata->regmap, MT6360_PMU_DEV_INFO, &value);
++	if (ret)
++		return ret;
++	if (value != 0x53)
++		return -ENODEV;
++	sample.pmu_id = value;
++	ret = regmap_bulk_read(ddata->regmap, 0x204, sample.ldo_04_07, 4);
++	if (ret)
++		return ret;
++	ret = regmap_read(ddata->regmap, 0x209, &value);
++	if (ret)
++		return ret;
++	sample.ldo_09 = value;
++	ret = regmap_read(ddata->regmap, 0x20b, &value);
++	if (ret)
++		return ret;
++	sample.ldo_0b = value;
++	ret = regmap_read(ddata->regmap, 0x20f, &value);
++	if (ret)
++		return ret;
++	sample.ldo_0f = value;
++	ret = devm_device_add_group(&client->dev, &mt6360_observe_group);
++	if (ret)
++		return ret;
++	/* No IRQ resources/domain; only this private child, never generic 8 rails. */
++	ret = devm_mfd_add_devices(&client->dev, PLATFORM_DEVID_AUTO, &child, 1,
++				 NULL, 0, NULL);
++	if (!ret)
++		dev_info(&client->dev, "%s pmu=53 phase=observe-only irq=none\n",
++			 BLOODROSE_MT6360_PROFILE);
++	return ret;
++}
++
+ static int mt6360_probe(struct i2c_client *client)
+ {
+ 	struct mt6360_ddata *ddata;
+@@ -542,6 +640,14 @@
+ 
+ 	ddata->dev = &client->dev;
+ 	i2c_set_clientdata(client, ddata);
++	ddata->observe_only = of_device_is_compatible(client->dev.of_node,
++						       BLOODROSE_MT6360_COMPAT);
++	/* Lab builds on this board must never fall back to IRQ-writing normal probe. */
++	if (IS_ENABLED(CONFIG_BLOODROSE_MT6360_OBSERVE) &&
++	    of_machine_is_compatible("mediatek,MT6779") && !ddata->observe_only)
++		return -ENODEV;
++	if (ddata->observe_only)
++		return mt6360_observe_probe(client, ddata);
+ 
+ 	for (i = 0; i < MT6360_SLAVE_MAX - 1; i++) {
+ 		ddata->i2c[i] = devm_i2c_new_dummy_device(&client->dev,
+@@ -592,6 +698,9 @@
+ {
+ 	struct i2c_client *i2c = to_i2c_client(dev);
+ 
++	if (((struct mt6360_ddata *)i2c_get_clientdata(i2c))->observe_only)
++		return 0;
++
+ 	if (device_may_wakeup(dev))
+ 		enable_irq_wake(i2c->irq);
+ 
+@@ -603,6 +712,9 @@
+ 
+ 	struct i2c_client *i2c = to_i2c_client(dev);
+ 
++	if (((struct mt6360_ddata *)i2c_get_clientdata(i2c))->observe_only)
++		return 0;
++
+ 	if (device_may_wakeup(dev))
+ 		disable_irq_wake(i2c->irq);
+ 
+@@ -613,6 +725,9 @@
+ 
+ static const struct of_device_id __maybe_unused mt6360_of_id[] = {
+ 	{ .compatible = "mediatek,mt6360", },
++#if IS_ENABLED(CONFIG_BLOODROSE_MT6360_OBSERVE)
++	{ .compatible = BLOODROSE_MT6360_COMPAT, },
++#endif
+ 	{},
+ };
+ MODULE_DEVICE_TABLE(of, mt6360_of_id);
+diff --git a/drivers/regulator/Kconfig b/drivers/regulator/Kconfig
+--- a/drivers/regulator/Kconfig
++++ b/drivers/regulator/Kconfig
+@@ -869,6 +869,14 @@
+ 	  This driver supports the control of different power rails of device
+ 	  through regulator interface.
+ 
++config BLOODROSE_MT6360_OBSERVE
++	bool "BloodRose CPH2205 MT6360 two-output observation only"
++	depends on MFD_MT6360=y && OF
++	help
++	  Laboratory opt-in cached-state observation of LDO3 and LDO5 only.
++	  No IRQ, voltage/enable/mode writes, or physical VIN model.
++	  This does not provide functional SD power control.
++
+ config REGULATOR_MT6360
+ 	tristate "MT6360 SubPMIC Regulator"
+ 	depends on MFD_MT6360
+diff --git a/drivers/regulator/Makefile b/drivers/regulator/Makefile
+--- a/drivers/regulator/Makefile
++++ b/drivers/regulator/Makefile
+@@ -197,3 +197,4 @@
+ obj-$(CONFIG_REGULATOR_WM8994) += wm8994-regulator.o
+ 
+ ccflags-$(CONFIG_REGULATOR_DEBUG) += -DDEBUG
++obj-$(CONFIG_BLOODROSE_MT6360_OBSERVE) += mt6360-observe.o
+diff --git a/drivers/regulator/mt6360-observe.c b/drivers/regulator/mt6360-observe.c
+new file mode 100644
+--- /dev/null
++++ b/drivers/regulator/mt6360-observe.c
+@@ -0,0 +1,284 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * BloodRose CPH2205 MT6360 observation profile.
++ * Voltage tables: MediaTek OPPO source 235dfa346382bc864a73f37d2753cd491a072570,
++ * drivers/misc/mediatek/pmic/mt6360/ldo/mt6360_ldo_i2c.c (GPL v2).
++ * Native regulator integration follows ACK ebbf6177d5ae MT6360/core APIs.
++ * Read-only cached sample, not a functional SD power implementation.
++ */
++#include <linux/init.h>
++#include <linux/mfd/mt6360-observe.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/regulator/driver.h>
++#include <linux/regulator/machine.h>
++
++static const struct linear_range bloodrose_ldo3_ranges[] = {
++	REGULATOR_LINEAR_RANGE(1200000, 0x00, 0x09, 10000),
++	REGULATOR_LINEAR_RANGE(1300000, 0x0a, 0x10, 0),
++	REGULATOR_LINEAR_RANGE(1310000, 0x11, 0x19, 10000),
++	REGULATOR_LINEAR_RANGE(1400000, 0x1a, 0x1f, 0),
++	REGULATOR_LINEAR_RANGE(1500000, 0x20, 0x29, 10000),
++	REGULATOR_LINEAR_RANGE(1600000, 0x2a, 0x2f, 0),
++	REGULATOR_LINEAR_RANGE(1700000, 0x30, 0x39, 10000),
++	REGULATOR_LINEAR_RANGE(1800000, 0x3a, 0x40, 0),
++	REGULATOR_LINEAR_RANGE(1810000, 0x41, 0x49, 10000),
++	REGULATOR_LINEAR_RANGE(1900000, 0x4a, 0x4f, 0),
++	REGULATOR_LINEAR_RANGE(2000000, 0x50, 0x59, 10000),
++	REGULATOR_LINEAR_RANGE(2100000, 0x5a, 0x60, 0),
++	REGULATOR_LINEAR_RANGE(2110000, 0x61, 0x69, 10000),
++	REGULATOR_LINEAR_RANGE(2200000, 0x6a, 0x70, 0),
++	REGULATOR_LINEAR_RANGE(2210000, 0x71, 0x79, 10000),
++	REGULATOR_LINEAR_RANGE(2300000, 0x7a, 0x7f, 0),
++	REGULATOR_LINEAR_RANGE(2700000, 0x80, 0x89, 10000),
++	REGULATOR_LINEAR_RANGE(2800000, 0x8a, 0x90, 0),
++	REGULATOR_LINEAR_RANGE(2810000, 0x91, 0x99, 10000),
++	REGULATOR_LINEAR_RANGE(2900000, 0x9a, 0xa0, 0),
++	REGULATOR_LINEAR_RANGE(2910000, 0xa1, 0xa9, 10000),
++	REGULATOR_LINEAR_RANGE(3000000, 0xaa, 0xb0, 0),
++	REGULATOR_LINEAR_RANGE(3010000, 0xb1, 0xb9, 10000),
++	REGULATOR_LINEAR_RANGE(3100000, 0xba, 0xc0, 0),
++	REGULATOR_LINEAR_RANGE(3110000, 0xc1, 0xc9, 10000),
++	REGULATOR_LINEAR_RANGE(3200000, 0xca, 0xcf, 0),
++	REGULATOR_LINEAR_RANGE(3300000, 0xd0, 0xd9, 10000),
++	REGULATOR_LINEAR_RANGE(3400000, 0xda, 0xe0, 0),
++	REGULATOR_LINEAR_RANGE(3410000, 0xe1, 0xe9, 10000),
++	REGULATOR_LINEAR_RANGE(3500000, 0xea, 0xf0, 0),
++	REGULATOR_LINEAR_RANGE(3510000, 0xf1, 0xf9, 10000),
++	REGULATOR_LINEAR_RANGE(3600000, 0xfa, 0xff, 0),
++};
++
++static const struct linear_range bloodrose_ldo5_ranges[] = {
++	REGULATOR_LINEAR_RANGE(2700000, 0x00, 0x09, 10000),
++	REGULATOR_LINEAR_RANGE(2800000, 0x0a, 0x10, 0),
++	REGULATOR_LINEAR_RANGE(2810000, 0x11, 0x19, 10000),
++	REGULATOR_LINEAR_RANGE(2900000, 0x1a, 0x20, 0),
++	REGULATOR_LINEAR_RANGE(2910000, 0x21, 0x29, 10000),
++	REGULATOR_LINEAR_RANGE(3000000, 0x2a, 0x30, 0),
++	REGULATOR_LINEAR_RANGE(3010000, 0x31, 0x39, 10000),
++	REGULATOR_LINEAR_RANGE(3100000, 0x3a, 0x40, 0),
++	REGULATOR_LINEAR_RANGE(3110000, 0x41, 0x49, 10000),
++	REGULATOR_LINEAR_RANGE(3200000, 0x4a, 0x4f, 0),
++	REGULATOR_LINEAR_RANGE(3300000, 0x50, 0x59, 10000),
++	REGULATOR_LINEAR_RANGE(3400000, 0x5a, 0x60, 0),
++	REGULATOR_LINEAR_RANGE(3410000, 0x61, 0x69, 10000),
++	REGULATOR_LINEAR_RANGE(3500000, 0x6a, 0x70, 0),
++	REGULATOR_LINEAR_RANGE(3510000, 0x71, 0x79, 10000),
++	REGULATOR_LINEAR_RANGE(3600000, 0x7a, 0x7f, 0),
++};
++
++struct bloodrose_observe {
++	struct bloodrose_mt6360_snapshot sample;
++	struct regulator_init_data init[2];
++	unsigned int providers;
++	atomic_t denied_changes;
++};
++
++/* Non-NULL deny callbacks prevent core's uncontrollable => always_on fallback. */
++static int bloodrose_deny_change(struct regulator_dev *rdev)
++{
++	struct bloodrose_observe *obs = rdev_get_drvdata(rdev);
++
++	atomic_inc(&obs->denied_changes);
++	return -EPERM;
++}
++
++static int bloodrose_deny_value(struct regulator_dev *rdev, unsigned int value)
++{
++	return bloodrose_deny_change(rdev);
++}
++
++static unsigned int bloodrose_ctrl(struct regulator_dev *rdev)
++{
++	struct bloodrose_observe *obs = rdev_get_drvdata(rdev);
++
++	return rdev_get_id(rdev) == 3 ? obs->sample.ldo_04_07[1] : obs->sample.ldo_0b;
++}
++
++static int bloodrose_get_voltage_sel(struct regulator_dev *rdev)
++{
++	struct bloodrose_observe *obs = rdev_get_drvdata(rdev);
++
++	return rdev_get_id(rdev) == 3 ? obs->sample.ldo_09 : obs->sample.ldo_0f & 0x7f;
++}
++
++static int bloodrose_is_enabled(struct regulator_dev *rdev)
++{
++	/* OEM/F72 reports PG bit 2, distinct from software request bit 6. */
++	return !!(bloodrose_ctrl(rdev) & 0x04);
++}
++
++static unsigned int bloodrose_get_mode(struct regulator_dev *rdev)
++{
++	/* OEM/F72 actual mode [1:0], not ACK requested mode [5:4]. */
++	switch (bloodrose_ctrl(rdev) & 3) {
++	case 0: return REGULATOR_MODE_NORMAL;
++	case 2: return REGULATOR_MODE_IDLE;
++	case 3: return REGULATOR_MODE_STANDBY;
++	default: return REGULATOR_MODE_INVALID;
++	}
++}
++
++static int bloodrose_get_status(struct regulator_dev *rdev)
++{
++	return bloodrose_is_enabled(rdev) ? REGULATOR_STATUS_ON : REGULATOR_STATUS_OFF;
++}
++
++static const struct regulator_ops bloodrose_ops = {
++	.list_voltage = regulator_list_voltage_linear_range,
++	.get_voltage_sel = bloodrose_get_voltage_sel,
++	.is_enabled = bloodrose_is_enabled,
++	.get_mode = bloodrose_get_mode,
++	.get_status = bloodrose_get_status,
++	.enable = bloodrose_deny_change,
++	.disable = bloodrose_deny_change,
++	.set_voltage_sel = bloodrose_deny_value,
++	.set_mode = bloodrose_deny_value,
++};
++
++#define OBS_DESC(_id, _ranges, _count, _vreg, _mask, _ereg) { \
++	.name = "bloodrose-ldo" #_id "-observe", .id = _id, \
++	.owner = THIS_MODULE, .type = REGULATOR_VOLTAGE, .ops = &bloodrose_ops, \
++	.linear_ranges = _ranges, .n_linear_ranges = ARRAY_SIZE(_ranges), \
++	.n_voltages = _count, .vsel_reg = _vreg, .vsel_mask = _mask, \
++	.enable_reg = _ereg, .enable_mask = 0x40, .off_on_delay = 120, \
++}
++
++/* No of_match: prevents OF core reparsing apply_uV/boot/suspend properties.
++ * No supply_name: physical VIN remains explicitly unmanaged in this lab phase.
++ */
++static const struct regulator_desc bloodrose_descs[] = {
++	OBS_DESC(3, bloodrose_ldo3_ranges, 256, 0x209, 0xff, 0x205),
++	OBS_DESC(5, bloodrose_ldo5_ranges, 128, 0x20f, 0x7f, 0x20b),
++};
++
++static ssize_t snapshot_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct bloodrose_observe *obs = dev_get_drvdata(dev);
++	const struct bloodrose_mt6360_snapshot *s = &obs->sample;
++
++	return sysfs_emit(buf,
++		"profile=%s\nphase=observe-only\nsample=probe-cached\n"
++		"provider_count=%u\nldo_ids=3,5\nvalid_ops_mask=0\ndenied_changes=%d\n"
++		"auto_init=none\ninput_supplies=unmanaged\nirq_policy=none\n"
++		"pmu_id=%02x\nldo_04_07=%02x%02x%02x%02x\n"
++		"ldo_09=%02x\nldo_0b=%02x\nldo_0f=%02x\n",
++		BLOODROSE_MT6360_PROFILE, obs->providers,
++		atomic_read(&obs->denied_changes), s->pmu_id,
++		s->ldo_04_07[0], s->ldo_04_07[1], s->ldo_04_07[2], s->ldo_04_07[3],
++		s->ldo_09, s->ldo_0b, s->ldo_0f);
++}
++static DEVICE_ATTR_RO(snapshot);
++
++static struct attribute *bloodrose_attrs[] = { &dev_attr_snapshot.attr, NULL };
++static const struct attribute_group bloodrose_group = {
++	.name = "bloodrose_observe", .attrs = bloodrose_attrs,
++};
++
++static int bloodrose_validate_nodes(struct device_node *parent, struct device_node **nodes)
++{
++	struct device_node *container, *node;
++	u32 min_uv, max_uv;
++	int index, ret = -EINVAL, count = 0;
++	const char *name;
++
++	container = of_get_child_by_name(parent, "regulators");
++	if (!container)
++		return -EINVAL;
++	for_each_available_child_of_node(container, node) {
++		if (of_node_name_eq(node, "ldo3"))
++			index = 0;
++		else if (of_node_name_eq(node, "ldo5"))
++			index = 1;
++		else
++			goto bad_node;
++		if (nodes[index] ||
++		    of_property_read_u32(node, "regulator-min-microvolt", &min_uv) ||
++		    of_property_read_u32(node, "regulator-max-microvolt", &max_uv) ||
++		    of_property_read_string(node, "regulator-name", &name))
++			goto bad_node;
++		if (min_uv != (index == 0 ? 1200000 : 2700000) || max_uv != 3600000)
++			goto bad_node;
++		nodes[index] = of_node_get(node);
++		count++;
++	}
++	if (count == 2)
++		ret = 0;
++	goto out;
++bad_node:
++	of_node_put(node);
++out:
++	of_node_put(container);
++	return ret;
++}
++
++static int bloodrose_observe_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	const struct bloodrose_mt6360_snapshot *sample = dev_get_platdata(dev);
++	struct regulator_config config = {};
++	struct device_node *nodes[2] = {};
++	struct bloodrose_observe *obs;
++	struct regulator_dev *rdev;
++	int i, ret;
++
++	if (!of_device_is_compatible(dev->parent->of_node, BLOODROSE_MT6360_COMPAT) ||
++	    !of_property_read_bool(dev->parent->of_node, BLOODROSE_MT6360_PROPERTY) ||
++	    !sample || sample->pmu_id != 0x53)
++		return -ENODEV;
++	ret = bloodrose_validate_nodes(dev->parent->of_node, nodes);
++	if (ret)
++		goto put_nodes;
++	obs = devm_kzalloc(dev, sizeof(*obs), GFP_KERNEL);
++	if (!obs) {
++		ret = -ENOMEM;
++		goto put_nodes;
++	}
++	obs->sample = *sample;
++	atomic_set(&obs->denied_changes, 0);
++	platform_set_drvdata(pdev, obs);
++	/* Provider, state and devres share the private child lifetime. OF provider
++	 * identity still comes from explicit config.of_node, not automatic parsing.
++	 */
++	config.dev = dev;
++	config.driver_data = obs;
++	for (i = 0; i < 2; i++) {
++		struct regulation_constraints *c = &obs->init[i].constraints;
++
++		/* Start from zero, never parse writable policy from the legacy DT. */
++		ret = of_property_read_string(nodes[i], "regulator-name", &c->name);
++		if (ret)
++			goto put_nodes;
++		c->min_uV = i == 0 ? 1200000 : 2700000;
++		c->max_uV = 3600000;
++		c->valid_ops_mask = 0;
++		c->apply_uV = false;
++		c->boot_on = false;
++		c->always_on = false;
++		config.init_data = &obs->init[i];
++		config.of_node = nodes[i];
++		rdev = devm_regulator_register(dev, &bloodrose_descs[i], &config);
++		if (IS_ERR(rdev)) {
++			ret = PTR_ERR(rdev);
++			goto put_nodes;
++		}
++		obs->providers++;
++	}
++	ret = devm_device_add_group(dev, &bloodrose_group);
++	if (!ret)
++		dev_info(dev, "%s providers=2 phase=observe-only sample=probe-cached irq=none\n",
++			 BLOODROSE_MT6360_PROFILE);
++put_nodes:
++	for (i = 0; i < 2; i++)
++		of_node_put(nodes[i]);
++	return ret;
++}
++
++static struct platform_driver bloodrose_observe_driver = {
++	.probe = bloodrose_observe_probe,
++	.driver = { .name = BLOODROSE_MT6360_CHILD },
++};
++module_platform_driver(bloodrose_observe_driver);
++MODULE_DESCRIPTION("BloodRose MT6360 two-output observation only");
++MODULE_LICENSE("GPL v2");
+diff --git a/include/linux/mfd/mt6360-observe.h b/include/linux/mfd/mt6360-observe.h
+new file mode 100644
+--- /dev/null
++++ b/include/linux/mfd/mt6360-observe.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Private BloodRose laboratory observation ABI; no active power policy. */
++#ifndef __LINUX_MFD_MT6360_OBSERVE_H
++#define __LINUX_MFD_MT6360_OBSERVE_H
++
++#include <linux/types.h>
++
++#define BLOODROSE_MT6360_PROFILE "BLOODROSE_MT6360_OBSERVE_V1"
++#define BLOODROSE_MT6360_COMPAT "bloodrose,cph2205-mt6360-observe"
++#define BLOODROSE_MT6360_PROPERTY "bloodrose,observe-only"
++#define BLOODROSE_MT6360_CHILD "bloodrose-mt6360-observe"
++
++/* Exactly the already physically validated fixed read protocol, captured once. */
++struct bloodrose_mt6360_snapshot {
++	u8 pmu_id;
++	u8 ldo_04_07[4];
++	u8 ldo_09;
++	u8 ldo_0b;
++	u8 ldo_0f;
++};
++
++static inline bool bloodrose_mt6360_read_allowed(unsigned int bank,
++					       unsigned int reg, size_t size)
++{
++	if (bank == 3)
++		return reg == 0 && size == 1;
++	if (bank != 2)
++		return false;
++	return (reg == 4 && size == 4) ||
++	       ((reg == 9 || reg == 0x0b || reg == 0x0f) && size == 1);
++}
++
++#endif

@@ -1,0 +1,11 @@
+{
+  "description": "Schema only. Supply the exact locally verified device identity in an ignored private file; no identity default is distributed.",
+  "type": "object",
+  "required": ["model", "serial", "host_test_only"],
+  "additionalProperties": false,
+  "properties": {
+    "model": {"const": "CPH2205"},
+    "serial": {"type": "string", "pattern": "^[A-Za-z0-9]{8,64}$"},
+    "host_test_only": {"const": false}
+  }
+}

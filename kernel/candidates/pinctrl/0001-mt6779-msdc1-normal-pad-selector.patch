@@ -1,0 +1,83 @@
+--- a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h
++++ b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h
+@@ -251,6 +251,10 @@
+ 	const struct mtk_pin_rsel	*pin_rsel;
+ 	unsigned int			npin_rsel;
+ 
++	/* Optional SoC mux prerequisites; generic MODE programming follows. */
++	int (*pinmux_set)(struct mtk_pinctrl *hw,
++			  const struct mtk_pin_desc *desc, u8 muxval);
++
+ 	/* Specific pinconfig operations */
+ 	int (*bias_disable_set)(struct mtk_pinctrl *hw,
+ 				const struct mtk_pin_desc *desc);
+--- a/drivers/pinctrl/mediatek/pinctrl-paris.c
++++ b/drivers/pinctrl/mediatek/pinctrl-paris.c
+@@ -751,6 +751,7 @@
+ 	struct mtk_pinctrl_group *grp = hw->groups + group;
+ 	const struct mtk_func_desc *desc_func;
+ 	const struct mtk_pin_desc *desc;
++	int err;
+ 	bool ret;
+ 
+ 	ret = mtk_pctrl_is_function_valid(hw, grp->pin, function);
+@@ -765,6 +766,11 @@
+ 		return -EINVAL;
+ 
+ 	desc = (const struct mtk_pin_desc *)&hw->soc->pins[grp->pin];
++	if (hw->soc->pinmux_set) {
++		err = hw->soc->pinmux_set(hw, desc, desc_func->muxval);
++		if (err)
++			return err;
++	}
+ 	mtk_hw_set_value(hw, desc, PINCTRL_PIN_REG_MODE, desc_func->muxval);
+ 
+ 	return 0;
+--- a/drivers/pinctrl/mediatek/pinctrl-mt6779.c
++++ b/drivers/pinctrl/mediatek/pinctrl-mt6779.c
+@@ -5,6 +5,8 @@
+  *
+  */
+ 
++#include <linux/errno.h>
++#include <linux/io.h>
+ #include <linux/module.h>
+ #include "pinctrl-mtk-mt6779.h"
+ #include "pinctrl-paris.h"
+@@ -740,6 +742,28 @@
+ 	.db_time   = debounce_time_mt2701,
+ };
+ 
++/* Normal MSDC1 pads only; PAD_A routing is outside this candidate. */
++static int mt6779_pinmux_set(struct mtk_pinctrl *hw,
++			     const struct mtk_pin_desc *desc, u8 muxval)
++{
++	void __iomem *reg;
++	unsigned long flags;
++	u32 value;
++
++	if (muxval != 1 || desc->number < 134 || desc->number > 139)
++		return 0;
++
++	reg = hw->base[0] + 0x600;
++	spin_lock_irqsave(&hw->lock, flags);
++	value = readl(reg);
++	writel(value & ~BIT(9), reg);
++	/* Complete and check the selector write before programming MODE. */
++	value = readl(reg);
++	spin_unlock_irqrestore(&hw->lock, flags);
++
++	return value & BIT(9) ? -EIO : 0;
++}
++
+ static const struct mtk_pin_soc mt6779_data = {
+ 	.reg_cal = mt6779_reg_cals,
+ 	.pins = mtk_pins_mt6779,
+@@ -750,6 +774,7 @@
+ 	.ies_present = true,
+ 	.base_names = mt6779_pinctrl_register_base_names,
+ 	.nbase_names = ARRAY_SIZE(mt6779_pinctrl_register_base_names),
++	.pinmux_set = mt6779_pinmux_set,
+ 	.bias_set_combo = mtk_pinconf_bias_set_combo,
+ 	.bias_get_combo = mtk_pinconf_bias_get_combo,
+ 	.drive_set = mtk_pinconf_drive_set_raw,

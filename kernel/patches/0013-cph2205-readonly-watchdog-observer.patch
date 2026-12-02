@@ -1,0 +1,118 @@
+diff --git a/drivers/soc/mediatek/Makefile b/drivers/soc/mediatek/Makefile
+index 9d3ce7878..ec648b658 100644
+--- a/drivers/soc/mediatek/Makefile
++++ b/drivers/soc/mediatek/Makefile
+@@ -7,3 +7,4 @@ obj-$(CONFIG_MTK_REGULATOR_COUPLER) += mtk-regulator-coupler.o
+ obj-$(CONFIG_MTK_MMSYS) += mtk-mmsys.o
+ obj-$(CONFIG_MTK_MMSYS) += mtk-mutex.o
+ obj-$(CONFIG_MTK_SVS) += mtk-svs.o
++obj-$(CONFIG_ARCH_MEDIATEK) += cph2205-wdt-observe.o
+diff --git a/drivers/soc/mediatek/cph2205-wdt-observe.c b/drivers/soc/mediatek/cph2205-wdt-observe.c
+new file mode 100644
+index 000000000..263650570
+--- /dev/null
++++ b/drivers/soc/mediatek/cph2205-wdt-observe.c
+@@ -0,0 +1,103 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * BloodRose CPH2205 one-shot read-only TOPRGU observation.
++ *
++ * Register offsets and EN definition follow drivers/watchdog/mtk_wdt.c:
++ * Copyright (C) 2014 Matthias Brugger <matthias.bgg@gmail.com>,
++ * based on sunxi_wdt.c, in ACK ebbf6177d5ae and OPPO 235dfa346382.
++ * OPPO drivers/misc/mediatek/aee/hangdet/aee_hangdet.c also documents
++ * read access to MODE/LENGTH: Copyright (C) 2020 MediaTek Inc.
++ * Contract report SHA256:
++ * 639e39b2371b5c3959e125cb5be7b74425b6b5dc3c557623b14f7d9a02e441c6.
++ *
++ * This is not a watchdog driver. No status acknowledgement, timeout change,
++ * reset, ping, clock/power operation or IRQ registration is performed here.
++ * LENGTH is raw reload configuration, not remaining time. MODE.EN alone
++ * cannot identify who armed/fed the watchdog or establish a reset cause.
++ */
++
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/ioport.h>
++#include <linux/kconfig.h>
++#include <linux/of.h>
++#include <linux/of_address.h>
++#include <linux/printk.h>
++#include <linux/timekeeping.h>
++#include <linux/types.h>
++
++#define CPH2205_WDT_BASE		0x10007000ULL
++#define CPH2205_WDT_SIZE		0x1000ULL
++#define CPH2205_WDT_MODE		0x00
++#define CPH2205_WDT_LENGTH	0x04
++#define CPH2205_WDT_MARKER	"BLOODROSE_WDT_RO_V1"
++
++static int __init cph2205_wdt_skip(const char *reason)
++{
++	pr_info(CPH2205_WDT_MARKER " status=skip reason=%s config_mediatek_watchdog=%u\n",
++		reason, (unsigned int)IS_ENABLED(CONFIG_MEDIATEK_WATCHDOG));
++	return 0;
++}
++
++static int __init cph2205_wdt_observe_init(void)
++{
++	struct device_node *node = NULL, *iter;
++	struct resource resource;
++	void __iomem *base;
++	u64 before, after;
++	u32 mode, length;
++
++	/*
++	 * Count all available MT6779 matches before validating the one resource.
++	 * A wrong-range duplicate must not silently select the other node.
++	 */
++	for_each_compatible_node(iter, NULL, "mediatek,mt6779-wdt") {
++		if (!of_device_is_available(iter))
++			continue;
++		if (node) {
++			of_node_put(iter);
++			of_node_put(node);
++			return cph2205_wdt_skip("ambiguous_available_nodes");
++		}
++		node = of_node_get(iter);
++	}
++	if (!node)
++		return cph2205_wdt_skip("no_available_node");
++	if (!of_device_is_compatible(node, "mediatek,mt6589-wdt")) {
++		of_node_put(node);
++		return cph2205_wdt_skip("fallback_mismatch");
++	}
++	if (of_address_to_resource(node, 0, &resource) ||
++	    resource_type(&resource) != IORESOURCE_MEM ||
++	    resource.start != CPH2205_WDT_BASE ||
++	    resource_size(&resource) != CPH2205_WDT_SIZE) {
++		of_node_put(node);
++		return cph2205_wdt_skip("resource_mismatch");
++	}
++
++	/*
++	 * Map only the validated fixed resource.
++	 * Unlike a watchdog/platform probe, of_iomap does not start or ping it.
++	 * Access under secure firmware can still fault; no fault immunity claimed.
++	 */
++	base = of_iomap(node, 0);
++	if (!base) {
++		of_node_put(node);
++		return cph2205_wdt_skip("mapping_failed");
++	}
++	before = ktime_get_ns();
++	mode = readl(base + CPH2205_WDT_MODE);
++	length = readl(base + CPH2205_WDT_LENGTH);
++	after = ktime_get_ns();
++	iounmap(base);
++	of_node_put(node);
++
++	pr_info(CPH2205_WDT_MARKER " status=observed mode_raw=%u length_raw=%u en=%u"
++		" mono_before_ns=%llu mono_after_ns=%llu"
++		" config_mediatek_watchdog=%u\n",
++		mode, length, mode & 1U, (unsigned long long)before,
++		(unsigned long long)after,
++		(unsigned int)IS_ENABLED(CONFIG_MEDIATEK_WATCHDOG));
++	return 0;
++}
++late_initcall(cph2205_wdt_observe_init);

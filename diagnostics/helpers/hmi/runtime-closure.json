@@ -1,0 +1,140 @@
+{
+  "scope": "new local standalone closure for HMI-only dlopen experiment, not package/recovery/namespace/runtime proof",
+  "provider_module": "original OPPO64gralloc.default.so",
+  "real_dependency_provider": "existing Motorola Android14Bionic/bootstrap/platform libraries; newly extracted libcutils from same donor system. No NDK link stubs in runtime.",
+  "not_a_full_vendor_VNDK31_service_configuration": true,
+  "files": {
+    "gralloc.default.so": {
+      "runtime_path": "module/gralloc.default.so",
+      "source": "target-graphics-01\\vendor\\lib64\\hw\\gralloc.default.so",
+      "bytes": 20080,
+      "sha256": "f9b387b03fd430cc6635cf87b5355a31136d683bf5c10131a438e37c1960fb6c",
+      "needed": [
+        "liblog.so",
+        "libcutils.so",
+        "libc++.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "soname": [
+        "gralloc.default.so"
+      ]
+    },
+    "liblog.so": {
+      "runtime_path": "lib64/liblog.so",
+      "source": "probe-payload\\lib64\\liblog.so",
+      "bytes": 136016,
+      "sha256": "e8e9f129a36a6c0145d08574a6b80731bdd63e38fc7d24432c85f67974c263cc",
+      "needed": [
+        "libc++.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "soname": [
+        "liblog.so"
+      ]
+    },
+    "libcutils.so": {
+      "runtime_path": "lib64/libcutils.so",
+      "source": "kernel-reference\\gralloc-hmi-diagnostic-01\\extracted\\system_a\\system\\lib64\\libcutils.so",
+      "bytes": 140616,
+      "sha256": "31f32628ef5e3e1a8d26b9393650929e042b00e51ca596aa86054a58c643a77a",
+      "needed": [
+        "liblog.so",
+        "libbase.so",
+        "libc++.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "soname": [
+        "libcutils.so"
+      ]
+    },
+    "libc++.so": {
+      "runtime_path": "lib64/libc++.so",
+      "source": "probe-payload\\lib64\\libc++.so",
+      "bytes": 819944,
+      "sha256": "fd8158583a6ada70c7ac30347c1583de8dc77f529ca7124cb3e10d593a35236c",
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "soname": [
+        "libc++.so"
+      ]
+    },
+    "libc.so": {
+      "runtime_path": "lib64/bootstrap/libc.so",
+      "source": "probe-payload\\lib64\\bootstrap\\libc.so",
+      "bytes": 1231680,
+      "sha256": "44f78e917c5b100416be2132a82e493fb7fda92e49507635b6c5f1e9b0b073af",
+      "needed": [
+        "ld-android.so",
+        "libdl.so"
+      ],
+      "soname": [
+        "libc.so"
+      ]
+    },
+    "libm.so": {
+      "runtime_path": "lib64/bootstrap/libm.so",
+      "source": "probe-payload\\lib64\\bootstrap\\libm.so",
+      "bytes": 331656,
+      "sha256": "ff780dcc9008e05eefb5a2b11cf2277c25a5a30b55070a3984626dbb75d96de9",
+      "needed": [
+        "libc.so"
+      ],
+      "soname": [
+        "libm.so"
+      ]
+    },
+    "libdl.so": {
+      "runtime_path": "lib64/bootstrap/libdl.so",
+      "source": "probe-payload\\lib64\\bootstrap\\libdl.so",
+      "bytes": 136608,
+      "sha256": "26bc3f69c2e51373c44bfee4c22451d2e12dab3cae5e61af361e2eb72141e763",
+      "needed": [
+        "ld-android.so"
+      ],
+      "soname": [
+        "libdl.so"
+      ]
+    },
+    "libbase.so": {
+      "runtime_path": "lib64/libbase.so",
+      "source": "probe-payload\\lib64\\libbase.so",
+      "bytes": 337400,
+      "sha256": "188a33ecdc02576493364d1ede322f4e54045210e0deeac089991eff05150b47",
+      "needed": [
+        "liblog.so",
+        "libc++.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "soname": [
+        "libbase.so"
+      ]
+    },
+    "linker64": {
+      "runtime_path": "bin/linker64",
+      "source": "probe-payload/bin/linker64",
+      "bytes": 2052376,
+      "sha256": "e8f52fbe91d5fb71b964bafe6d821ba4ed9903cead5a271ee2656ee67a2f188e",
+      "needed": [],
+      "soname": [
+        "ld-android.so"
+      ]
+    }
+  },
+  "total_bytes": 5206376,
+  "closure_complete_for_DT_NEEDED": true,
+  "ld_android_provider": "actual bootstrap linker64 SONAMEld-android.so; separately extracted stub excluded",
+  "runtime_symbol_versions_and_RTLD_NOW": "pending actual Bionic execution; static symbol/version audit performed separately",
+  "no_donor_code_executed": true,
+  "no_hardware_or_phone_operations": true
+}

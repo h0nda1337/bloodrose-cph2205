@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "profile": "kernel8-passive-mt6360-observation",
+  "upstream_repository": "https://android.googlesource.com/kernel/common",
+  "base_commit": "ebbf6177d5ae521e9902af2816ef56ff366bccfa",
+  "expected_source_tree": "f4b2e0e4e29b0c72a58e8dc1910190c12a354ca9",
+  "expected_release": "6.6.89-cph2205-lab-gebbf6177d5ae-dirty",
+  "build_version": 8,
+  "patches": [
+    {
+      "order": 1,
+      "path": "patches/0001-ubsan-location.patch",
+      "original_name": "ubsan-location.patch",
+      "bytes": 630,
+      "sha256": "50a12035fafc64427c384ed14c8354a2515aa29bb5f3cbf1ab903be5e4956cc1",
+      "expected_tree_after": "55b5471cd6db93686e82e093161501c1f7e35139"
+    },
+    {
+      "order": 2,
+      "path": "patches/0002-mt6779-infra-clock-capacity.patch",
+      "original_name": "mt6779-infra-clock-capacity.patch",
+      "bytes": 1389,
+      "sha256": "e42ea236fd84f5c1f8dbafe2cdeb14aad31f4026b67c867084c45d440591c875",
+      "expected_tree_after": "34668ad6de0dd17ee486c5bfb8dc59eccd7efb8b"
+    },
+    {
+      "order": 3,
+      "path": "patches/0003-mt6779-eint-banks.patch",
+      "original_name": "mt6779-eint-banks.patch",
+      "bytes": 867,
+      "sha256": "0eb0ad634a4b4028a4ecb2fd9697448c2a09b336ba5419a49217f13631535744",
+      "expected_tree_after": "9cb8b6d83da03b729b5eddd9fc6832b1c9c79590"
+    },
+    {
+      "order": 4,
+      "path": "patches/0004-mt6779-ufs-half-hw-refclk.patch",
+      "original_name": "mt6779-ufs-half-hw-refclk.patch",
+      "bytes": 2017,
+      "sha256": "7d09eb3a05f97e7a343bca2f4baa36e41fa5b0617aac1a00aac23c5a7ee8148d",
+      "expected_tree_after": "9755d1086dd4b10a383d7078a5db06c68dfc32a8"
+    },
+    {
+      "order": 5,
+      "path": "patches/0005-mt6779-ufs-reset-log.patch",
+      "original_name": "mt6779-ufs-reset-log.patch",
+      "bytes": 1144,
+      "sha256": "15ac2a74e168df7e48e74acbd7ba45c8747b46a731fe9308c39108dc5a869366",
+      "expected_tree_after": "350733c3e0456f869393081f095cc3ebbd9e2a41"
+    },
+    {
+      "order": 6,
+      "path": "patches/0006-mt6779-usb2-clock-status.patch",
+      "original_name": "mt6779-usb2-clock-status.patch",
+      "bytes": 1722,
+      "sha256": "6547758d3201fa54614612ba2aebc9af8b653b7b8fa56cad28a21047273e0be2",
+      "expected_tree_after": "9d29dd348dd017e665ba37bd237c74f41c3ee71f"
+    },
+    {
+      "order": 7,
+      "path": "patches/0007-mt6779-usb-peripheral-vbus.patch",
+      "original_name": "mt6779-usb-peripheral-vbus.patch",
+      "bytes": 2409,
+      "sha256": "632263514efae02581761c8229467efc1c61cfff2e9f7100216882eac5201158",
+      "expected_tree_after": "a81193345f71f333f1a329951764fa987c5c59db"
+    },
+    {
+      "order": 8,
+      "path": "patches/0008-cph2205-lkfb-kbuild.patch",
+      "original_name": "cph2205-lkfb-kbuild.patch",
+      "bytes": 463,
+      "sha256": "8f4b3f312867366171cf40cce7b386ef640c064c4bdfc9c728ee1d61c91b9401",
+      "expected_tree_after": "3a33ef1ad49100a57651d4f8a0c022f85a085e2e"
+    },
+    {
+      "order": 9,
+      "path": "patches/0009-mt67xx-secure-rng.patch",
+      "original_name": "0001-mt67xx-secure-rng.patch",
+      "bytes": 4836,
+      "sha256": "67ef7265e2796f10e02ab049fc68c4991711a6f546402bfa9738779c1c8d24ce",
+      "expected_tree_after": "08c956f7551346540d5feb03d2c49773a0984fd0"
+    },
+    {
+      "order": 10,
+      "path": "patches/0010-mt6779-native-i2c-transport.patch",
+      "original_name": "0001-mt6779-native-i2c-transport.patch",
+      "bytes": 24552,
+      "sha256": "8a393692220a56995b9318896e142539a8e0b21ab14d25b3a8f9df2ee0582c89",
+      "expected_tree_after": "5ca01c3f5f2ff600af81a9134ebe8074e23e6111"
+    },
+    {
+      "order": 11,
+      "path": "patches/0011-mt6779-i2c-clock-diagnostics.patch",
+      "original_name": "0011-mt6779-i2c-clock-diagnostics.patch",
+      "bytes": 3369,
+      "sha256": "70a0484b24751df49153812e8cd9337523c7578e7d663daaca6f84206d014aa1",
+      "expected_tree_after": "cfc777e2354246f6532c58bd8cd18fcaccaae0a2"
+    },
+    {
+      "order": 12,
+      "path": "patches/0012-mt6779-unique-clk13m-factor.patch",
+      "original_name": "0012-mt6779-unique-clk13m-factor.patch",
+      "bytes": 633,
+      "sha256": "89b85381e0c22474198a167bf0846ab7cadb9d29eebc767904260e47e5231350",
+      "expected_tree_after": "8fc21185252bf3e46b01d820ee6921b98ef58c85"
+    },
+    {
+      "order": 13,
+      "path": "patches/0013-cph2205-readonly-watchdog-observer.patch",
+      "original_name": "0013-cph2205-readonly-watchdog-observer.patch",
+      "bytes": 4155,
+      "sha256": "9d74cd30d92265fd9b72442e8ac78254a2169b5cd2ec126f7a722c8c7dda479a",
+      "expected_tree_after": "67b9bdf1f0e5c6dc24c678aa18e48085319ee123"
+    },
+    {
+      "order": 14,
+      "path": "patches/0014-cph2205-optin-hold-unclaimed-mt6359-regulators.patch",
+      "original_name": "0014-cph2205-optin-hold-unclaimed-mt6359-regulators.patch",
+      "bytes": 2297,
+      "sha256": "4c5201c190ea23ff68fc7e33bc5fee5d4a98255e8b15d8da78c6bbb4698cdb3c",
+      "expected_tree_after": "539848a1ae5e62d8985a97c407d0580f95167386"
+    },
+    {
+      "order": 15,
+      "path": "patches/0015-cph2205-mt6360-two-output-observe.patch",
+      "original_name": "0015-cph2205-mt6360-two-output-observe.patch",
+      "bytes": 18691,
+      "sha256": "1b0f9ebc44baee2b01b90ccfa4e54648ecc6f1bd0e34d37f3bc02ee288a95d9f",
+      "expected_tree_after": "f4b2e0e4e29b0c72a58e8dc1910190c12a354ca9"
+    }
+  ],
+  "external_sources": [
+    {
+      "path": "sources/drivers/video/fbdev/cph2205-lkfb.c",
+      "destination": "drivers/video/fbdev/cph2205-lkfb.c",
+      "after_patch": 8,
+      "git_mode": "100644",
+      "sha256": "c8544c0a0ff4c7b4ffee8565423c4d5ee3911d7645a09aae33a64219b7cab010",
+      "bytes": 2404,
+      "SPDX": "GPL-2.0-only"
+    }
+  ],
+  "config": {
+    "path": "configs/cph2205-kernel8.config",
+    "bytes": 219703,
+    "sha256": "2438857340e88539b0cdbcf7ad7163008445a57d981bfc784c903b323446c1bd"
+  },
+  "toolchain": {
+    "clang_lld": "19.1.7",
+    "clang_version_text": "Debian clang version 19.1.7 (3+b1)",
+    "pahole": "v1.30"
+  },
+  "reference_Image_sha256": "666f58de9ba8766d0f58a7a81ee80aacb6c3213304105f8db845959dc736cb96",
+  "reference_Image_included": false,
+  "bit_identical_Image_rebuild_claimed": false,
+  "status": {
+    "kernel8_recovery_boot_tested": true,
+    "MT6360_phase": "passive cached observation",
+    "MMC_enabled_in_profile": false,
+    "native_power_or_IRQ_control_validated": false,
+    "Android_UI_booted": false
+  }
+}

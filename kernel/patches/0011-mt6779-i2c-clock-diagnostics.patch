@@ -1,0 +1,92 @@
+--- a/drivers/i2c/busses/i2c-mt65xx.c
++++ b/drivers/i2c/busses/i2c-mt65xx.c
+@@ -757,6 +757,46 @@
+ static LIST_HEAD(mt6779_i2c_quarantine_list);
+ static DEFINE_MUTEX(mt6779_i2c_quarantine_lock);
+ 
++/* Diagnostic-only: report CCF observations; never set or enable a clock.
++ * clk_get_parent() in this ACK returns a borrowed cached-parent handle.
++ * Eight levels bound the walk, including all declared MT6779 I2C parents.
++ */
++static void mt6779_i2c_trace_clock_chain(struct mtk_i2c *i2c, struct clk *clock)
++{
++	struct clk *parent;
++	unsigned int depth;
++
++	for (depth = 0; depth < 8 && !IS_ERR_OR_NULL(clock); depth++) {
++		parent = clk_get_parent(clock);
++		if (IS_ERR(parent)) {
++			dev_info(i2c->dev,
++				 "mt6779-clk phase=probe depth=%u name=%pC parent_errno=%ld\n",
++				 depth, clock, PTR_ERR(parent));
++			return;
++		}
++		dev_info(i2c->dev,
++			 "mt6779-clk phase=probe depth=%u name=%pC rate_hz=%lu cached_parent=%pC\n",
++			 depth, clock, clk_get_rate(clock), parent);
++		if (parent == clock)
++			return;
++		clock = parent;
++	}
++	if (!IS_ERR_OR_NULL(clock))
++		dev_info(i2c->dev, "mt6779-clk phase=probe depth_limit=8\n");
++}
++
++static void mt6779_i2c_trace_timing(struct mtk_i2c *i2c, const char *phase,
++				    unsigned long parent_rate, int ret)
++{
++	unsigned int calc_parent = parent_rate;
++	unsigned int divider = i2c->clk_src_div;
++
++	dev_info(i2c->dev,
++		 "mt6779-timing phase=%s parent_rate_hz=%lu calc_parent_hz=%u source_hz=%u speed_hz=%u divider=%u hs_only=%u ret=%d\n",
++		 phase, parent_rate, calc_parent, divider ? calc_parent / divider : 0,
++		 i2c->speed_hz, divider, i2c->mt6779->hs_only, ret);
++}
++
+ static bool mt6779_i2c_is_quarantined(struct device *dev)
+ {
+ 	struct mt6779_i2c_buffer *entry;
+@@ -938,6 +978,7 @@
+ 	struct mt6779_i2c_native *native = i2c->mt6779;
+ 	struct mt6779_i2c_buffer *buffer = native->buffer;
+ 	struct mt6779_i2c_timing timing;
++	unsigned long parent_rate;
+ 	struct i2c_msg *tx = NULL, *rx = NULL;
+ 	unsigned int tx_len = 0, rx_len = 0, i;
+ 	u16 control, address, irq_mask;
+@@ -972,9 +1013,10 @@
+ 	if (rx)
+ 		rx_len = rx->len;
+ 	/* The stock driver recalculates after acquiring clocks on every transfer. */
+-	ret = mt6779_i2c_calculate_timing(
+-		clk_get_rate(i2c->clocks[I2C_MT65XX_CLK_MAIN].clk), i2c->clk_src_div,
++	parent_rate = clk_get_rate(i2c->clocks[I2C_MT65XX_CLK_MAIN].clk);
++	ret = mt6779_i2c_calculate_timing(parent_rate, i2c->clk_src_div,
+ 		i2c->speed_hz, native->hs_only, &timing);
++	mt6779_i2c_trace_timing(i2c, "transfer", parent_rate, ret);
+ 	if (ret)
+ 		return ret;
+ 	native->timing = timing;
+@@ -1931,6 +1973,7 @@
+ 	int ret = 0;
+ 	struct mtk_i2c *i2c;
+ 	int i, irq, speed_clk;
++	unsigned long parent_rate;
+ 	struct resource *control_resource, *dma_resource;
+ 
+ 	i2c = devm_kzalloc(&pdev->dev, sizeof(*i2c), GFP_KERNEL);
+@@ -2024,7 +2067,12 @@
+ 	strscpy(i2c->adap.name, i2c->dev_comp->native_mt6779 ? "i2c-mt6779" :
+ 		I2C_DRV_NAME, sizeof(i2c->adap.name));
+ 
+-	ret = mtk_i2c_set_speed(i2c, clk_get_rate(i2c->clocks[speed_clk].clk));
++	parent_rate = clk_get_rate(i2c->clocks[speed_clk].clk);
++	ret = mtk_i2c_set_speed(i2c, parent_rate);
++	if (i2c->dev_comp->native_mt6779) {
++		mt6779_i2c_trace_timing(i2c, "probe", parent_rate, ret);
++		mt6779_i2c_trace_clock_chain(i2c, i2c->clocks[speed_clk].clk);
++	}
+ 	if (ret) {
+ 		dev_err(&pdev->dev, "Failed to set the speed.\n");
+ 		return -EINVAL;

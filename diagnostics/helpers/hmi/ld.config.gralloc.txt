@@ -1,0 +1,7 @@
+# Candidate-specific namespace proposal; NOT installed into any init/ramdisk.
+dir.gralloc_hmi=/payload/gralloc-hmi
+
+[gralloc_hmi]
+namespace.default.isolated=true
+namespace.default.search.paths=/payload/gralloc-hmi/lib64/bootstrap:/payload/gralloc-hmi/lib64
+namespace.default.permitted.paths=/payload/gralloc-hmi

@@ -1,0 +1,33 @@
+# Local identity, device material and generated artifacts are never source inputs
+# for a public commit.
+/local/
+/private/
+**/private/
+/build/
+/out/
+/work/
+/downloads/
+/artifacts/
+__pycache__/
+**/__pycache__/
+**/build/
+**/out/
+*.py[cod]
+*.img
+*.dtb
+*.dtbo
+*.elf
+*.o
+*.a
+*.so
+*.bin
+*.pem
+*.key
+*.p12
+.env
+.env.*
+!.env.example
+target-identity.json
+host-preflight*.json
+raw-*
+*.log

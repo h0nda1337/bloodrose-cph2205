@@ -1,0 +1,17 @@
+BLOODROSE_GRALLOC_HMI_V1 scope=Bionic loader and HMI only; no HAL method call, framebuffer open, allocation or post
+gralloc_hmi_dlopen=success
+gralloc_hmi_loader_flags=NOW|LOCAL
+gralloc_hmi_tag=0x48574d54
+gralloc_hmi_module_api=0x0001
+gralloc_hmi_hal_api=0x0000
+gralloc_hmi_id=gralloc
+gralloc_hmi_name=Mock gralloc
+gralloc_hmi_author=Mock author
+gralloc_hmi_open_pointer=present-not-called
+gralloc_hmi_dlclose=success
+gralloc_hmi_verified_payloads=9
+gralloc_hmi_loaded_closure=verified
+gralloc_hmi_module_operations=0
+gralloc_hmi_framebuffer_operations=0
+gralloc_hmi_buffer_operations=0
+gralloc_hmi_complete=yes

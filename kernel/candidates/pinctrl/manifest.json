@@ -1,0 +1,17 @@
+{
+  "profile": "separate-unapplied-offline-candidate",
+  "patch": "0001-mt6779-msdc1-normal-pad-selector.patch",
+  "sha256": "1400e98364b49bc6ccfab8608842d1c00163082d2a836f5a9a62be17c41875b2",
+  "bytes": 2523,
+  "upstream_commit": "ebbf6177d5ae521e9902af2816ef56ff366bccfa",
+  "included_in_kernel8_series": false,
+  "physical_tested": false,
+  "applies_to_kernel8_tree": true,
+  "base_tree": "f4b2e0e4e29b0c72a58e8dc1910190c12a354ca9",
+  "result_tree_when_applied_separately": "11dfef2196024083d1e1bf2e4e1d50b793c4c5ee",
+  "changed_files": [
+    "drivers/pinctrl/mediatek/pinctrl-mt6779.c",
+    "drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h",
+    "drivers/pinctrl/mediatek/pinctrl-paris.c"
+  ]
+}

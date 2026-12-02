@@ -1,0 +1,12 @@
+[
+  {
+    "url": "https://android.googlesource.com/platform/hardware/libhardware/+/refs/tags/android-14.0.0_r2/include/hardware/hardware.h",
+    "sha256": "05cc2f0108d6c87e36384380559943d34acd104e3c2ade9aeba4415cfb23aee8",
+    "file": "aosp-include\\hardware\\hardware.h"
+  },
+  {
+    "url": "https://android.googlesource.com/platform/system/core/+/refs/tags/android-14.0.0_r2/libcutils/include/cutils/native_handle.h",
+    "sha256": "af0277ffd3756c4c1047071742c362ef1b3f036552eefad98980266fc4660e9c",
+    "file": "aosp-include\\cutils\\native_handle.h"
+  }
+]

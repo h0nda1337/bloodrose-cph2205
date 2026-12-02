@@ -1,0 +1,23 @@
+{
+  "state": "design only; not integrated or executed",
+  "runtime_prefix": "/payload/gralloc-hmi",
+  "exec_path": "/payload/gralloc-hmi/bin/linker64",
+  "argv": [
+    "/payload/gralloc-hmi/bin/linker64",
+    "/payload/gralloc-hmi/bin/gralloc-hmi"
+  ],
+  "environment": [
+    "LD_LIBRARY_PATH=/payload/gralloc-hmi/lib64/bootstrap:/payload/gralloc-hmi/lib64"
+  ],
+  "empty_other_environment": "No LD_PRELOAD/ambient library override permitted",
+  "namespace_design": "ld.config.gralloc.txt describes intended isolated section. Integration/selection with existing diagnostic ld.config must be independently reviewed; this file was not installed.",
+  "requires_real_APEX_or_stock_vendor_mount": false,
+  "scope": "Basic OPPOmodule identity loaded against private Motorola Android14platformBionic closure, not full VNDK31HAL-service validation.",
+  "required_cpio_modes_future": {
+    "client_and_loader": "0755 root:root",
+    "shared_libraries": "0644 root:root",
+    "dirs": "0755 root:root"
+  },
+  "PID1_contract": "Launch only as child of validated RAM PID1, keep parent alive, bound child lifetime and capture exit/no-kill/status. Client additionally reuses exact private lab/preflight guards.",
+  "not_stock4_19_compatible_as_guarded": "Current guard requires exact6.6labrelease; a stock4.19comparison requires a separately reviewed profile, not disabling guards."
+}

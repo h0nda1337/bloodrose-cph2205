@@ -1,0 +1,15 @@
+BloodRose contains components under different licenses.
+
+Kernel-derived source files and patches retain their original SPDX identifiers,
+copyright notices, GPL-2.0 terms and applicable exceptions. See LICENSES/GPL-2.0
+and the upstream Linux COPYING / Linux-syscall-note texts.
+
+Original BloodRose tooling and documentation are available under BSD-2-Clause
+unless a file or directory states another license. Existing third-party files
+retain their own licenses, including Apache-2.0 where indicated. Per-file notices
+take precedence over this overview.
+
+This repository grants no redistribution rights to proprietary firmware,
+device backups, manufacturer libraries or other excluded material.
+
+See LICENSES/ and NOTICE.md for the corresponding license texts and provenance.

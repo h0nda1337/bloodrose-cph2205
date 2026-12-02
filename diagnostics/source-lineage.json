@@ -1,0 +1,343 @@
+{
+  "scope": "Source-only publication adaptations; no public source was executed on the phone. Original private source and binaries remain unchanged.",
+  "private_inputs_not_distributed": true,
+  "files": [
+    {
+      "original_path": "probe-source/build_probe.py",
+      "public_path": "diagnostics/probe-source/build_probe.py",
+      "original_sha256": "54009cf14fceac159bcfce754a1c01f502c958e7b978382e1b40f734c33371c9",
+      "public_sha256": "e5c70409eed0e85708827f38f4fe7efcbc453bac6c0cfbe9daed4a60c042b8c1",
+      "adaptation": "Required production identity added to offline legacy entrypoint; private original preserved",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source/inspect_raw_reply.py",
+      "public_path": "diagnostics/probe-source/inspect_raw_reply.py",
+      "original_sha256": "dc5fba50ced4b75199f419d867a8fe56d1f19764d34b439d4c6867fc69f02917",
+      "public_sha256": "dc5fba50ced4b75199f419d867a8fe56d1f19764d34b439d4c6867fc69f02917",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source/receive_diagnostic.py",
+      "public_path": "diagnostics/probe-source/receive_diagnostic.py",
+      "original_sha256": "03716338bde03dfb8c40aaac5c244176440db9b88e4219f721b3ecf4a6a327ea",
+      "public_sha256": "027f43156ff0e5c8df3a164dae3a93d07e271d406b88ff9fd152dbb42ee2fb8f",
+      "adaptation": "public copy: private config guard/source pin or attribution adapted; original preserved",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source/inspect_runtime.py",
+      "public_path": "diagnostics/probe-source/inspect_runtime.py",
+      "original_sha256": "2aa7f5ea7b8a9c761f5143aa0d4cf64718418ec4d01cd228ff2f9c0eddbbdc60",
+      "public_sha256": "2aa7f5ea7b8a9c761f5143aa0d4cf64718418ec4d01cd228ff2f9c0eddbbdc60",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source/inspect_platform.py",
+      "public_path": "diagnostics/probe-source/inspect_platform.py",
+      "original_sha256": "7186c1ec944fea98f94710bde79a74f465ec5799cbf1ec41737f053e58d1b6d8",
+      "public_sha256": "7186c1ec944fea98f94710bde79a74f465ec5799cbf1ec41737f053e58d1b6d8",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source/LICENSE",
+      "public_path": "diagnostics/probe-source/LICENSE",
+      "original_sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "public_sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v2/build_probe.py",
+      "public_path": "diagnostics/probe-source-v2/build_probe.py",
+      "original_sha256": "1cbdb41ef3039b57285c317f7bea490191d2ffdc027c725bf1d9257d9e230602",
+      "public_sha256": "592fd27c422e0b52c0385f734f86a3fb0ecc930cc8d403591d86e771c9f0f83b",
+      "adaptation": "Required production identity added to offline legacy entrypoint; private original preserved",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v2/payload-config/ld.config.txt",
+      "public_path": "diagnostics/probe-source-v2/payload-config/ld.config.txt",
+      "original_sha256": "9b62dba2cfb6a66d905a0b9464c327bc861c75d6c164abc6ff082093bfa44e04",
+      "public_sha256": "9b62dba2cfb6a66d905a0b9464c327bc861c75d6c164abc6ff082093bfa44e04",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v2/LICENSE",
+      "public_path": "diagnostics/probe-source-v2/LICENSE",
+      "original_sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "public_sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v4-mt6360-observe/capture_init.c",
+      "public_path": "diagnostics/probe-source-v4-mt6360-observe/capture_init.c",
+      "original_sha256": "cef2f2807cd2e78de675ce2bc5ccb2f5bdcd3c62f8ffa0e8348fadea70687f77",
+      "public_sha256": "5b340c601c7ccb052006ce68ee0890e3ab99827e4f94b54380ba3f5ae33159fb",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v4-mt6360-observe/build_probe.py",
+      "public_path": "diagnostics/probe-source-v4-mt6360-observe/build_probe.py",
+      "original_sha256": "44ef5626519f87151b902c1504661621194cc3f95871823155f0c2afc28e679c",
+      "public_sha256": "c4b6cb4ec8cd5fb71a165df8ee14f456c47e65448a69b9ae0323ac37c4594112",
+      "adaptation": "public copy: private config guard/source pin or attribution adapted; original preserved",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v4-mt6360-observe/build_probe_template.py",
+      "public_path": "diagnostics/probe-source-v4-mt6360-observe/build_probe_template.py",
+      "original_sha256": "85c1feed44f8c881c367c778d6ccb4f339759dd6517cb3bee11e48b4874ea98e",
+      "public_sha256": "773da21e745ef88da652e829a8af88f4f9919b1b66a6c8240f5eb1a7ff26575f",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v4-mt6360-observe/inspect_raw_reply.py",
+      "public_path": "diagnostics/probe-source-v4-mt6360-observe/inspect_raw_reply.py",
+      "original_sha256": "7b75f349c263e29cc314f3c13c56810d1536166fc3bc1445e9d09ece28f8dd56",
+      "public_sha256": "5bf40adedea61c0fa7aad54d271bb3d0a6a73fa5502257b4011c5cf50fdfea0f",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v4-mt6360-observe/capture_usb_series.py",
+      "public_path": "diagnostics/probe-source-v4-mt6360-observe/capture_usb_series.py",
+      "original_sha256": "36b0f6123bdbf27e9d841612fa396a17f4c6add8e019c556c1fb54d217bb735c",
+      "public_sha256": "c30cb7a84304c3a84655f0d9b87eb1c721e8940846ba8b3398a972dc08fbc4c7",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v4-mt6360-observe/ld.config.txt",
+      "public_path": "diagnostics/probe-source-v4-mt6360-observe/ld.config.txt",
+      "original_sha256": "159168a5f4198b301e54ff5ccbd0d5b3ca87bfcc916b29aaec5d6769c78c68e0",
+      "public_sha256": "159168a5f4198b301e54ff5ccbd0d5b3ca87bfcc916b29aaec5d6769c78c68e0",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v4-mt6360-observe/LICENSE",
+      "public_path": "diagnostics/probe-source-v4-mt6360-observe/LICENSE",
+      "original_sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "public_sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "probe-source-v4-i2c-crc-security/capture_init.c",
+      "public_path": "diagnostics/history/collector-crc-security.c",
+      "original_sha256": "4e59a690ccc7d988c3e7b2d150cd897796bc76cb75a2d5fc50e4f82d645ba134",
+      "public_sha256": "13023401961b748ae2b638bdc4a485f30c6512143b6dd578e897246f64ca8c3b",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "reference-uefi/scripts/recovery_image.py",
+      "public_path": "diagnostics/reference-uefi/scripts/recovery_image.py",
+      "original_sha256": "83258d9c098cd0fdf3fc66e7751fef18659f429bd2a9d8412b5e6f21fe781211",
+      "public_sha256": "83258d9c098cd0fdf3fc66e7751fef18659f429bd2a9d8412b5e6f21fe781211",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "reference-uefi/scripts/recovery_avb.py",
+      "public_path": "diagnostics/reference-uefi/scripts/recovery_avb.py",
+      "original_sha256": "1b04d4c5caccefb8ff7d2905bceb44fce50355383bf23bf7fb93cf17dd88e93e",
+      "public_sha256": "1b04d4c5caccefb8ff7d2905bceb44fce50355383bf23bf7fb93cf17dd88e93e",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/i2c-crc-diagnostic-01/i2c_crc.c",
+      "public_path": "diagnostics/helpers/crc/i2c_crc.c",
+      "original_sha256": "f4c9bce574e559c50a6b786db03d6dae74d2638677de1c72b6fefc7a86a850c0",
+      "public_sha256": "2d7db5eba1968227caaf514ca9c93a1ca97ddaa2eeca4b8a3a92e1af5397d480",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/i2c-crc-diagnostic-01/test_crc_host.c",
+      "public_path": "diagnostics/helpers/crc/test_crc_host.c",
+      "original_sha256": "eb35cbdb6db1679695564a99f6f936970cc158ad32dbb076b0ef02b37b09b503",
+      "public_sha256": "f5627d00b0a0c67baf2a10d3a681412c2a475354847488e26f8c95407024e4a9",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/i2c-crc-diagnostic-01/primary_crc8_reference.c",
+      "public_path": "diagnostics/helpers/crc/primary_crc8_reference.c",
+      "original_sha256": "e67dbd4e245784587a0d3b3e4e2b9a0dd096dd1167e199bd293efb640971d589",
+      "public_sha256": "e67dbd4e245784587a0d3b3e4e2b9a0dd096dd1167e199bd293efb640971d589",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/mt6360-observe-diagnostic-01/mt6360_observe.c",
+      "public_path": "diagnostics/helpers/observe/mt6360_observe.c",
+      "original_sha256": "830b0e8c8296c80fe13db35fe858cc4738cec10e15b77601cee536889000e997",
+      "public_sha256": "87afc53cefdcb8b9b35b584c8a8a1ab93bb8d35cae28cff3979b49ac1849db6a",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/mt6360-observe-diagnostic-01/test_sysfs_host.c",
+      "public_path": "diagnostics/helpers/observe/test_sysfs_host.c",
+      "original_sha256": "be5144b9ede77a3443b3f14f4a166b326b15aa0bc9a97877fcd815fce2fee3d6",
+      "public_sha256": "be5144b9ede77a3443b3f14f4a166b326b15aa0bc9a97877fcd815fce2fee3d6",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/mt6360-observe-diagnostic-01/stdout-contract.json",
+      "public_path": "diagnostics/helpers/observe/stdout-contract.json",
+      "original_sha256": "2503ccc06c1e6050dce2e6899662a81412cbb26feaa1f9e76833619f2e39f21c",
+      "public_sha256": "2503ccc06c1e6050dce2e6899662a81412cbb26feaa1f9e76833619f2e39f21c",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/mt6360-observe-diagnostic-01/expected-stdout.example.txt",
+      "public_path": "diagnostics/helpers/observe/expected-stdout.example.txt",
+      "original_sha256": "f4a12bccb33954a6d80a1d3ccf06a5e96eb2ad3fb667a0f4b4923ce8ff683645",
+      "public_sha256": "f4a12bccb33954a6d80a1d3ccf06a5e96eb2ad3fb667a0f4b4923ce8ff683645",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/i2c-port-diagnostic/i2c_identity.c",
+      "public_path": "diagnostics/helpers/identity/i2c_identity.c",
+      "original_sha256": "e4df2df4455fc587ba1d092fc6dc858a8e505ed116dc2a369278e2c24f7fcaa9",
+      "public_sha256": "34043ed8536e5e3ea88f92e4e426eccf7ea0d5c15cc6da04efe36f8badd01345",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/i2c-port-diagnostic/review-01/test_identity_host.c",
+      "public_path": "diagnostics/helpers/identity/test_identity_host.c",
+      "original_sha256": "4e96d3447db5832058d93920f4e694517e727632cc3dd57e7b348e527bc82d73",
+      "public_sha256": "8a0294c2e0b6d482dfff666a99c0fc582170df8ac6ce212def47163a52f5690f",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/gralloc_hmi.c",
+      "public_path": "diagnostics/helpers/hmi/gralloc_hmi.c",
+      "original_sha256": "96dfa6539cf6eac24fd985304a6bc315c97ca4719f175cf325751d381c6682ca",
+      "public_sha256": "c6be8222387800e8d98998da81c0da03c8d20b5fce15aa14795491d4cc5cd8ae",
+      "adaptation": "private identity moved to required local configuration",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/hmi_abi.h",
+      "public_path": "diagnostics/helpers/hmi/hmi_abi.h",
+      "original_sha256": "0b9ff6ce2387000169be671da1e5376f0fefd8049027e1dc0bfb54633d58b716",
+      "public_sha256": "0b9ff6ce2387000169be671da1e5376f0fefd8049027e1dc0bfb54633d58b716",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/test_client_host.c",
+      "public_path": "diagnostics/helpers/hmi/test_client_host.c",
+      "original_sha256": "20c3ec0c3cfbdd2e817aef3f333741ada6780c1f849ac505034c0b10c61b5341",
+      "public_sha256": "20c3ec0c3cfbdd2e817aef3f333741ada6780c1f849ac505034c0b10c61b5341",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/runtime-closure.json",
+      "public_path": "diagnostics/helpers/hmi/runtime-closure.json",
+      "original_sha256": "f825e15443eb5414e24cc462b8d5f2deaa5e93148556096d9cbc5ec1b53ae291",
+      "public_sha256": "f825e15443eb5414e24cc462b8d5f2deaa5e93148556096d9cbc5ec1b53ae291",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/stdout-contract.json",
+      "public_path": "diagnostics/helpers/hmi/stdout-contract.json",
+      "original_sha256": "9c055e05ad7b4d1d9934b8bcff2879590573ea4709056a3bb646b9fcdf5308d6",
+      "public_sha256": "9c055e05ad7b4d1d9934b8bcff2879590573ea4709056a3bb646b9fcdf5308d6",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/ld.config.gralloc.txt",
+      "public_path": "diagnostics/helpers/hmi/ld.config.gralloc.txt",
+      "original_sha256": "72bac1b15961ce0b1d8cdcbe16fdac8eb355a3f4948aaf734494c61e39021c40",
+      "public_sha256": "72bac1b15961ce0b1d8cdcbe16fdac8eb355a3f4948aaf734494c61e39021c40",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/runtime-recipe.json",
+      "public_path": "diagnostics/helpers/hmi/runtime-recipe.json",
+      "original_sha256": "381caaca2799ffa7bf36fc204b6f2081a68eebb57aa2d13bcd701b597c304318",
+      "public_sha256": "381caaca2799ffa7bf36fc204b6f2081a68eebb57aa2d13bcd701b597c304318",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/AOSP-header-provenance.json",
+      "public_path": "diagnostics/helpers/hmi/AOSP-header-provenance.json",
+      "original_sha256": "8023bc24152fa41d585f78df19fcb1a1e46674b7d560acc364111ce37bac4820",
+      "public_sha256": "8023bc24152fa41d585f78df19fcb1a1e46674b7d560acc364111ce37bac4820",
+      "adaptation": "byte identical source copy",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-audit/bpf_probe.c",
+      "public_path": "diagnostics/helpers/bpf/bpf_probe.c",
+      "original_sha256": "112d78bc85e52b249a33318685b91b982c779ccc59d10749b43a800275c5fdbc",
+      "public_sha256": "0a7d25f520e7dfc7d5dcc9956c1064d6925ce7fbf1955df0e3aeb18560cfc0df",
+      "adaptation": "public copy: private config guard/source pin or attribution adapted; original preserved",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/sha256.c.part",
+      "public_path": "diagnostics/helpers/hmi/sha256.c.part",
+      "original_sha256": "546768af53abf8052b1f3b60c2761c55ef1b6b325805a69f51869790f693679a",
+      "public_sha256": "546768af53abf8052b1f3b60c2761c55ef1b6b325805a69f51869790f693679a",
+      "adaptation": "byte identical source/reference copy; retained original license notices",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/expected-stdout.mock.txt",
+      "public_path": "diagnostics/helpers/hmi/expected-stdout.mock.txt",
+      "original_sha256": "609f80523f470424a6c3785bdc3b012cab898eb31124e052ea01842dabdb2a62",
+      "public_sha256": "609f80523f470424a6c3785bdc3b012cab898eb31124e052ea01842dabdb2a62",
+      "adaptation": "byte identical source/reference copy; retained original license notices",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/aosp-include/hardware/hardware.h",
+      "public_path": "diagnostics/helpers/hmi/aosp-include/hardware/hardware.h",
+      "original_sha256": "05cc2f0108d6c87e36384380559943d34acd104e3c2ade9aeba4415cfb23aee8",
+      "public_sha256": "05cc2f0108d6c87e36384380559943d34acd104e3c2ade9aeba4415cfb23aee8",
+      "adaptation": "byte identical source/reference copy; retained original license notices",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-diagnostic-01/aosp-include/cutils/native_handle.h",
+      "public_path": "diagnostics/helpers/hmi/aosp-include/cutils/native_handle.h",
+      "original_sha256": "af0277ffd3756c4c1047071742c362ef1b3f036552eefad98980266fc4660e9c",
+      "public_sha256": "af0277ffd3756c4c1047071742c362ef1b3f036552eefad98980266fc4660e9c",
+      "adaptation": "byte identical source/reference copy; retained original license notices",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    },
+    {
+      "original_path": "kernel-reference/gralloc-hmi-independent-review-01/inspect_elfs.py",
+      "public_path": "tools/inspect_elf_closure.py",
+      "original_sha256": "6ea0c1b376c27e5e42f87dc0acdbbf82a130f228a549a1bab94925171ec4d536",
+      "public_sha256": "ef8369aaef76e0726523b087dd2ee637cf4cbd14dbd3e5a896a7ae65fc54219d",
+      "adaptation": "Required explicit local candidate/output arguments; reports store relative file paths. ELF parsing algorithm unchanged.",
+      "original_binary_or_physical_result_not_claimed_for_adapted_copy": true
+    }
+  ],
+  "lineage": "Physical kernel8 observation refers to original hashes, not a blanket acceptance of these adapted copies."
+}

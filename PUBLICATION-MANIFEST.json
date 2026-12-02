@@ -1,0 +1,694 @@
+{
+  "schema_version": 1,
+  "project": "BloodRose",
+  "repository": "h0nda1337/bloodrose-cph2205",
+  "scope": "Curated redistributable source and progress only; private device material excluded",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 150,
+      "sha256": "a3af6fdfede025d0e2ada750fe4ab453ba165aa50a58fb086a19a089e40b0d33",
+      "git_blob_sha1": "bfccd3f4ec022c316036e2914d343838b5f00ec7",
+      "mode": "100644"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 379,
+      "sha256": "fe7b2167cc7121e7dae9edcad98423360fd0a7137b58ca49f44eeb583677dab6",
+      "git_blob_sha1": "9f7bbc294ac41cc6459bfa8d1a0ab05c6ea85ebd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bloodrose_identity.py",
+      "bytes": 2742,
+      "sha256": "a4f11db965cbd7ec7b912d868c809272a044b2f08536f64b78effb534e172e71",
+      "git_blob_sha1": "054c08d55cb4e8b25a6f2743d6d2ddc28dd888fa",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/bpf/bpf_probe.c",
+      "bytes": 8865,
+      "sha256": "0a7d25f520e7dfc7d5dcc9956c1064d6925ce7fbf1955df0e3aeb18560cfc0df",
+      "git_blob_sha1": "da5f6834596aa4b15a03624635173863682bef77",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/crc/i2c_crc.c",
+      "bytes": 14953,
+      "sha256": "2d7db5eba1968227caaf514ca9c93a1ca97ddaa2eeca4b8a3a92e1af5397d480",
+      "git_blob_sha1": "0e00b5d387829c14fc71897991fe0fc2a0b085dd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/crc/primary_crc8_reference.c",
+      "bytes": 2701,
+      "sha256": "e67dbd4e245784587a0d3b3e4e2b9a0dd096dd1167e199bd293efb640971d589",
+      "git_blob_sha1": "caade72640fd5b91df97c8e267fb8e6ea1d9a548",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/crc/test_crc_host.c",
+      "bytes": 15212,
+      "sha256": "f5627d00b0a0c67baf2a10d3a681412c2a475354847488e26f8c95407024e4a9",
+      "git_blob_sha1": "9dd7d18425a9b31a7dfd5dd54f425d20554335c5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/AOSP-header-provenance.json",
+      "bytes": 560,
+      "sha256": "8023bc24152fa41d585f78df19fcb1a1e46674b7d560acc364111ce37bac4820",
+      "git_blob_sha1": "815146b0e6369e7086b3aeb6cc9cce18409ec15d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/aosp-include/cutils/native_handle.h",
+      "bytes": 4535,
+      "sha256": "af0277ffd3756c4c1047071742c362ef1b3f036552eefad98980266fc4660e9c",
+      "git_blob_sha1": "e46e7cdb54e498ddb17be5cbcf0fa62622552bec",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/aosp-include/hardware/hardware.h",
+      "bytes": 8063,
+      "sha256": "05cc2f0108d6c87e36384380559943d34acd104e3c2ade9aeba4415cfb23aee8",
+      "git_blob_sha1": "bf076f6c34cddcd352c241c93147d56604f4a581",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/expected-stdout.mock.txt",
+      "bytes": 612,
+      "sha256": "609f80523f470424a6c3785bdc3b012cab898eb31124e052ea01842dabdb2a62",
+      "git_blob_sha1": "8ff4180ffce38c495e9fffdc13d3331cc5f7d163",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/gralloc_hmi.c",
+      "bytes": 12466,
+      "sha256": "c6be8222387800e8d98998da81c0da03c8d20b5fce15aa14795491d4cc5cd8ae",
+      "git_blob_sha1": "a0c737e28dbf02d09152a48a979762ced4c6fa92",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/hmi_abi.h",
+      "bytes": 1746,
+      "sha256": "0b9ff6ce2387000169be671da1e5376f0fefd8049027e1dc0bfb54633d58b716",
+      "git_blob_sha1": "e19b13f90c42ab366768e0e806c13629150ce4be",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/ld.config.gralloc.txt",
+      "bytes": 312,
+      "sha256": "72bac1b15961ce0b1d8cdcbe16fdac8eb355a3f4948aaf734494c61e39021c40",
+      "git_blob_sha1": "8ee716cfca8633f1e8b0a7cc0b7912a82fd58260",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/runtime-closure.json",
+      "bytes": 4222,
+      "sha256": "f825e15443eb5414e24cc462b8d5f2deaa5e93148556096d9cbc5ec1b53ae291",
+      "git_blob_sha1": "5fe9f3fb3995c8819d42391dfbfeea0d21b33bdd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/runtime-recipe.json",
+      "bytes": 1370,
+      "sha256": "381caaca2799ffa7bf36fc204b6f2081a68eebb57aa2d13bcd701b597c304318",
+      "git_blob_sha1": "c17603d9fdcad493eb66beeb9af6a2d550dd1cb9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/sha256.c.part",
+      "bytes": 3025,
+      "sha256": "546768af53abf8052b1f3b60c2761c55ef1b6b325805a69f51869790f693679a",
+      "git_blob_sha1": "8c8e1bd7d3dafc470945ef3749c21759c8030fc7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/stdout-contract.json",
+      "bytes": 1186,
+      "sha256": "9c055e05ad7b4d1d9934b8bcff2879590573ea4709056a3bb646b9fcdf5308d6",
+      "git_blob_sha1": "9cf70647892cfef96e4d43c36ba81938a25a0ef9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/hmi/test_client_host.c",
+      "bytes": 6262,
+      "sha256": "20c3ec0c3cfbdd2e817aef3f333741ada6780c1f849ac505034c0b10c61b5341",
+      "git_blob_sha1": "fed5c1e96059c0ff7eb5103c05fe8aba1b17b3c2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/identity/i2c_identity.c",
+      "bytes": 10427,
+      "sha256": "34043ed8536e5e3ea88f92e4e426eccf7ea0d5c15cc6da04efe36f8badd01345",
+      "git_blob_sha1": "ac7a3d1445cc92645ccd8cbb54e9c95ef67ab3cf",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/identity/test_identity_host.c",
+      "bytes": 11165,
+      "sha256": "8a0294c2e0b6d482dfff666a99c0fc582170df8ac6ce212def47163a52f5690f",
+      "git_blob_sha1": "427d9366b31b8cb63cebf617b5d942044ca6361e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/observe/expected-stdout.example.txt",
+      "bytes": 878,
+      "sha256": "f4a12bccb33954a6d80a1d3ccf06a5e96eb2ad3fb667a0f4b4923ce8ff683645",
+      "git_blob_sha1": "db78944e34f486ce366bda74d1781a89ab9b729d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/observe/mt6360_observe.c",
+      "bytes": 20960,
+      "sha256": "87afc53cefdcb8b9b35b584c8a8a1ab93bb8d35cae28cff3979b49ac1849db6a",
+      "git_blob_sha1": "aa3d847abed43dca9c42137a700ea8b61b9ea679",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/observe/stdout-contract.json",
+      "bytes": 2389,
+      "sha256": "2503ccc06c1e6050dce2e6899662a81412cbb26feaa1f9e76833619f2e39f21c",
+      "git_blob_sha1": "73ac24883712e44c1cfa18cd6cca84ac26f0045d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/helpers/observe/test_sysfs_host.c",
+      "bytes": 11899,
+      "sha256": "be5144b9ede77a3443b3f14f4a166b326b15aa0bc9a97877fcd815fce2fee3d6",
+      "git_blob_sha1": "7b9803c7a28fe4ae180545da068381a36a80ea7d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/history/collector-crc-security.c",
+      "bytes": 37026,
+      "sha256": "13023401961b748ae2b638bdc4a485f30c6512143b6dd578e897246f64ca8c3b",
+      "git_blob_sha1": "1f1f3e2280895af15ff15e43fee621e8dfb047fc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/host-cases.json",
+      "bytes": 3494,
+      "sha256": "5d71627be3840a2bf1253a406d86ddbbd2cfcd9f6eb0ec0e9fe131b5e8419ea9",
+      "git_blob_sha1": "923a6dfe6a5f5dbeb9bce4b3bbe32957d8bbb751",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/identity-schema.json",
+      "bytes": 421,
+      "sha256": "be43466a1a07288e9e103f448b5764ed59416f7d75e047c3e06c3461ecef3cd8",
+      "git_blob_sha1": "ddc6ba5949cbcd4e35a2cf74a80514a603d3290a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source/build_probe.py",
+      "bytes": 10336,
+      "sha256": "e5c70409eed0e85708827f38f4fe7efcbc453bac6c0cfbe9daed4a60c042b8c1",
+      "git_blob_sha1": "01bae1fa3cdec26f9b3771c5131b8c64a5c855ca",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source/inspect_platform.py",
+      "bytes": 7988,
+      "sha256": "7186c1ec944fea98f94710bde79a74f465ec5799cbf1ec41737f053e58d1b6d8",
+      "git_blob_sha1": "db5b8575ab95024c44d75f9dff662afaa1c6c6d9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source/inspect_raw_reply.py",
+      "bytes": 7282,
+      "sha256": "dc5fba50ced4b75199f419d867a8fe56d1f19764d34b439d4c6867fc69f02917",
+      "git_blob_sha1": "d54589893f9937f0eb13951fe50740ee0dcf73dc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source/inspect_runtime.py",
+      "bytes": 5182,
+      "sha256": "2aa7f5ea7b8a9c761f5143aa0d4cf64718418ec4d01cd228ff2f9c0eddbbdc60",
+      "git_blob_sha1": "e696cc59cec52de3c93bbfda4f8f98dddcabf10e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source/LICENSE",
+      "bytes": 1344,
+      "sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "git_blob_sha1": "92a550625db300f774c5d73025ac231fa01fcced",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source/receive_diagnostic.py",
+      "bytes": 6697,
+      "sha256": "027f43156ff0e5c8df3a164dae3a93d07e271d406b88ff9fd152dbb42ee2fb8f",
+      "git_blob_sha1": "8936dc906be8e9b05ca0c354dc73f4a2731c1fa2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v2/build_probe.py",
+      "bytes": 16356,
+      "sha256": "592fd27c422e0b52c0385f734f86a3fb0ecc930cc8d403591d86e771c9f0f83b",
+      "git_blob_sha1": "a81c645fe6c70aa2a937e9027624902ab4af8f14",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v2/LICENSE",
+      "bytes": 1344,
+      "sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "git_blob_sha1": "92a550625db300f774c5d73025ac231fa01fcced",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v2/payload-config/ld.config.txt",
+      "bytes": 143,
+      "sha256": "9b62dba2cfb6a66d905a0b9464c327bc861c75d6c164abc6ff082093bfa44e04",
+      "git_blob_sha1": "3e1acf71d8d8d7fea650dad2fde17ed18e5977a7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v4-mt6360-observe/build_probe.py",
+      "bytes": 6525,
+      "sha256": "c4b6cb4ec8cd5fb71a165df8ee14f456c47e65448a69b9ae0323ac37c4594112",
+      "git_blob_sha1": "7729bea33176fa22ded43a5710378b46371e0118",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v4-mt6360-observe/build_probe_template.py",
+      "bytes": 32549,
+      "sha256": "773da21e745ef88da652e829a8af88f4f9919b1b66a6c8240f5eb1a7ff26575f",
+      "git_blob_sha1": "a709726363dfe3a840daab546c9c87a7b6f57def",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v4-mt6360-observe/capture_init.c",
+      "bytes": 37066,
+      "sha256": "5b340c601c7ccb052006ce68ee0890e3ab99827e4f94b54380ba3f5ae33159fb",
+      "git_blob_sha1": "471438ea100875c00b3dcbd82960113af026dad1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v4-mt6360-observe/capture_usb_series.py",
+      "bytes": 5560,
+      "sha256": "c30cb7a84304c3a84655f0d9b87eb1c721e8940846ba8b3398a972dc08fbc4c7",
+      "git_blob_sha1": "2e10e28f8ff3f7163f242c119fe97cd70b3e6f78",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v4-mt6360-observe/inspect_raw_reply.py",
+      "bytes": 27711,
+      "sha256": "5bf40adedea61c0fa7aad54d271bb3d0a6a73fa5502257b4011c5cf50fdfea0f",
+      "git_blob_sha1": "66bb48290f33db4dfedb691af4d46ca71cc08c69",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v4-mt6360-observe/ld.config.txt",
+      "bytes": 188,
+      "sha256": "159168a5f4198b301e54ff5ccbd0d5b3ca87bfcc916b29aaec5d6769c78c68e0",
+      "git_blob_sha1": "03c418c45a7e9ad01f7f3fcbed761ede0c8e6bc1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/probe-source-v4-mt6360-observe/LICENSE",
+      "bytes": 1344,
+      "sha256": "3ec1d7017278b47420c4b4b9cefdc5061a28a555d617c20b8e8fedee7293dc79",
+      "git_blob_sha1": "92a550625db300f774c5d73025ac231fa01fcced",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/publication-checks.json",
+      "bytes": 1068,
+      "sha256": "0411bfe0cfc60976f170f5d4e90b1122ec90e2144b58f322cb3ccadc38f1e85a",
+      "git_blob_sha1": "bd48806173ce9c626b0795cbb5d6488ef1fae523",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/reference-uefi/scripts/recovery_avb.py",
+      "bytes": 3708,
+      "sha256": "1b04d4c5caccefb8ff7d2905bceb44fce50355383bf23bf7fb93cf17dd88e93e",
+      "git_blob_sha1": "bb576eb6f7f3f357baf23c8f85102da6573d9714",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/reference-uefi/scripts/recovery_image.py",
+      "bytes": 5668,
+      "sha256": "83258d9c098cd0fdf3fc66e7751fef18659f429bd2a9d8412b5e6f21fe781211",
+      "git_blob_sha1": "75a0e948fc473099abe8831596bcf49105f47e81",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/source-lineage.json",
+      "bytes": 21484,
+      "sha256": "4fc5e1950d4c2a8a256ae203f34d2f84b781dabe732a95488e78b968046e89b0",
+      "git_blob_sha1": "c9ca20809615f1f1927405356ffa83ee7608a080",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/diagnostics.md",
+      "bytes": 7509,
+      "sha256": "7a046729509e06ec32e403af41497fbe6d9ae0cfd363c830e8e3f542260a01b5",
+      "git_blob_sha1": "67a2268312e5478abfc483fd492946a00b6c3860",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/kernel-source.md",
+      "bytes": 3395,
+      "sha256": "3b3e6924284414be7e5ffdbc1fc83f59cb5c291c1d3e69681808c0b999cd4160",
+      "git_blob_sha1": "35c0db162c0725e5be2126aad8eab7d38251f003",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/progress.md",
+      "bytes": 4384,
+      "sha256": "04567fb89024e25aa01c53297ff2d2a2671769a235599f86d11277c0546e7e66",
+      "git_blob_sha1": "fe24f2a146c9291c51b08d3b550b87f862d5ca4b",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/research.md",
+      "bytes": 10049,
+      "sha256": "0b7e5ef6453d20773b760f2e3fc088c011a076bb810e2cc2bc9a1c66c0e81298",
+      "git_blob_sha1": "a7d93a03d16315c6466d338891a19e877722ab3b",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/roadmap.md",
+      "bytes": 1612,
+      "sha256": "358d355758e77287f2b4a26fdbc59e1604b1bf5fbc4b4c985d115163ac38ac15",
+      "git_blob_sha1": "e734a52c771500a33075cff5aa4b699bc6b92c71",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/testing-policy.md",
+      "bytes": 1976,
+      "sha256": "4cc42d7e9a12dadd140924160bd04efb8eca196498f5826679766c307fce7678",
+      "git_blob_sha1": "a18c2ebe56478b352d28bcb49a21447276067dad",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/candidates/mmc02/0001-mt6779-msdc1-dma-ownership-and-bounded-irq.patch",
+      "bytes": 38381,
+      "sha256": "0aefab4056cbde667cd70a7832438722430575c4ce2ac17303160fa36007d035",
+      "git_blob_sha1": "8af99ef99872419df018ef1bcd676c017cff6c16",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/candidates/mmc02/manifest.json",
+      "bytes": 790,
+      "sha256": "45c9315ddea46fab5302b83fb87c700253e1177e6d52dd723e9121da9c8c0051",
+      "git_blob_sha1": "3d46d01ff22b31b6ec8e466e7c7befad3dcfa532",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/candidates/pinctrl/0001-mt6779-msdc1-normal-pad-selector.patch",
+      "bytes": 2523,
+      "sha256": "1400e98364b49bc6ccfab8608842d1c00163082d2a836f5a9a62be17c41875b2",
+      "git_blob_sha1": "4fe1192ea5f842b276b7616dbee009d1bc8fa255",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/candidates/pinctrl/manifest.json",
+      "bytes": 700,
+      "sha256": "b3b582787a0a1ee1b6ab0752f85227811c605f06c101a5fd930f59115d60ff8c",
+      "git_blob_sha1": "ae3a8a7e772f212ef2155af90f71c00c7ee0f641",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/candidates/README.md",
+      "bytes": 1031,
+      "sha256": "20447abe9c9cb50ee2d09978ef9c2daea8ef487ec07272b91cfb735500174015",
+      "git_blob_sha1": "9c40bf20d9e07a7bbf917f9f2aa8ea03f606bc5b",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/configs/cph2205-kernel8.config",
+      "bytes": 219703,
+      "sha256": "2438857340e88539b0cdbcf7ad7163008445a57d981bfc784c903b323446c1bd",
+      "git_blob_sha1": "cb6dec15ee615a4b8f4a4cb1207b091ec3a5e443",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/manifest.json",
+      "bytes": 6425,
+      "sha256": "4a19ee7f3ed127a550eb4444a7b1b8501a409ec8090e926683de8c73e18c8daa",
+      "git_blob_sha1": "ee9778892cf4e7def35b8f447ffd7c0b6fc7b087",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/NOTICE.md",
+      "bytes": 1628,
+      "sha256": "cc87d50a181b5fb0f5bd868e5c70554e9e0efdae9ce221190c179fa956df7881",
+      "git_blob_sha1": "ec49ee4459efdf7cb1b10895852b04b4dcbddfad",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0001-ubsan-location.patch",
+      "bytes": 630,
+      "sha256": "50a12035fafc64427c384ed14c8354a2515aa29bb5f3cbf1ab903be5e4956cc1",
+      "git_blob_sha1": "46f3d6739558f24e79a08238f7b6e8866e6208b2",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0002-mt6779-infra-clock-capacity.patch",
+      "bytes": 1389,
+      "sha256": "e42ea236fd84f5c1f8dbafe2cdeb14aad31f4026b67c867084c45d440591c875",
+      "git_blob_sha1": "189cd1c923eb4218dd621d810b2d014c40aa9b8a",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0003-mt6779-eint-banks.patch",
+      "bytes": 867,
+      "sha256": "0eb0ad634a4b4028a4ecb2fd9697448c2a09b336ba5419a49217f13631535744",
+      "git_blob_sha1": "a79032b2cf17d01060a4e38410a570e01f28e2ff",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0004-mt6779-ufs-half-hw-refclk.patch",
+      "bytes": 2017,
+      "sha256": "7d09eb3a05f97e7a343bca2f4baa36e41fa5b0617aac1a00aac23c5a7ee8148d",
+      "git_blob_sha1": "92aa5cf127bc98dcd73670b5e6285bb365161d8d",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0005-mt6779-ufs-reset-log.patch",
+      "bytes": 1144,
+      "sha256": "15ac2a74e168df7e48e74acbd7ba45c8747b46a731fe9308c39108dc5a869366",
+      "git_blob_sha1": "5a78410732baddb8062c1adb4e720e32c97c6ad0",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0006-mt6779-usb2-clock-status.patch",
+      "bytes": 1722,
+      "sha256": "6547758d3201fa54614612ba2aebc9af8b653b7b8fa56cad28a21047273e0be2",
+      "git_blob_sha1": "d2d530a8dadded43a891e6a315cca7702421e110",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0007-mt6779-usb-peripheral-vbus.patch",
+      "bytes": 2409,
+      "sha256": "632263514efae02581761c8229467efc1c61cfff2e9f7100216882eac5201158",
+      "git_blob_sha1": "d1ff5748b533b927050883c77e08d60d1c5ee994",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0008-cph2205-lkfb-kbuild.patch",
+      "bytes": 463,
+      "sha256": "8f4b3f312867366171cf40cce7b386ef640c064c4bdfc9c728ee1d61c91b9401",
+      "git_blob_sha1": "d062df9236c8b28b85640549115e2fbccba8c1cf",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0009-mt67xx-secure-rng.patch",
+      "bytes": 4836,
+      "sha256": "67ef7265e2796f10e02ab049fc68c4991711a6f546402bfa9738779c1c8d24ce",
+      "git_blob_sha1": "4e6d7638c778fdb3198bee116d0a982479aaeaec",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0010-mt6779-native-i2c-transport.patch",
+      "bytes": 24552,
+      "sha256": "8a393692220a56995b9318896e142539a8e0b21ab14d25b3a8f9df2ee0582c89",
+      "git_blob_sha1": "fbcd507459806c8d3cabbac1ded2f76f5c47544c",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0011-mt6779-i2c-clock-diagnostics.patch",
+      "bytes": 3369,
+      "sha256": "70a0484b24751df49153812e8cd9337523c7578e7d663daaca6f84206d014aa1",
+      "git_blob_sha1": "0784625ecd975c6ad8dd732c12832536e683787a",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0012-mt6779-unique-clk13m-factor.patch",
+      "bytes": 633,
+      "sha256": "89b85381e0c22474198a167bf0846ab7cadb9d29eebc767904260e47e5231350",
+      "git_blob_sha1": "71d58a3f433cc474ea29f3812c3de1cb8da03dff",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0013-cph2205-readonly-watchdog-observer.patch",
+      "bytes": 4155,
+      "sha256": "9d74cd30d92265fd9b72442e8ac78254a2169b5cd2ec126f7a722c8c7dda479a",
+      "git_blob_sha1": "b961c6b59423586fbdd78f9aff1acb70608e57b3",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0014-cph2205-optin-hold-unclaimed-mt6359-regulators.patch",
+      "bytes": 2297,
+      "sha256": "4c5201c190ea23ff68fc7e33bc5fee5d4a98255e8b15d8da78c6bbb4698cdb3c",
+      "git_blob_sha1": "f9dc0d0a012b2075ff95fb79d69792d52194841e",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/patches/0015-cph2205-mt6360-two-output-observe.patch",
+      "bytes": 18691,
+      "sha256": "1b0f9ebc44baee2b01b90ccfa4e54648ecc6f1bd0e34d37f3bc02ee288a95d9f",
+      "git_blob_sha1": "4be65051c4f6096ff9b3dd7f53d3a3b2787cce89",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/README.md",
+      "bytes": 671,
+      "sha256": "b793883d3d4f7c2d7b9bebbff58f6c76036c032c4330e0182ded1b00c3776b47",
+      "git_blob_sha1": "bf4c4c6f495198e0c33961d46b6f0f8460ddceb8",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/scripts/kernel.py",
+      "bytes": 9284,
+      "sha256": "bf019a8bbf345f132cba9e32d18310ece588edf739e52e6cabbb829552ba60d8",
+      "git_blob_sha1": "c88267d12909c792ac1652c539b26a26252eb1e5",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/series",
+      "bytes": 684,
+      "sha256": "c411df53c529f002c5b3d49621069d3761df1e6ab3ce60c0710b4cab81c0ebc4",
+      "git_blob_sha1": "e8ec26881fd3f8c43bb0acd79d7dd399fd031351",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/SHA256SUMS",
+      "bytes": 2845,
+      "sha256": "0e004788efa15e33f74445cb8197199e373fa568bf6af27be8ff6b05ef8ba7ac",
+      "git_blob_sha1": "558b4b6fc85ad269975a568dfc0d0e6c0aecb70e",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/sources/drivers/video/fbdev/cph2205-lkfb.c",
+      "bytes": 2404,
+      "sha256": "c8544c0a0ff4c7b4ffee8565423c4d5ee3911d7645a09aae33a64219b7cab010",
+      "git_blob_sha1": "839d4110d13029c5f71989c5a56b63ffd2da9768",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 774,
+      "sha256": "0e68eedaa2f08caa9c639f409988aadcb6c04f0b68f3e57cff1501e859fee90b",
+      "git_blob_sha1": "6d319a9b5f43f53957f61a7f01d9848bcaaa291c",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSES/Apache-2.0",
+      "bytes": 10045,
+      "sha256": "7e4d3fba250d15e9e0afa380d4b611828fa2560cc8fdebe95bcf2f01a487de12",
+      "git_blob_sha1": "6e89ddeab187e08398d1b7804fc740ca0e1c427c",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSES/BSD-2-Clause",
+      "bytes": 1641,
+      "sha256": "6313108c23efffa36948f8b2cff1560a5935373b527b0e1a837cc77e6ed1bacd",
+      "git_blob_sha1": "da366e2ce50be9b4ec250cad773677bee7fc1d9d",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSES/GPL-2.0",
+      "bytes": 18729,
+      "sha256": "f6b78c087c3ebdf0f3c13415070dd480a3f35d8fc76f3d02180a407c1c812f79",
+      "git_blob_sha1": "ff0812fd89cc41fc1b1ed6732a621057d30ed2ad",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSES/ISC",
+      "bytes": 1046,
+      "sha256": "cbdf535b99a9f4cb208c5495c6dd9a1f84104d83c03f8f0d98ee7a0c43805388",
+      "git_blob_sha1": "8953c3142079caa26f6a6d4797f637fb3ea699e6",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSES/kernel-manifest.json",
+      "bytes": 1617,
+      "sha256": "e8b8eb43436705416670e30ec14f89793d23d24efa682c401728213aebdd5186",
+      "git_blob_sha1": "bdc1bb0534cb77baa6e33fc9cde15faeecf8f8c9",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSES/Linux-COPYING",
+      "bytes": 496,
+      "sha256": "fb5a425bd3b3cd6071a3a9aff9909a859e7c1158d54d32e07658398cd67eb6a0",
+      "git_blob_sha1": "a635a38ef9405fdfcfe97f3a435393c1e9cae971",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSES/Linux-syscall-note",
+      "bytes": 1258,
+      "sha256": "8e378ab93586eb55135d3bc119cce787f7324f48394777d00c34fa3d0be3303f",
+      "git_blob_sha1": "9abdad71fafdf29de61157bfa9a31e244a32f5b8",
+      "mode": "100644"
+    },
+    {
+      "path": "NOTICE.md",
+      "bytes": 1209,
+      "sha256": "3ec4efa0e16d9a4647f2fbd3b8f1aa8980cd6e97400671220d4fd662c91edb89",
+      "git_blob_sha1": "4ac93e361c9f81bc4145874c04da59e51fe32943",
+      "mode": "100644"
+    },
+    {
+      "path": "proof/verified-milestones.json",
+      "bytes": 2220,
+      "sha256": "8300fbc8556af267681152b7b1c72c591a2f26ce22a7d8f48a69054ae2a8e844",
+      "git_blob_sha1": "3bd79edd5f6aea9b1b25afde763681750969ea7f",
+      "mode": "100644"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5511,
+      "sha256": "55aaadb25aedb6d3fcf0d60eac938a59530c075d7234364fbe56defee0298ccb",
+      "git_blob_sha1": "70d4cd3abb29dd36ee3d315f42a6ed6a9e43bfbc",
+      "mode": "100644"
+    },
+    {
+      "path": "tools/build_diagnostics.py",
+      "bytes": 5071,
+      "sha256": "8a37d8e85b220164fe3b64f53d160e9f79aafbe02e7c5f05c537e5a5b04e3e6a",
+      "git_blob_sha1": "9b5166cad8f00cfe7f15c8fd6261a79a78614b83",
+      "mode": "100644"
+    },
+    {
+      "path": "tools/configure_identity.py",
+      "bytes": 1966,
+      "sha256": "33670d1399ed157b1c5dbbe021b5b848b82b47610dcdff55c014e969b3b19469",
+      "git_blob_sha1": "5a593de128b2f19680da858ae53ffa1e463a8738",
+      "mode": "100644"
+    },
+    {
+      "path": "tools/inspect_elf_closure.py",
+      "bytes": 9913,
+      "sha256": "ef8369aaef76e0726523b087dd2ee637cf4cbd14dbd3e5a896a7ae65fc54219d",
+      "git_blob_sha1": "707f4a65fe6936b7283fb46ff8a80b6277f1ad34",
+      "mode": "100644"
+    },
+    {
+      "path": "tools/test_diagnostics_host.py",
+      "bytes": 5854,
+      "sha256": "ffa0c0fd32e16a3f2b6605674c9aba3e279d8b24664206ea1e9ba6c3fe064f2e",
+      "git_blob_sha1": "f6655fd875a2ae5a9361d2adc2db606a328b0d18",
+      "mode": "100644"
+    },
+    {
+      "path": "tools/test_public_contracts.py",
+      "bytes": 5895,
+      "sha256": "feaedc54bd53c60f42934a30e5e553741c6d51beff05c44f5f882cf74d2eb31f",
+      "git_blob_sha1": "13d6e86670787b06059460da81f41e8dea1d57ca",
+      "mode": "100644"
+    }
+  ]
+}

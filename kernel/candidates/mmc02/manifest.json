@@ -1,0 +1,18 @@
+{
+  "profile": "separate-unapplied-offline-candidate",
+  "patch": "0001-mt6779-msdc1-dma-ownership-and-bounded-irq.patch",
+  "sha256": "0aefab4056cbde667cd70a7832438722430575c4ce2ac17303160fa36007d035",
+  "bytes": 38381,
+  "upstream_commit": "ebbf6177d5ae521e9902af2816ef56ff366bccfa",
+  "included_in_kernel8_series": false,
+  "physical_tested": false,
+  "source_sha256": "bb3cb32b8f4613dedfbea44deb19bae93bff01c6d07ad3e594b485f5ad158c26",
+  "host_semantic_cases": 226,
+  "object_toolchain": "Clang18 isolated object; full LLVM19 integration pending",
+  "applies_to_kernel8_tree": true,
+  "base_tree": "f4b2e0e4e29b0c72a58e8dc1910190c12a354ca9",
+  "result_tree_when_applied_separately": "01ef1d715a3fc0b87bb6a449ccbb6f9f705eecb7",
+  "changed_files": [
+    "drivers/mmc/host/mtk-sd.c"
+  ]
+}

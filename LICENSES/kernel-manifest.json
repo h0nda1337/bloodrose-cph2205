@@ -1,0 +1,35 @@
+{
+  "licenses": [
+    {
+      "path": "GPL-2.0",
+      "source": "https://android.googlesource.com/kernel/common/+/ebbf6177d5ae521e9902af2816ef56ff366bccfa/LICENSES/preferred/GPL-2.0",
+      "sha256": "f6b78c087c3ebdf0f3c13415070dd480a3f35d8fc76f3d02180a407c1c812f79"
+    },
+    {
+      "path": "Linux-syscall-note",
+      "source": "https://android.googlesource.com/kernel/common/+/ebbf6177d5ae521e9902af2816ef56ff366bccfa/LICENSES/exceptions/Linux-syscall-note",
+      "sha256": "8e378ab93586eb55135d3bc119cce787f7324f48394777d00c34fa3d0be3303f"
+    },
+    {
+      "path": "Linux-COPYING",
+      "source": "https://android.googlesource.com/kernel/common/+/ebbf6177d5ae521e9902af2816ef56ff366bccfa/COPYING",
+      "sha256": "fb5a425bd3b3cd6071a3a9aff9909a859e7c1158d54d32e07658398cd67eb6a0"
+    },
+    {
+      "path": "BSD-2-Clause",
+      "source": "https://android.googlesource.com/kernel/common/+/ebbf6177d5ae521e9902af2816ef56ff366bccfa/LICENSES/preferred/BSD-2-Clause",
+      "sha256": "6313108c23efffa36948f8b2cff1560a5935373b527b0e1a837cc77e6ed1bacd"
+    },
+    {
+      "path": "Apache-2.0",
+      "source": "https://android.googlesource.com/kernel/common/+/ebbf6177d5ae521e9902af2816ef56ff366bccfa/LICENSES/dual/Apache-2.0",
+      "sha256": "7e4d3fba250d15e9e0afa380d4b611828fa2560cc8fdebe95bcf2f01a487de12"
+    },
+    {
+      "path": "ISC",
+      "source": "https://android.googlesource.com/kernel/common/+/ebbf6177d5ae521e9902af2816ef56ff366bccfa/LICENSES/deprecated/ISC",
+      "sha256": "cbdf535b99a9f4cb208c5495c6dd9a1f84104d83c03f8f0d98ee7a0c43805388"
+    }
+  ],
+  "existing_notices_preserved": true
+}

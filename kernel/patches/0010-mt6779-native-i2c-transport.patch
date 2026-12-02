@@ -1,0 +1,804 @@
+diff --git a/drivers/i2c/busses/i2c-mt65xx.c b/drivers/i2c/busses/i2c-mt65xx.c
+--- a/drivers/i2c/busses/i2c-mt65xx.c
++++ b/drivers/i2c/busses/i2c-mt65xx.c
+@@ -17,6 +17,8 @@
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
+ #include <linux/kernel.h>
++#include <linux/list.h>
++#include <linux/mutex.h>
+ #include <linux/mm.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+@@ -163,6 +165,9 @@
+ 	OFFSET_STA_STO_AC_TIMING,
+ 	OFFSET_HS_STA_STO_AC_TIMING,
+ 	OFFSET_SDA_TIMING,
++	OFFSET_HW_TIMEOUT,
++	OFFSET_HFIFO_DATA,
++	OFFSET_DMA_FSM_DEBUG,
+ };
+ 
+ static const u16 mt_i2c_regs_v1[] = {
+@@ -268,6 +273,7 @@
+ 	unsigned char ltiming_adjust: 1;
+ 	unsigned char apdma_sync: 1;
+ 	unsigned char max_dma_support;
++	bool native_mt6779;
+ };
+ 
+ struct mtk_i2c_ac_timing {
+@@ -283,6 +289,8 @@
+ 	u16 sda_timing;
+ };
+ 
++struct mt6779_i2c_native;
++
+ struct mtk_i2c {
+ 	struct i2c_adapter adap;	/* i2c host adapter */
+ 	struct device *dev;
+@@ -307,6 +315,7 @@
+ 	bool ignore_restart_irq;
+ 	struct mtk_i2c_ac_timing ac_timing;
+ 	const struct mtk_i2c_compatible *dev_comp;
++	struct mt6779_i2c_native *mt6779;
+ };
+ 
+ /**
+@@ -521,7 +530,64 @@
+ 	.max_dma_support = 36,
+ };
+ 
++/* Native V2 contract from OPPO MT6779; no MT8183 fallback. */
++#define MT6779_I2C_REG_UNSUPPORTED 0xffff
++static const u16 mt6779_i2c_regs[] = {
++	[OFFSET_DATA_PORT] = 0x0,
++	[OFFSET_SLAVE_ADDR] = 0x04,
++	[OFFSET_INTR_MASK] = 0x08,
++	[OFFSET_INTR_STAT] = 0x0c,
++	[OFFSET_CONTROL] = 0x10,
++	[OFFSET_TRANSFER_LEN] = 0x14,
++	[OFFSET_TRANSAC_LEN] = 0x18,
++	[OFFSET_DELAY_LEN] = 0x1c,
++	[OFFSET_TIMING] = 0x20,
++	[OFFSET_START] = 0x24,
++	[OFFSET_EXT_CONF] = 0x28,
++	[OFFSET_FIFO_STAT] = 0xf4,
++	[OFFSET_FIFO_THRESH] = 0xf8,
++	[OFFSET_FIFO_ADDR_CLR] = 0x38,
++	[OFFSET_IO_CONFIG] = 0x34,
++	[OFFSET_RSV_DEBUG] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_HS] = 0x30,
++	[OFFSET_SOFTRESET] = 0x50,
++	[OFFSET_DCM_EN] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_MULTI_DMA] = 0xf8c,
++	[OFFSET_PATH_DIR] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_DEBUGSTAT] = 0xe4,
++	[OFFSET_DEBUGCTRL] = 0xe8,
++	[OFFSET_TRANSFER_LEN_AUX] = 0x44,
++	[OFFSET_CLOCK_DIV] = 0x48,
++	[OFFSET_LTIMING] = 0x2c,
++	[OFFSET_SCL_HIGH_LOW_RATIO] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_HS_SCL_HIGH_LOW_RATIO] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_SCL_MIS_COMP_POINT] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_STA_STO_AC_TIMING] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_HS_STA_STO_AC_TIMING] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_SDA_TIMING] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_HW_TIMEOUT] = 0x4c,
++	[OFFSET_HFIFO_DATA] = 0x70,
++	[OFFSET_DMA_FSM_DEBUG] = 0xec,
++};
++
++static const struct i2c_adapter_quirks mt6779_i2c_quirks = {
++	.flags = I2C_AQ_COMB_WRITE_THEN_READ | I2C_AQ_NO_ZERO_LEN,
++	.max_num_msgs = 1,
++	.max_write_len = 4096,
++	.max_read_len = 4096,
++	.max_comb_1st_msg_len = 4096,
++	.max_comb_2nd_msg_len = 4096,
++};
++
++static const struct mtk_i2c_compatible mt6779_compat = {
++	.quirks = &mt6779_i2c_quirks,
++	.regs = mt6779_i2c_regs,
++	.max_dma_support = 36,
++	.native_mt6779 = true,
++};
++
+ static const struct of_device_id mtk_i2c_of_match[] = {
++	{ .compatible = "mediatek,mt6779-i2c", .data = &mt6779_compat },
+ 	{ .compatible = "mediatek,mt2712-i2c", .data = &mt2712_compat },
+ 	{ .compatible = "mediatek,mt6577-i2c", .data = &mt6577_compat },
+ 	{ .compatible = "mediatek,mt6589-i2c", .data = &mt6589_compat },
+@@ -540,20 +606,489 @@
+ 
+ static u16 mtk_i2c_readw(struct mtk_i2c *i2c, enum I2C_REGS_OFFSET reg)
+ {
++	if (i2c->dev_comp->native_mt6779 &&
++	    WARN_ON_ONCE(i2c->dev_comp->regs[reg] == MT6779_I2C_REG_UNSUPPORTED))
++		return 0;
+ 	return readw(i2c->base + i2c->dev_comp->regs[reg]);
+ }
+ 
+ static void mtk_i2c_writew(struct mtk_i2c *i2c, u16 val,
+ 			   enum I2C_REGS_OFFSET reg)
+ {
++	if (i2c->dev_comp->native_mt6779 &&
++	    WARN_ON_ONCE(i2c->dev_comp->regs[reg] == MT6779_I2C_REG_UNSUPPORTED))
++		return;
+ 	writew(val, i2c->base + i2c->dev_comp->regs[reg]);
+ }
+ 
+-static void mtk_i2c_init_hw(struct mtk_i2c *i2c)
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Copyright (c) 2019 MediaTek Inc.
++ * MT6779 arithmetic adapted from the official OPPO i2c-mtk.c/.h at
++ * 235dfa346382bc864a73f37d2753cd491a072570. No MMIO in these helpers.
++ */
++struct mt6779_i2c_timing {
++	u16 timing;
++	u16 ltiming;
++	u16 hs;
++	u16 clock_div;
++	u16 timeout;
++	u16 ext;
++};
++
++static int mt6779_i2c_calculate_speed(unsigned int source, unsigned int speed,
++				     unsigned int *step, unsigned int *sample)
++{
++	unsigned int khz, hclk, min_div, max_step, best, count;
++	unsigned int sample_div = 8, step_div, i;
++
++	if (speed < 1000 || speed > 3400000 || source < 1000)
++		return -EINVAL;
++	khz = speed / 1000;
++	hclk = source / 1000;
++	max_step = speed > 400000 ? 8 : 64;
++	step_div = max_step;
++	best = 8 * max_step;
++	min_div = DIV_ROUND_UP(hclk >> 1, khz);
++	if (!min_div)
++		return -EINVAL;
++	for (i = 1; i <= 8; i++) {
++		count = DIV_ROUND_UP(min_div, i);
++		if (!count || count > max_step)
++			continue;
++		if (count * i < best) {
++			best = count * i;
++			sample_div = i;
++			step_div = count;
++			if (best == min_div)
++				break;
++		}
++	}
++	if (hclk / (2 * sample_div * step_div) > khz)
++		return -EOPNOTSUPP;
++	/* MT6779 stock cnt_constraint=1: sample zero keeps step unmodified. */
++	if (--sample_div)
++		step_div--;
++	*step = step_div;
++	*sample = sample_div;
++	return 0;
++}
++
++static int mt6779_i2c_calculate_timing(unsigned int parent, unsigned int divider,
++				      unsigned int speed, bool hs_only,
++				      struct mt6779_i2c_timing *result)
++{
++	unsigned int source, step, sample, low_step, low_sample, duty = 50;
++	unsigned int low_cycles;
++	int ret;
++
++	if (!result || !divider || divider > 8 || speed < 1000 || speed > 3400000)
++		return -EINVAL;
++	source = parent / divider;
++	if (source < 1000)
++		return -EINVAL;
++	memset(result, 0, sizeof(*result));
++	if (speed > 1000000 && !hs_only) {
++		ret = mt6779_i2c_calculate_speed(source, 400000, &low_step, &low_sample);
++		if (ret)
++			return ret;
++		ret = mt6779_i2c_calculate_speed(source, speed, &step, &sample);
++		if (ret)
++			return ret;
++		result->hs = 0x0004 | 0x0001 | 0x0080 |
++			((sample & 7) << 12) | (((step - 1) & 7) << 8);
++		result->timing = ((low_sample & 7) << 8) | (low_step & 0x3f);
++		result->ltiming = 0x8000 | (low_sample << 6) | low_step |
++			((sample & 7) << 12) | (((step + 1) & 7) << 9);
++	} else {
++		if (speed > 100000 && speed <= 400000)
++			duty = 45;
++		ret = mt6779_i2c_calculate_speed(source, speed * 50 / duty,
++						&step, &sample);
++		if (ret)
++			return ret;
++		ret = mt6779_i2c_calculate_speed(source, speed * 50 / (100 - duty),
++						&low_step, &low_sample);
++		if (ret)
++			return ret;
++		result->timing = ((sample & 7) << 8) | (step & 0x3f);
++		result->ltiming = ((low_sample & 7) << 6) | (low_step & 0x3f);
++	}
++	result->clock_div = ((divider - 1) << 8) | (divider - 1);
++	low_cycles = ((result->ltiming & 0x3f) + 1) *
++		(((result->ltiming >> 6) & 7) + 1);
++	result->timeout = DIV_ROUND_UP((source / 1000) * 2, low_cycles) & 0xffff;
++	result->ext = speed <= 100000 ? 0x8001 : (speed > 1000000 ? 0x0a0f : 0x1801);
++	return 0;
++}
++
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* MediaTek MT6779 transport state; no register access in this declaration. */
++#define MT6779_I2C_BUFFER_SIZE 4096
++#define MT6779_I2C_FIFO_SIZE 8
++#define MT6779_I2C_TIMEOUT BIT(5)
++#define MT6779_I2C_BUS_ERR BIT(8)
++#define MT6779_I2C_IBI BIT(7)
++#define MT6779_I2C_DMAERR BIT(6)
++#define MT6779_I2C_ALL_IRQS GENMASK(8, 0)
++#define MT6779_I2C_ERRORS (I2C_ARB_LOST | I2C_HS_NACKERR | I2C_ACKERR | \
++			    MT6779_I2C_TIMEOUT | MT6779_I2C_BUS_ERR | MT6779_I2C_IBI | MT6779_I2C_DMAERR)
++
++/* Never devm-allocate this object/buffer: a failed stop must survive remove. */
++struct mt6779_i2c_buffer {
++	struct list_head quarantine;
++	struct device *dev;
++	void *cpu;
++	dma_addr_t address;
++	bool quarantined;
++};
++
++struct mt6779_i2c_native {
++	struct mt6779_i2c_timing timing;
++	struct mt6779_i2c_buffer *buffer;
++	bool fatal;
++	bool hs_only;
++	bool irq_requested;
++	bool irq_disabled;
++	int irq;
++};
++
++static LIST_HEAD(mt6779_i2c_quarantine_list);
++static DEFINE_MUTEX(mt6779_i2c_quarantine_lock);
++
++static bool mt6779_i2c_is_quarantined(struct device *dev)
++{
++	struct mt6779_i2c_buffer *entry;
++	bool found = false;
++
++	mutex_lock(&mt6779_i2c_quarantine_lock);
++	list_for_each_entry(entry, &mt6779_i2c_quarantine_list, quarantine)
++		if (entry->dev == dev) {
++			found = true;
++			break;
++		}
++	mutex_unlock(&mt6779_i2c_quarantine_lock);
++	return found;
++}
++
++static void mt6779_i2c_disable_irq(struct mtk_i2c *i2c)
++{
++	if (!i2c->mt6779->irq_requested)
++		return;
++	if (!i2c->mt6779->irq_disabled) {
++		disable_irq_nosync(i2c->mt6779->irq);
++		i2c->mt6779->irq_disabled = true;
++	}
++	synchronize_irq(i2c->mt6779->irq);
++}
++
++static void mt6779_i2c_quarantine(struct mtk_i2c *i2c)
++{
++	struct mt6779_i2c_buffer *buffer = i2c->mt6779->buffer;
++
++	i2c->mt6779->fatal = true;
++	mt6779_i2c_disable_irq(i2c);
++	if (!buffer)
++		return;
++	mutex_lock(&mt6779_i2c_quarantine_lock);
++	if (!buffer->quarantined) {
++		buffer->quarantined = true;
++		list_add_tail(&buffer->quarantine, &mt6779_i2c_quarantine_list);
++		dev_crit(i2c->dev, "MT6779 stop unproved; fatal quarantine until reboot (coherent buffer=%d)\n",
++			 !!buffer->cpu);
++	}
++	mutex_unlock(&mt6779_i2c_quarantine_lock);
++}
++
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* MT6779 V2 sequencing derived from OPPO235dfa346382bc864a73f37d2753cd491a072570. */
++static int mt6779_i2c_dma_idle(struct mtk_i2c *i2c)
++{
++	u32 enabled;
++
++	return readl_poll_timeout(i2c->pdmabase + OFFSET_EN, enabled,
++				 !enabled, 1, 1000);
++}
++
++static int mt6779_i2c_reset_stop(struct mtk_i2c *i2c)
++{
++	u16 pending;
++
++	mtk_i2c_writew(i2c, 0, OFFSET_INTR_MASK);
++	pending = mtk_i2c_readw(i2c, OFFSET_INTR_STAT);
++	mtk_i2c_writew(i2c, pending & MT6779_I2C_ALL_IRQS, OFFSET_INTR_STAT);
++	mtk_i2c_writew(i2c, I2C_SOFT_RST, OFFSET_SOFTRESET);
++	/* Stock uses a warm reset, without the MT8192 side-band handshake. */
++	writel(I2C_DMA_WARM_RST, i2c->pdmabase + OFFSET_RST);
++	udelay(5);
++	return mt6779_i2c_dma_idle(i2c);
++}
++
++static void mt6779_i2c_program_timing(struct mtk_i2c *i2c)
++{
++	const struct mt6779_i2c_timing *timing = &i2c->mt6779->timing;
++
++	mtk_i2c_writew(i2c, timing->timing | 1, OFFSET_TIMING);
++	mtk_i2c_writew(i2c, timing->ltiming, OFFSET_LTIMING);
++	mtk_i2c_writew(i2c, timing->hs, OFFSET_HS);
++	mtk_i2c_writew(i2c, timing->clock_div, OFFSET_CLOCK_DIV);
++	mtk_i2c_writew(i2c, timing->timeout, OFFSET_HW_TIMEOUT);
++	mtk_i2c_writew(i2c, timing->ext, OFFSET_EXT_CONF);
++}
++
++static int mt6779_i2c_initialize(struct mtk_i2c *i2c)
++{
++	int ret = mt6779_i2c_reset_stop(i2c);
++
++	if (ret)
++		return ret;
++	mtk_i2c_writew(i2c, i2c->use_push_pull ? I2C_IO_CONFIG_PUSH_PULL :
++		       I2C_IO_CONFIG_OPEN_DRAIN, OFFSET_IO_CONFIG);
++	mt6779_i2c_program_timing(i2c);
++	/* Stock DELAY_LEN is10, not the generic ACK value2. */
++	mtk_i2c_writew(i2c, 10, OFFSET_DELAY_LEN);
++	return 0;
++}
++
++static int mt6779_i2c_prepare_buffer(struct mtk_i2c *i2c)
++{
++	struct mt6779_i2c_buffer *buffer;
++
++	buffer = kzalloc(sizeof(*buffer), GFP_KERNEL);
++	if (!buffer)
++		return -ENOMEM;
++	buffer->dev = get_device(i2c->dev);
++	INIT_LIST_HEAD(&buffer->quarantine);
++	i2c->mt6779->buffer = buffer;
++	return 0;
++}
++
++static int mt6779_i2c_allocate_buffer(struct mtk_i2c *i2c)
++{
++	struct mt6779_i2c_buffer *buffer = i2c->mt6779->buffer;
++
++	if (!buffer || buffer->quarantined)
++		return -EIO;
++	buffer->cpu = dma_alloc_coherent(buffer->dev, MT6779_I2C_BUFFER_SIZE,
++					 &buffer->address, GFP_KERNEL);
++	if (!buffer->cpu)
++		return -ENOMEM;
++	return 0;
++}
++
++/* Clocks must be enabled. Never free a quarantined or unproved-idle buffer. */
++static void mt6779_i2c_release_buffer(struct mtk_i2c *i2c)
++{
++	struct mt6779_i2c_buffer *buffer = i2c->mt6779->buffer;
++	int stopped;
++
++	if (!buffer)
++		return;
++	stopped = mt6779_i2c_reset_stop(i2c);
++	mt6779_i2c_disable_irq(i2c);
++	if (stopped) {
++		mt6779_i2c_quarantine(i2c);
++		return;
++	}
++	if (buffer->quarantined)
++		return; /* A prior fatal stop stays quarantined until reboot. */
++	if (buffer->cpu)
++		dma_free_coherent(buffer->dev, MT6779_I2C_BUFFER_SIZE,
++				  buffer->cpu, buffer->address);
++	put_device(buffer->dev);
++	kfree(buffer);
++	i2c->mt6779->buffer = NULL;
++}
++
++static void mt6779_i2c_cleanup(struct mtk_i2c *i2c)
++{
++	if (!i2c->mt6779->buffer)
++		return;
++	if (i2c->mt6779->buffer->quarantined) {
++		mt6779_i2c_disable_irq(i2c);
++		return;
++	}
++	if (clk_bulk_enable(I2C_MT65XX_CLK_MAX, i2c->clocks)) {
++		/* MMIO is not safe without clocks; disable the CPU IRQ and retain. */
++		mt6779_i2c_quarantine(i2c);
++		return;
++	}
++	mt6779_i2c_release_buffer(i2c);
++	clk_bulk_disable(I2C_MT65XX_CLK_MAX, i2c->clocks);
++}
++
++static irqreturn_t mt6779_i2c_irq(struct mtk_i2c *i2c)
++{
++	u16 pending = mtk_i2c_readw(i2c, OFFSET_INTR_STAT) & MT6779_I2C_ALL_IRQS;
++
++	if (!pending)
++		return IRQ_NONE;
++	mtk_i2c_writew(i2c, 0, OFFSET_INTR_MASK);
++	mtk_i2c_writew(i2c, MT6779_I2C_ALL_IRQS, OFFSET_INTR_STAT);
++	i2c->irq_stat |= pending;
++	complete(&i2c->msg_complete);
++	return IRQ_HANDLED;
++}
++
++static int mt6779_i2c_do_transfer(struct mtk_i2c *i2c,
++				  struct i2c_msg *messages, int count)
++{
++	struct mt6779_i2c_native *native = i2c->mt6779;
++	struct mt6779_i2c_buffer *buffer = native->buffer;
++	struct mt6779_i2c_timing timing;
++	struct i2c_msg *tx = NULL, *rx = NULL;
++	unsigned int tx_len = 0, rx_len = 0, i;
++	u16 control, address, irq_mask;
++	bool dma;
++	int ret, message;
++	unsigned long completed;
++
++	if (native->fatal || !buffer)
++		return -EIO;
++	if (count < 1 || count > 2)
++		return -EOPNOTSUPP;
++	for (message = 0; message < count; message++)
++		if (!messages[message].buf || !messages[message].len ||
++		    messages[message].len > MT6779_I2C_BUFFER_SIZE ||
++		    messages[message].addr > 0x7f ||
++		    (messages[message].flags & ~(I2C_M_RD | I2C_M_DMA_SAFE)))
++			return -EOPNOTSUPP;
++	if (count == 2) {
++		if ((messages[0].flags & I2C_M_RD) ||
++		    !(messages[1].flags & I2C_M_RD) ||
++		    messages[0].addr != messages[1].addr)
++			return -EOPNOTSUPP;
++		tx = &messages[0];
++		rx = &messages[1];
++	} else if (messages[0].flags & I2C_M_RD) {
++		rx = &messages[0];
++	} else {
++		tx = &messages[0];
++	}
++	if (tx)
++		tx_len = tx->len;
++	if (rx)
++		rx_len = rx->len;
++	/* The stock driver recalculates after acquiring clocks on every transfer. */
++	ret = mt6779_i2c_calculate_timing(
++		clk_get_rate(i2c->clocks[I2C_MT65XX_CLK_MAIN].clk), i2c->clk_src_div,
++		i2c->speed_hz, native->hs_only, &timing);
++	if (ret)
++		return ret;
++	native->timing = timing;
++	dma = tx_len > MT6779_I2C_FIFO_SIZE || rx_len > MT6779_I2C_FIFO_SIZE;
++	/* A previous operation must be idle even when the next one uses FIFO. */
++	ret = mt6779_i2c_dma_idle(i2c);
++	if (ret)
++		goto abort;
++	reinit_completion(&i2c->msg_complete);
++	i2c->irq_stat = 0;
++	control = I2C_CONTROL_ACKERR_DET_EN;
++	if (i2c->speed_hz <= 400000)
++		control |= I2C_CONTROL_CLK_EXT_EN;
++	if (i2c->speed_hz > 400000 || count == 2)
++		control |= I2C_CONTROL_RS;
++	if (count == 2)
++		control |= I2C_CONTROL_DIR_CHANGE;
++	if (dma)
++		control |= I2C_CONTROL_DMA_EN | I2C_CONTROL_DMAACK_EN | I2C_CONTROL_ASYNC_MODE;
++	mtk_i2c_writew(i2c, control, OFFSET_CONTROL);
++	mt6779_i2c_program_timing(i2c);
++	mtk_i2c_writew(i2c, i2c->use_push_pull ? I2C_IO_CONFIG_PUSH_PULL :
++		       I2C_IO_CONFIG_OPEN_DRAIN, OFFSET_IO_CONFIG);
++	mtk_i2c_writew(i2c, 10, OFFSET_DELAY_LEN);
++	address = i2c_8bit_addr_from_msg(&messages[0]);
++	mtk_i2c_writew(i2c, address, OFFSET_SLAVE_ADDR);
++	mtk_i2c_writew(i2c, MT6779_I2C_ALL_IRQS, OFFSET_INTR_STAT);
++	mtk_i2c_writew(i2c, I2C_FIFO_ADDR_CLR, OFFSET_FIFO_ADDR_CLR);
++	/* Same optional I3C master-code FIFO preparation as the stock V2 path. */
++	if ((mtk_i2c_readw(i2c, OFFSET_DMA_FSM_DEBUG) & BIT(15)) &&
++	    i2c->speed_hz > 1000000 && !native->hs_only) {
++		mtk_i2c_writew(i2c, BIT(1), OFFSET_FIFO_ADDR_CLR);
++		mtk_i2c_writew(i2c, 0x8208, OFFSET_HFIFO_DATA);
++	}
++	mtk_i2c_writew(i2c, tx ? tx_len : rx_len, OFFSET_TRANSFER_LEN);
++	if (count == 2)
++		mtk_i2c_writew(i2c, rx_len, OFFSET_TRANSFER_LEN_AUX);
++	mtk_i2c_writew(i2c, count, OFFSET_TRANSAC_LEN);
++	if (dma) {
++		if (tx)
++			memcpy(buffer->cpu, tx->buf, tx_len);
++		writel(0, i2c->pdmabase + OFFSET_INT_FLAG);
++		writel(tx ? I2C_DMA_CON_TX : I2C_DMA_CON_RX, i2c->pdmabase + OFFSET_CON);
++		if (tx) {
++			writel(lower_32_bits(buffer->address), i2c->pdmabase + OFFSET_TX_MEM_ADDR);
++			writel(upper_32_bits(buffer->address), i2c->pdmabase + OFFSET_TX_4G_MODE);
++			writel(tx_len, i2c->pdmabase + OFFSET_TX_LEN);
++		}
++		if (rx) {
++			writel(lower_32_bits(buffer->address), i2c->pdmabase + OFFSET_RX_MEM_ADDR);
++			writel(upper_32_bits(buffer->address), i2c->pdmabase + OFFSET_RX_4G_MODE);
++			writel(rx_len, i2c->pdmabase + OFFSET_RX_LEN);
++		}
++		dma_wmb();
++		writel(I2C_DMA_START_EN, i2c->pdmabase + OFFSET_EN);
++	} else if (tx) {
++		for (i = 0; i < tx_len; i++)
++			writeb(tx->buf[i], i2c->base + i2c->dev_comp->regs[OFFSET_DATA_PORT]);
++	}
++	irq_mask = I2C_TRANSAC_COMP | MT6779_I2C_ERRORS;
++	/* Vendor enables BUS_ERR/TIMEOUT but not IBI/DMAERR in normal I2C mode. */
++	irq_mask &= ~(MT6779_I2C_IBI | MT6779_I2C_DMAERR);
++	mtk_i2c_writew(i2c, irq_mask, OFFSET_INTR_MASK);
++	mb();
++	mtk_i2c_writew(i2c, I2C_TRANSAC_START, OFFSET_START);
++	completed = wait_for_completion_timeout(&i2c->msg_complete, i2c->adap.timeout);
++	mtk_i2c_writew(i2c, 0, OFFSET_INTR_MASK);
++	synchronize_irq(native->irq);
++	if (!completed) {
++		ret = -ETIMEDOUT;
++		goto abort;
++	}
++	if (i2c->irq_stat & MT6779_I2C_ERRORS) {
++		ret = i2c->irq_stat & MT6779_I2C_TIMEOUT ? -ETIMEDOUT :
++			(i2c->irq_stat & I2C_ARB_LOST ? -EAGAIN : -EREMOTEIO);
++		goto abort;
++	}
++	if (!(i2c->irq_stat & I2C_TRANSAC_COMP)) {
++		ret = -EIO;
++		goto abort;
++	}
++	ret = mt6779_i2c_dma_idle(i2c);
++	if (ret)
++		goto abort;
++	if (rx) {
++		if (dma) {
++			dma_rmb();
++			memcpy(rx->buf, buffer->cpu, rx_len);
++		} else {
++			for (i = 0; i < rx_len; i++)
++				rx->buf[i] = readb(i2c->base + i2c->dev_comp->regs[OFFSET_DATA_PORT]);
++		}
++	}
++	return count;
++
++abort:
++	if (mt6779_i2c_initialize(i2c)) {
++		synchronize_irq(native->irq);
++		mt6779_i2c_quarantine(i2c);
++		return -EIO;
++	}
++	synchronize_irq(native->irq);
++	return ret;
++}
++
++
++static int mtk_i2c_init_hw(struct mtk_i2c *i2c)
+ {
+ 	u16 control_reg;
+ 	u16 intr_stat_reg;
+ 	u16 ext_conf_val;
++
++	if (i2c->dev_comp->native_mt6779)
++		return mt6779_i2c_initialize(i2c);
+ 
+ 	mtk_i2c_writew(i2c, I2C_CHN_CLR_FLAG, OFFSET_START);
+ 	intr_stat_reg = mtk_i2c_readw(i2c, OFFSET_INTR_STAT);
+@@ -636,6 +1171,7 @@
+ 
+ 	mtk_i2c_writew(i2c, control_reg, OFFSET_CONTROL);
+ 	mtk_i2c_writew(i2c, I2C_DELAY_LEN, OFFSET_DELAY_LEN);
++	return 0;
+ }
+ 
+ static const struct i2c_spec_values *mtk_i2c_get_spec(unsigned int speed)
+@@ -880,6 +1416,9 @@
+ 	unsigned int max_clk_div;
+ 	int ret;
+ 
++	if (i2c->dev_comp->native_mt6779)
++		return mt6779_i2c_calculate_timing(parent_clk, i2c->clk_src_div,
++			 i2c->speed_hz, i2c->mt6779->hs_only, &i2c->mt6779->timing);
+ 	target_speed = i2c->speed_hz;
+ 	parent_clk /= i2c->clk_src_div;
+ 
+@@ -1245,10 +1784,16 @@
+ 	int left_num = num;
+ 	struct mtk_i2c *i2c = i2c_get_adapdata(adap);
+ 
++	if (i2c->dev_comp->native_mt6779 && i2c->mt6779->fatal)
++		return -EIO;
+ 	ret = clk_bulk_enable(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ 	if (ret)
+ 		return ret;
+ 
++	if (i2c->dev_comp->native_mt6779) {
++		ret = mt6779_i2c_do_transfer(i2c, msgs, num);
++		goto err_exit;
++	}
+ 	i2c->auto_restart = i2c->dev_comp->auto_restart;
+ 
+ 	/* checking if we can skip restart and optimize using WRRD mode */
+@@ -1312,6 +1857,9 @@
+ 	if (i2c->auto_restart)
+ 		restart_flag = I2C_RS_TRANSFER;
+ 
++	if (i2c->dev_comp->native_mt6779)
++		return mt6779_i2c_irq(i2c);
++
+ 	intr_stat = mtk_i2c_readw(i2c, OFFSET_INTR_STAT);
+ 	mtk_i2c_writew(i2c, intr_stat, OFFSET_INTR_STAT);
+ 
+@@ -1368,6 +1916,11 @@
+ 	i2c->use_push_pull =
+ 		of_property_read_bool(np, "mediatek,use-push-pull");
+ 
++	if (i2c->dev_comp->native_mt6779) {
++		if (i2c->clk_src_div > 8 || i2c->speed_hz < 1000 || i2c->speed_hz > 3400000)
++			return -EINVAL;
++		i2c->mt6779->hs_only = of_property_read_bool(np, "mediatek,hs_only");
++	}
+ 	i2c_parse_fw_timings(i2c->dev, &i2c->timing_info, true);
+ 
+ 	return 0;
+@@ -1378,16 +1931,17 @@
+ 	int ret = 0;
+ 	struct mtk_i2c *i2c;
+ 	int i, irq, speed_clk;
++	struct resource *control_resource, *dma_resource;
+ 
+ 	i2c = devm_kzalloc(&pdev->dev, sizeof(*i2c), GFP_KERNEL);
+ 	if (!i2c)
+ 		return -ENOMEM;
+ 
+-	i2c->base = devm_platform_get_and_ioremap_resource(pdev, 0, NULL);
++	i2c->base = devm_platform_get_and_ioremap_resource(pdev, 0, &control_resource);
+ 	if (IS_ERR(i2c->base))
+ 		return PTR_ERR(i2c->base);
+ 
+-	i2c->pdmabase = devm_platform_get_and_ioremap_resource(pdev, 1, NULL);
++	i2c->pdmabase = devm_platform_get_and_ioremap_resource(pdev, 1, &dma_resource);
+ 	if (IS_ERR(i2c->pdmabase))
+ 		return PTR_ERR(i2c->pdmabase);
+ 
+@@ -1400,12 +1954,25 @@
+ 	i2c->dev_comp = of_device_get_match_data(&pdev->dev);
+ 	i2c->adap.dev.of_node = pdev->dev.of_node;
+ 	i2c->dev = &pdev->dev;
++	if (i2c->dev_comp->native_mt6779) {
++		if (resource_size(control_resource) < 0x1000 || resource_size(dma_resource) < 0x80)
++			return -EINVAL;
++		if (IS_MODULE(CONFIG_I2C_MT65XX))
++			return dev_err_probe(&pdev->dev, -EOPNOTSUPP,
++				"MT6779 initial transport requires builtin quarantine lifetime\n");
++		if (mt6779_i2c_is_quarantined(&pdev->dev))
++			return -EIO;
++		i2c->mt6779 = devm_kzalloc(&pdev->dev, sizeof(*i2c->mt6779), GFP_KERNEL);
++		if (!i2c->mt6779)
++			return -ENOMEM;
++		i2c->mt6779->irq = irq;
++	}
+ 	i2c->adap.dev.parent = &pdev->dev;
+ 	i2c->adap.owner = THIS_MODULE;
+ 	i2c->adap.algo = &mtk_i2c_algorithm;
+ 	i2c->adap.quirks = i2c->dev_comp->quirks;
+ 	i2c->adap.timeout = 2 * HZ;
+-	i2c->adap.retries = 1;
++	i2c->adap.retries = i2c->dev_comp->native_mt6779 ? 0 : 1;
+ 	i2c->adap.bus_regulator = devm_regulator_get_optional(&pdev->dev, "vbus");
+ 	if (IS_ERR(i2c->adap.bus_regulator)) {
+ 		if (PTR_ERR(i2c->adap.bus_regulator) == -ENODEV)
+@@ -1454,7 +2021,8 @@
+ 		speed_clk = I2C_MT65XX_CLK_MAIN;
+ 	}
+ 
+-	strscpy(i2c->adap.name, I2C_DRV_NAME, sizeof(i2c->adap.name));
++	strscpy(i2c->adap.name, i2c->dev_comp->native_mt6779 ? "i2c-mt6779" :
++		I2C_DRV_NAME, sizeof(i2c->adap.name));
+ 
+ 	ret = mtk_i2c_set_speed(i2c, clk_get_rate(i2c->clocks[speed_clk].clk));
+ 	if (ret) {
+@@ -1463,7 +2031,10 @@
+ 	}
+ 
+ 	if (i2c->dev_comp->max_dma_support > 32) {
+-		ret = dma_set_mask(&pdev->dev,
++		if (i2c->dev_comp->native_mt6779)
++			ret = dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(36));
++		else
++			ret = dma_set_mask(&pdev->dev,
+ 				DMA_BIT_MASK(i2c->dev_comp->max_dma_support));
+ 		if (ret) {
+ 			dev_err(&pdev->dev, "dma_set_mask return error.\n");
+@@ -1476,8 +2047,19 @@
+ 		dev_err(&pdev->dev, "clock enable failed!\n");
+ 		return ret;
+ 	}
+-	mtk_i2c_init_hw(i2c);
++	ret = 0;
++	if (i2c->dev_comp->native_mt6779)
++		ret = mt6779_i2c_prepare_buffer(i2c);
++	if (!ret) {
++		ret = mtk_i2c_init_hw(i2c);
++		if (ret && i2c->dev_comp->native_mt6779)
++			mt6779_i2c_quarantine(i2c);
++	}
++	if (!ret && i2c->dev_comp->native_mt6779)
++		ret = mt6779_i2c_allocate_buffer(i2c);
+ 	clk_bulk_disable(I2C_MT65XX_CLK_MAX, i2c->clocks);
++	if (ret)
++		goto err_bulk_unprepare;
+ 
+ 	ret = devm_request_irq(&pdev->dev, irq, mtk_i2c_irq,
+ 			       IRQF_NO_SUSPEND | IRQF_TRIGGER_NONE,
+@@ -1488,6 +2070,9 @@
+ 		goto err_bulk_unprepare;
+ 	}
+ 
++	if (i2c->dev_comp->native_mt6779)
++		i2c->mt6779->irq_requested = true;
++
+ 	i2c_set_adapdata(&i2c->adap, i2c);
+ 	ret = i2c_add_adapter(&i2c->adap);
+ 	if (ret)
+@@ -1498,6 +2083,8 @@
+ 	return 0;
+ 
+ err_bulk_unprepare:
++	if (i2c->dev_comp->native_mt6779)
++		mt6779_i2c_cleanup(i2c);
+ 	clk_bulk_unprepare(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ 
+ 	return ret;
+@@ -1508,6 +2095,8 @@
+ 	struct mtk_i2c *i2c = platform_get_drvdata(pdev);
+ 
+ 	i2c_del_adapter(&i2c->adap);
++	if (i2c->dev_comp->native_mt6779)
++		mt6779_i2c_cleanup(i2c);
+ 
+ 	clk_bulk_unprepare(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ }
+@@ -1527,16 +2116,24 @@
+ 	int ret;
+ 	struct mtk_i2c *i2c = dev_get_drvdata(dev);
+ 
++	if (i2c->dev_comp->native_mt6779 && i2c->mt6779->fatal)
++		return -EIO;
+ 	ret = clk_bulk_prepare_enable(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ 	if (ret) {
+ 		dev_err(dev, "clock enable failed!\n");
+ 		return ret;
+ 	}
+ 
+-	mtk_i2c_init_hw(i2c);
++	ret = mtk_i2c_init_hw(i2c);
++	if (ret && i2c->dev_comp->native_mt6779)
++		mt6779_i2c_quarantine(i2c);
+ 
+ 	clk_bulk_disable(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ 
++	if (ret) {
++		clk_bulk_unprepare(I2C_MT65XX_CLK_MAX, i2c->clocks);
++		return ret;
++	}
+ 	i2c_mark_adapter_resumed(&i2c->adap);
+ 
+ 	return 0;

@@ -1,0 +1,15 @@
+patches/0001-ubsan-location.patch
+patches/0002-mt6779-infra-clock-capacity.patch
+patches/0003-mt6779-eint-banks.patch
+patches/0004-mt6779-ufs-half-hw-refclk.patch
+patches/0005-mt6779-ufs-reset-log.patch
+patches/0006-mt6779-usb2-clock-status.patch
+patches/0007-mt6779-usb-peripheral-vbus.patch
+patches/0008-cph2205-lkfb-kbuild.patch
+patches/0009-mt67xx-secure-rng.patch
+patches/0010-mt6779-native-i2c-transport.patch
+patches/0011-mt6779-i2c-clock-diagnostics.patch
+patches/0012-mt6779-unique-clk13m-factor.patch
+patches/0013-cph2205-readonly-watchdog-observer.patch
+patches/0014-cph2205-optin-hold-unclaimed-mt6359-regulators.patch
+patches/0015-cph2205-mt6360-two-output-observe.patch

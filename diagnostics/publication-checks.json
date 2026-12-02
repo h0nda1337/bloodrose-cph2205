@@ -1,0 +1,18 @@
+{
+  "scope": "Public source adaptation checks only; no public diagnostic was executed on Android or the phone",
+  "mock_C_cases_passed": {"identity": 27, "crc": 49, "observe": 53, "hmi": 26},
+  "mock_C_cases_total": 155,
+  "sanitizers": ["ASan", "UBSan"],
+  "SHA256_vectors_against_hashlib": 9,
+  "synthetic_identity_framing_cached_field_contract_tests": 8,
+  "host_fixture_ARM_Android_compile_rejected": true,
+  "PID1_BPF_checks": "C syntax only; neither program executed",
+  "HMI_test_payloads": "Nine synthetic non-ELF files; only the fixed identity table in the mock translation unit is substituted",
+  "actual_Android_ELF_executions": 0,
+  "real_I2C_BPF_USB_SSH_operations": 0,
+  "device_images_created": 0,
+  "private_originals_changed": false,
+  "private_serial_LAN_personal_path_scan": "No matches in owned publication files",
+  "binary_firmware_raw_frame_uploads": 0,
+  "limitations": "Host mocks do not prove Android loader namespaces, graphics, physical rail voltage, IRQ or SD operation; original physical results remain bound to original frozen hashes"
+}

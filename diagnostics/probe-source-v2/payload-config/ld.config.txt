@@ -1,0 +1,5 @@
+dir.bloodrose=/payload
+
+[bloodrose]
+namespace.default.isolated = true
+namespace.default.search.paths = /payload/lib64/bootstrap:/payload/lib64

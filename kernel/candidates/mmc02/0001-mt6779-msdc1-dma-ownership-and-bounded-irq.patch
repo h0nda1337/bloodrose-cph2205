@@ -1,0 +1,1335 @@
+--- a/drivers/mmc/host/mtk-sd.c
++++ b/drivers/mmc/host/mtk-sd.c
+@@ -14,6 +14,10 @@
+ #include <linux/irq.h>
+ #include <linux/of.h>
+ #include <linux/of_gpio.h>
++#include <linux/overflow.h>
++#include <linux/mutex.h>
++#include <linux/scatterlist.h>
++#include <linux/wait.h>
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm.h>
+@@ -372,6 +376,46 @@
+ 	dma_addr_t bd_addr;	/* the physical address of bd array */
+ };
+ 
++/* Recovery-port ownership is deliberately restricted to the static MSDC1. */
++#define MSDC_SAFE_BYTES (512 * 1024)
++#define MSDC_SAFE_POLL_US 20000
++/* One request has only SBC/CMD/data/STOP phases. Never spin on broken W1C. */
++#define MSDC_SAFE_IRQ_BUDGET 8
++#define MSDC_SAFE_NO_PROGRESS_IRQ_BUDGET 2
++
++struct msdc_host;
++struct msdc_mt6779_safety {
++	struct device *dev;
++	struct msdc_host *host;
++	struct msdc_dma dma;
++	void *bounce;
++	dma_addr_t bounce_dma;
++	u64 dma_mask;
++	u64 *old_dma_mask;
++	u64 old_coherent_mask;
++	spinlock_t actor_lock;
++	struct work_struct complete_work;
++	wait_queue_head_t prepare_wait;
++	struct mmc_request *done_mrq;
++	size_t data_len;
++	unsigned long phase_deadline;
++	unsigned long clocks;
++	int fatal;
++	bool preparing;
++	bool phase_armed;
++	bool dma_live;
++	bool irq_registered;
++	bool irq_cpu_disabled;
++	bool registers_live;
++	unsigned int no_progress_irqs;
++	bool work_ready;
++	bool shutting_down;
++	bool quarantined;
++};
++
++static DEFINE_MUTEX(msdc_mt6779_owner_lock);
++static struct msdc_mt6779_safety *msdc_mt6779_owner;
++
+ struct msdc_save_para {
+ 	u32 msdc_cfg;
+ 	u32 iocon;
+@@ -432,6 +476,7 @@
+ 	void __iomem *base;		/* host base address */
+ 	void __iomem *top_base;		/* host top register base address */
+ 
++	struct msdc_mt6779_safety *safe;
+ 	struct msdc_dma dma;	/* dma channel */
+ 	u64 dma_mask;
+ 
+@@ -666,19 +711,80 @@
+ 	*val = ((tv & field) >> (ffs((unsigned int)field) - 1));
+ }
+ 
+-static void msdc_reset_hw(struct msdc_host *host)
++static int msdc_safe_fail(struct msdc_host *host, int error)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++
++	if (!s->fatal)
++		s->fatal = error ? error : -EIO;
++	WRITE_ONCE(s->quarantined, true);
++	mmc_from_priv(host)->actual_clock = 0;
++	return s->fatal;
++}
++
++/* IRQ or terminal-request context, actor_lock held. No synchronous IRQ wait.
++ * A fatal native line is never reenabled; unregister still removes its action.
++ */
++static void msdc_safe_quench_irq(struct msdc_host *host, bool registers_live)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++
++	if (registers_live)
++		writel(0, host->base + MSDC_INTEN);
++	if (!s->irq_cpu_disabled) {
++		s->irq_cpu_disabled = true;
++		disable_irq_nosync(host->irq);
++	}
++	msdc_safe_fail(host, -EIO);
++}
++
++/* Caller owns actor_lock, or the host has not yet been registered. */
++static int msdc_safe_stop(struct msdc_host *host)
+ {
+ 	u32 val;
+-
++	int ret;
++
++	if (!host->safe->dma_live)
++		return 0;
++	sdr_set_field(host->base + MSDC_DMA_CTRL, MSDC_DMA_CTRL_STOP, 1);
++	ret = readl_poll_timeout_atomic(host->base + MSDC_DMA_CTRL, val,
++			!(val & MSDC_DMA_CTRL_STOP), 1, MSDC_SAFE_POLL_US);
++	if (ret)
++		return msdc_safe_fail(host, ret);
++	ret = readl_poll_timeout_atomic(host->base + MSDC_DMA_CFG, val,
++			!(val & MSDC_DMA_CFG_STS), 1, MSDC_SAFE_POLL_US);
++	if (ret)
++		return msdc_safe_fail(host, ret);
++	host->safe->dma_live = false;
++	return 0;
++}
++
++static int msdc_reset_hw(struct msdc_host *host)
++{
++	u32 val;
++	int ret;
++	u32 timeout = host->safe ? MSDC_SAFE_POLL_US : 0;
++
++	if (host->safe) {
++		if (host->safe->fatal)
++			return host->safe->fatal;
++		ret = msdc_safe_stop(host);
++		if (ret)
++			return ret;
++	}
+ 	sdr_set_bits(host->base + MSDC_CFG, MSDC_CFG_RST);
+-	readl_poll_timeout_atomic(host->base + MSDC_CFG, val, !(val & MSDC_CFG_RST), 0, 0);
+-
++	ret = readl_poll_timeout_atomic(host->base + MSDC_CFG, val,
++			!(val & MSDC_CFG_RST), host->safe ? 1 : 0, timeout);
++	if (ret && host->safe)
++		return msdc_safe_fail(host, ret);
+ 	sdr_set_bits(host->base + MSDC_FIFOCS, MSDC_FIFOCS_CLR);
+-	readl_poll_timeout_atomic(host->base + MSDC_FIFOCS, val,
+-				  !(val & MSDC_FIFOCS_CLR), 0, 0);
+-
++	ret = readl_poll_timeout_atomic(host->base + MSDC_FIFOCS, val,
++			!(val & MSDC_FIFOCS_CLR), host->safe ? 1 : 0, timeout);
++	if (ret && host->safe)
++		return msdc_safe_fail(host, ret);
+ 	val = readl(host->base + MSDC_INT);
+ 	writel(val, host->base + MSDC_INT);
++	return 0;
+ }
+ 
+ static void msdc_cmd_next(struct msdc_host *host,
+@@ -713,6 +819,18 @@
+ 
+ 	sg = data->sg;
+ 
++	/* One private contiguous BD: the device never receives client SG addresses. */
++	if (host->safe) {
++		bd = dma->bd;
++		bd[0].bd_info &= ~(BDMA_DESC_PTR_H4 | BDMA_DESC_CHECKSUM |
++				   BDMA_DESC_BLKPAD | BDMA_DESC_DWPAD);
++		bd[0].bd_info |= BDMA_DESC_EOL |
++			((upper_32_bits(host->safe->bounce_dma) & 0xf) << 28);
++		bd[0].ptr = lower_32_bits(host->safe->bounce_dma);
++		bd[0].bd_data_len = host->safe->data_len;
++		bd[0].bd_info |= msdc_dma_calcs((u8 *)bd, 16) << 8;
++		goto private_gpd;
++	}
+ 	gpd = dma->gpd;
+ 	bd = dma->bd;
+ 
+@@ -756,6 +874,13 @@
+ 		bd[j].bd_info |= msdc_dma_calcs((u8 *)(&bd[j]), 16) << 8;
+ 	}
+ 
++	goto setup_registers;
++private_gpd:
++	gpd = dma->gpd;
++	gpd->gpd_info |= GPDMA_DESC_HWO | GPDMA_DESC_BDP;
++	gpd->gpd_info &= ~GPDMA_DESC_CHECKSUM;
++	gpd->gpd_info |= msdc_dma_calcs((u8 *)gpd, 16) << 8;
++setup_registers:
+ 	sdr_set_field(host->base + MSDC_DMA_CFG, MSDC_DMA_CFG_DECSEN, 1);
+ 	dma_ctrl = readl_relaxed(host->base + MSDC_DMA_CTRL);
+ 	dma_ctrl &= ~(MSDC_DMA_CTRL_BRUSTSZ | MSDC_DMA_CTRL_MODE);
+@@ -769,6 +894,8 @@
+ 
+ static void msdc_prepare_data(struct msdc_host *host, struct mmc_data *data)
+ {
++	if (host->safe)
++		return;
+ 	if (!(data->host_cookie & MSDC_PREPARE_FLAG)) {
+ 		data->host_cookie |= MSDC_PREPARE_FLAG;
+ 		data->sg_count = dma_map_sg(host->dev, data->sg, data->sg_len,
+@@ -778,6 +905,8 @@
+ 
+ static void msdc_unprepare_data(struct msdc_host *host, struct mmc_data *data)
+ {
++	if (host->safe)
++		return;
+ 	if (data->host_cookie & MSDC_ASYNC_FLAG)
+ 		return;
+ 
+@@ -839,8 +968,37 @@
+ 		      (u32)(timeout > 8191 ? 8191 : timeout));
+ }
+ 
++enum msdc_safe_clock {
++	SAFE_HCLK = BIT(0), SAFE_BUS = BIT(1), SAFE_SRC = BIT(2),
++	SAFE_SRC_CG = BIT(3), SAFE_CRYPTO = BIT(4), SAFE_BULK = BIT(5),
++};
++
+ static void msdc_gate_clock(struct msdc_host *host)
+ {
++	if (host->safe) {
++		unsigned long *on = &host->safe->clocks;
++		unsigned long flags;
++
++		/* IRQs must observe unavailable MMIO before any physical clock gate. */
++		spin_lock_irqsave(&host->safe->actor_lock, flags);
++		host->safe->registers_live = false;
++		spin_unlock_irqrestore(&host->safe->actor_lock, flags);
++
++		if (*on & SAFE_BULK)
++			clk_bulk_disable_unprepare(MSDC_NR_CLOCKS, host->bulk_clks);
++		if (*on & SAFE_CRYPTO)
++			clk_disable_unprepare(host->crypto_clk);
++		if (*on & SAFE_SRC_CG)
++			clk_disable_unprepare(host->src_clk_cg);
++		if (*on & SAFE_SRC)
++			clk_disable_unprepare(host->src_clk);
++		if (*on & SAFE_BUS)
++			clk_disable_unprepare(host->bus_clk);
++		if (*on & SAFE_HCLK)
++			clk_disable_unprepare(host->h_clk);
++		*on = 0;
++		return;
++	}
+ 	clk_bulk_disable_unprepare(MSDC_NR_CLOCKS, host->bulk_clks);
+ 	clk_disable_unprepare(host->crypto_clk);
+ 	clk_disable_unprepare(host->src_clk_cg);
+@@ -849,10 +1007,55 @@
+ 	clk_disable_unprepare(host->h_clk);
+ }
+ 
+-static int msdc_ungate_clock(struct msdc_host *host)
+-{
++static int msdc_safe_ungate_clock(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	struct clk *clks[] = { host->h_clk, host->bus_clk, host->src_clk,
++			     host->src_clk_cg, host->crypto_clk };
+ 	u32 val;
+ 	int ret;
++	unsigned int i;
++
++	if (s->fatal)
++		return s->fatal;
++	if (s->clocks)
++		return msdc_safe_fail(host, -EBUSY);
++	for (i = 0; i < ARRAY_SIZE(clks); i++) {
++		ret = clk_prepare_enable(clks[i]);
++		if (ret)
++			goto fail;
++		s->clocks |= BIT(i);
++	}
++	ret = clk_bulk_prepare_enable(MSDC_NR_CLOCKS, host->bulk_clks);
++	if (ret)
++		goto fail;
++	s->clocks |= SAFE_BULK;
++	ret = readl_poll_timeout(host->base + MSDC_CFG, val,
++				(val & MSDC_CFG_CKSTB), 1, MSDC_SAFE_POLL_US);
++	if (!ret) {
++		unsigned long flags;
++
++		spin_lock_irqsave(&s->actor_lock, flags);
++		if (s->fatal)
++			ret = s->fatal;
++		else
++			s->registers_live = true;
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		if (!ret)
++			return 0;
++	}
++fail:
++	msdc_gate_clock(host);
++	return msdc_safe_fail(host, ret);
++}
++
++static int msdc_ungate_clock(struct msdc_host *host)
++{
++	u32 val;
++	int ret;
++
++	if (host->safe)
++		return msdc_safe_ungate_clock(host);
+ 
+ 	clk_prepare_enable(host->h_clk);
+ 	clk_prepare_enable(host->bus_clk);
+@@ -869,7 +1072,7 @@
+ 				  (val & MSDC_CFG_CKSTB), 1, 20000);
+ }
+ 
+-static void msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
++static int msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
+ {
+ 	struct mmc_host *mmc = mmc_from_priv(host);
+ 	u32 mode;
+@@ -878,13 +1081,16 @@
+ 	u32 sclk;
+ 	u32 tune_reg = host->dev_comp->pad_tune_reg;
+ 	u32 val;
+-
++	int ret;
++
++	if (host->safe && host->safe->fatal)
++		return host->safe->fatal;
+ 	if (!hz) {
+ 		dev_dbg(host->dev, "set mclk to 0\n");
+ 		host->mclk = 0;
+ 		mmc->actual_clock = 0;
+ 		sdr_clr_bits(host->base + MSDC_CFG, MSDC_CFG_CKPDN);
+-		return;
++		return 0;
+ 	}
+ 
+ 	flags = readl(host->base + MSDC_INTEN);
+@@ -939,6 +1145,8 @@
+ 	sdr_clr_bits(host->base + MSDC_CFG, MSDC_CFG_CKPDN);
+ 
+ 	clk_disable_unprepare(host->src_clk_cg);
++	if (host->safe)
++		host->safe->clocks &= ~SAFE_SRC_CG;
+ 	if (host->dev_comp->clk_div_bits == 8)
+ 		sdr_set_field(host->base + MSDC_CFG,
+ 			      MSDC_CFG_CKMOD | MSDC_CFG_CKDIV,
+@@ -948,8 +1156,17 @@
+ 			      MSDC_CFG_CKMOD_EXTRA | MSDC_CFG_CKDIV_EXTRA,
+ 			      (mode << 12) | div);
+ 
+-	clk_prepare_enable(host->src_clk_cg);
+-	readl_poll_timeout(host->base + MSDC_CFG, val, (val & MSDC_CFG_CKSTB), 0, 0);
++	ret = clk_prepare_enable(host->src_clk_cg);
++	if (host->safe) {
++		if (ret)
++			return msdc_safe_fail(host, ret);
++		host->safe->clocks |= SAFE_SRC_CG;
++	}
++	ret = readl_poll_timeout(host->base + MSDC_CFG, val,
++			(val & MSDC_CFG_CKSTB), host->safe ? 1 : 0,
++			host->safe ? MSDC_SAFE_POLL_US : 0);
++	if (ret && host->safe)
++		return msdc_safe_fail(host, ret);
+ 	sdr_set_bits(host->base + MSDC_CFG, MSDC_CFG_CKPDN);
+ 	mmc->actual_clock = sclk;
+ 	host->mclk = hz;
+@@ -995,6 +1212,7 @@
+ 			      host->hs400_cmd_int_delay);
+ 	dev_dbg(host->dev, "sclk: %d, timing: %d\n", mmc->actual_clock,
+ 		timing);
++	return 0;
+ }
+ 
+ static inline u32 msdc_cmd_find_resp(struct msdc_host *host,
+@@ -1080,6 +1298,16 @@
+ 	return rawcmd;
+ }
+ 
++/* Every native arm is paired with the current phase's absolute deadline. */
++static void msdc_arm_timeout(struct msdc_host *host)
++{
++	if (host->safe) {
++		host->safe->phase_deadline = jiffies + DAT_TIMEOUT;
++		host->safe->phase_armed = true;
++	}
++	mod_delayed_work(system_wq, &host->req_timeout, DAT_TIMEOUT);
++}
++
+ static void msdc_start_data(struct msdc_host *host, struct mmc_command *cmd,
+ 		struct mmc_data *data)
+ {
+@@ -1089,9 +1317,14 @@
+ 	host->data = data;
+ 	read = data->flags & MMC_DATA_READ;
+ 
+-	mod_delayed_work(system_wq, &host->req_timeout, DAT_TIMEOUT);
++	msdc_arm_timeout(host);
+ 	msdc_dma_setup(host, &host->dma, data);
+ 	sdr_set_bits(host->base + MSDC_INTEN, data_ints_mask);
++	if (host->safe) {
++		/* Publish ownership before the device can observe DMA_START. */
++		host->safe->dma_live = true;
++		dma_wmb();
++	}
+ 	sdr_set_field(host->base + MSDC_DMA_CTRL, MSDC_DMA_CTRL_START, 1);
+ 	dev_dbg(host->dev, "DMA start\n");
+ 	dev_dbg(host->dev, "%s: cmd=%d DMA data: %d blocks; read=%d\n",
+@@ -1159,6 +1392,25 @@
+ static void msdc_request_done(struct msdc_host *host, struct mmc_request *mrq)
+ {
+ 	unsigned long flags;
++
++	if (host->safe) {
++		struct msdc_mt6779_safety *s = host->safe;
++
++		/* All native callers hold actor_lock; this is the terminal claim. */
++		if (host->mrq != mrq || s->done_mrq)
++			return;
++		writel(0, host->base + MSDC_INTEN);
++		/* A terminal handler must not leave a persistently enabled device IRQ. */
++		if (readl(host->base + MSDC_INTEN))
++			msdc_safe_quench_irq(host, true);
++		host->mrq = NULL;
++		host->cmd = NULL;
++		host->data = NULL;
++		s->phase_armed = false;
++		s->done_mrq = mrq;
++		queue_work(system_wq, &s->complete_work);
++		return;
++	}
+ 
+ 	/*
+ 	 * No need check the return value of cancel_delayed_work, as only ONE
+@@ -1293,14 +1545,18 @@
+ 	WARN_ON(host->cmd);
+ 	host->cmd = cmd;
+ 
+-	mod_delayed_work(system_wq, &host->req_timeout, DAT_TIMEOUT);
++	msdc_arm_timeout(host);
+ 	if (!msdc_cmd_is_ready(host, mrq, cmd))
+ 		return;
+ 
+ 	if ((readl(host->base + MSDC_FIFOCS) & MSDC_FIFOCS_TXCNT) >> 16 ||
+ 	    readl(host->base + MSDC_FIFOCS) & MSDC_FIFOCS_RXCNT) {
+ 		dev_err(host->dev, "TX/RX FIFO non-empty before start of IO. Reset\n");
+-		msdc_reset_hw(host);
++		if (msdc_reset_hw(host) && host->safe) {
++			cmd->error = host->safe->fatal;
++			msdc_request_done(host, mrq);
++			return;
++		}
+ 	}
+ 
+ 	cmd->error = 0;
+@@ -1317,6 +1573,15 @@
+ static void msdc_cmd_next(struct msdc_host *host,
+ 		struct mmc_request *mrq, struct mmc_command *cmd)
+ {
++	if (host->safe && (host->safe->fatal || host->safe->shutting_down)) {
++		cmd->error = host->safe->fatal ?: -ESHUTDOWN;
++		if (mrq->data) {
++			mrq->data->error = cmd->error;
++			mrq->data->bytes_xfered = 0;
++		}
++		msdc_request_done(host, mrq);
++		return;
++	}
+ 	if ((cmd->error && !host->hs400_tuning &&
+ 	     !(cmd->error == -EILSEQ &&
+ 	     mmc_op_tuning(cmd->opcode))) ||
+@@ -1330,7 +1595,7 @@
+ 		msdc_start_data(host, cmd, cmd->data);
+ }
+ 
+-static void msdc_ops_request(struct mmc_host *mmc, struct mmc_request *mrq)
++static void __msdc_ops_request(struct mmc_host *mmc, struct mmc_request *mrq)
+ {
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 
+@@ -1352,12 +1617,94 @@
+ 		msdc_start_command(host, mrq, mrq->cmd);
+ }
+ 
++static void msdc_safe_mrq_error(struct mmc_request *mrq, int error)
++{
++	mrq->cmd->error = error;
++	if (mrq->data) {
++		mrq->data->error = error;
++		mrq->data->bytes_xfered = 0;
++	}
++}
++
++/* Ownership was reserved before this possibly costly SG walk/copy. No spinlock. */
++static int msdc_safe_prepare(struct msdc_host *host, struct mmc_data *data)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	struct scatterlist *sg;
++	size_t len, total = 0;
++	int i;
++
++	s->data_len = 0;
++	if (!data)
++		return 0;
++	if (!data->blocks || !data->blksz || !data->sg ||
++	    data->sg_len <= 0 || data->sg_len > MAX_BD_NUM ||
++	    check_mul_overflow((size_t)data->blocks, (size_t)data->blksz, &len) ||
++	    len > MSDC_SAFE_BYTES ||
++	    (!!(data->flags & MMC_DATA_READ) == !!(data->flags & MMC_DATA_WRITE)))
++		return -EINVAL;
++	for_each_sg(data->sg, sg, data->sg_len, i)
++		if (check_add_overflow(total, (size_t)sg->length, &total))
++			return -EINVAL;
++	if (total != len)
++		return -EINVAL;
++	if ((data->flags & MMC_DATA_WRITE) &&
++	    sg_copy_to_buffer(data->sg, data->sg_len, s->bounce, len) != len)
++		return -EIO;
++	s->data_len = len;
++	data->bytes_xfered = 0;
++	return 0;
++}
++
++static void msdc_ops_request(struct mmc_host *mmc, struct mmc_request *mrq)
++{
++	struct msdc_host *host = mmc_priv(mmc);
++	struct msdc_mt6779_safety *s = host->safe;
++	unsigned long flags;
++	int ret;
++
++	if (!s) {
++		__msdc_ops_request(mmc, mrq);
++		return;
++	}
++	spin_lock_irqsave(&s->actor_lock, flags);
++	ret = s->fatal ?: (s->shutting_down ? -ESHUTDOWN : 0);
++	if (!ret && (host->mrq || s->done_mrq || s->preparing || s->dma_live))
++		ret = -EBUSY;
++	if (!ret)
++		s->preparing = true;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	if (ret)
++		goto reject;
++
++	/* Previous terminal actors were drained before done_mrq was cleared. */
++	ret = msdc_safe_prepare(host, mrq->data);
++	spin_lock_irqsave(&s->actor_lock, flags);
++	if (!ret)
++		ret = s->fatal ?: (s->shutting_down ? -ESHUTDOWN : 0);
++	if (!ret && (host->mrq || s->done_mrq || s->dma_live))
++		ret = -EBUSY;
++	s->preparing = false;
++	wake_up_all(&s->prepare_wait);
++	if (!ret) {
++		s->no_progress_irqs = 0;
++		__msdc_ops_request(mmc, mrq);
++	}
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	if (!ret)
++		return;
++reject:
++	msdc_safe_mrq_error(mrq, ret);
++	mmc_request_done(mmc, mrq);
++	/* Core completion may synchronously submit a new request. */
++}
++
+ static void msdc_pre_req(struct mmc_host *mmc, struct mmc_request *mrq)
+ {
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 	struct mmc_data *data = mrq->data;
+ 
+-	if (!data)
++	if (!data || host->safe)
+ 		return;
+ 
+ 	msdc_prepare_data(host, data);
+@@ -1370,7 +1717,7 @@
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 	struct mmc_data *data = mrq->data;
+ 
+-	if (!data)
++	if (!data || host->safe)
+ 		return;
+ 
+ 	if (data->host_cookie) {
+@@ -1381,11 +1728,49 @@
+ 
+ static void msdc_data_xfer_next(struct msdc_host *host, struct mmc_request *mrq)
+ {
++	if (host->safe && (host->safe->fatal || host->safe->shutting_down)) {
++		msdc_safe_mrq_error(mrq, host->safe->fatal ?: -ESHUTDOWN);
++		msdc_request_done(host, mrq);
++		return;
++	}
+ 	if (mmc_op_multi(mrq->cmd->opcode) && mrq->stop && !mrq->stop->error &&
+ 	    !mrq->sbc)
+ 		msdc_start_command(host, mrq, mrq->stop);
+ 	else
+ 		msdc_request_done(host, mrq);
++}
++
++static void msdc_safe_data_done(struct msdc_host *host, u32 events,
++			       struct mmc_request *mrq, struct mmc_data *data)
++{
++	u32 errors = events & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR |
++		MSDC_INT_DMA_BDCSERR | MSDC_INT_DMA_GPDCSERR | MSDC_INT_DMA_PROTECT);
++	int ret;
++
++	if (host->data != data || !(errors || (events & MSDC_INT_XFER_COMPL)))
++		return;
++	host->data = NULL;
++	sdr_clr_bits(host->base + MSDC_INTEN, data_ints_mask);
++	ret = msdc_safe_stop(host);
++	data->bytes_xfered = 0;
++	if (ret || errors || (data->stop && data->stop->error)) {
++		host->error |= REQ_DAT_ERR;
++		if (ret)
++			data->error = ret;
++		else if (events & (MSDC_INT_DMA_BDCSERR | MSDC_INT_DMA_GPDCSERR |
++				 MSDC_INT_DMA_PROTECT))
++			data->error = -EIO;
++		else if (events & MSDC_INT_DATTMO)
++			data->error = -ETIMEDOUT;
++		else if (events & MSDC_INT_DATCRCERR)
++			data->error = -EILSEQ;
++		else
++			data->error = data->stop->error;
++	} else {
++		data->error = 0;
++		data->bytes_xfered = host->safe->data_len;
++	}
++	msdc_data_xfer_next(host, mrq);
+ }
+ 
+ static void msdc_data_xfer_done(struct msdc_host *host, u32 events,
+@@ -1401,6 +1786,10 @@
+ 	u32 val;
+ 	int ret;
+ 
++	if (host->safe) {
++		msdc_safe_data_done(host, events, mrq, data);
++		return;
++	}
+ 	spin_lock_irqsave(&host->lock, flags);
+ 	done = !host->data;
+ 	if (check_data)
+@@ -1513,7 +1902,7 @@
+ 	return !(status & BIT(16));
+ }
+ 
+-static void msdc_request_timeout(struct work_struct *work)
++static void __msdc_request_timeout(struct work_struct *work)
+ {
+ 	struct msdc_host *host = container_of(work, struct msdc_host,
+ 			req_timeout.work);
+@@ -1538,6 +1927,32 @@
+ 	}
+ }
+ 
++static void msdc_request_timeout(struct work_struct *work)
++{
++	struct msdc_host *host = container_of(work, struct msdc_host, req_timeout.work);
++	struct msdc_mt6779_safety *s = host->safe;
++	unsigned long flags, remaining, now;
++
++	if (!s) {
++		__msdc_request_timeout(work);
++		return;
++	}
++	spin_lock_irqsave(&s->actor_lock, flags);
++	if (!s->phase_armed || !host->mrq)
++		goto out;
++	/* A work item already running for phase A can wait behind phase B. */
++	now = jiffies;
++	if (time_before(now, s->phase_deadline)) {
++		remaining = s->phase_deadline - now;
++		mod_delayed_work(system_wq, &host->req_timeout, remaining);
++		goto out;
++	}
++	s->phase_armed = false;
++	__msdc_request_timeout(work);
++out:
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++}
++
+ static void __msdc_enable_sdio_irq(struct msdc_host *host, int enb)
+ {
+ 	if (enb) {
+@@ -1624,7 +2039,7 @@
+ 	return cqhci_irq(mmc, 0, cmd_err, dat_err);
+ }
+ 
+-static irqreturn_t msdc_irq(int irq, void *dev_id)
++static irqreturn_t __msdc_irq(int irq, void *dev_id)
+ {
+ 	struct msdc_host *host = (struct msdc_host *) dev_id;
+ 	struct mmc_host *mmc = mmc_from_priv(host);
+@@ -1669,6 +2084,8 @@
+ 		}
+ 
+ 		if (!mrq) {
++			if (host->safe)
++				break;
+ 			dev_err(host->dev,
+ 				"%s: MRQ=NULL; events=%08X; event_mask=%08X\n",
+ 				__func__, events, event_mask);
+@@ -1687,23 +2104,131 @@
+ 	return IRQ_HANDLED;
+ }
+ 
+-static void msdc_init_hw(struct msdc_host *host)
++static void msdc_safe_irq_fault(struct msdc_host *host, bool registers_live)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	struct mmc_request *mrq = host->mrq;
++
++	msdc_safe_quench_irq(host, registers_live);
++	if (mrq) {
++		msdc_safe_mrq_error(mrq, s->fatal);
++		msdc_request_done(host, mrq);
++	} else if (s->done_mrq) {
++		/* Already claimed terminal work; fail it without a second queue. */
++		msdc_safe_mrq_error(s->done_mrq, s->fatal);
++	}
++	/* No STOP/reset here: unproven DMA retains bounce and every descriptor. */
++}
++
++/* Native SD-only dispatcher; CQE/SDIO/internal-CD are excluded at probe. */
++static irqreturn_t msdc_safe_irq(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	struct mmc_request *previous_mrq = NULL;
++	struct mmc_command *previous_cmd = NULL;
++	struct mmc_data *previous_data = NULL;
++	u32 previous_pending = 0;
++	unsigned int round;
++	bool progressed = false;
++
++	if (s->irq_cpu_disabled)
++		return IRQ_HANDLED;
++	if (s->fatal) {
++		msdc_safe_irq_fault(host, s->registers_live);
++		return IRQ_HANDLED;
++	}
++	/* One late delivery is harmless. Persistent idle IRQs cannot flood CPU.
++	 * Do not access gated registers, even to acknowledge an old delivery.
++	 */
++	if (!host->mrq) {
++		if (++s->no_progress_irqs >= MSDC_SAFE_NO_PROGRESS_IRQ_BUDGET)
++			msdc_safe_irq_fault(host, s->registers_live);
++		return IRQ_HANDLED;
++	}
++	for (round = 0; round < MSDC_SAFE_IRQ_BUDGET; round++) {
++		struct mmc_request *mrq = host->mrq;
++		struct mmc_command *cmd = host->cmd;
++		struct mmc_data *data = host->data;
++		u32 events = readl(host->base + MSDC_INT);
++		u32 mask = readl(host->base + MSDC_INTEN);
++		u32 pending = events & mask;
++
++		if (!pending) {
++			/* Count deliveries across entries, even when W1C briefly clears. */
++			if (!progressed && ++s->no_progress_irqs >= MSDC_SAFE_NO_PROGRESS_IRQ_BUDGET)
++				msdc_safe_irq_fault(host, true);
++			return IRQ_HANDLED;
++		}
++		if (pending & ~(cmd_ints_mask | data_ints_mask))
++			break;
++		if (round && pending == previous_pending && mrq == previous_mrq &&
++		    cmd == previous_cmd && data == previous_data)
++			break;
++		previous_pending = pending;
++		previous_mrq = mrq;
++		previous_cmd = cmd;
++		previous_data = data;
++		writel(pending, host->base + MSDC_INT);
++		if (cmd)
++			msdc_cmd_done(host, pending, mrq, cmd);
++		else if (data)
++			msdc_data_xfer_done(host, pending, mrq, data);
++		else
++			break;
++		if (s->fatal) {
++			msdc_safe_irq_fault(host, true);
++			return IRQ_HANDLED;
++		}
++		if (host->mrq != mrq || host->cmd != cmd || host->data != data) {
++			progressed = true;
++			s->no_progress_irqs = 0;
++		}
++		if (!host->mrq)
++			return IRQ_HANDLED;
++	}
++	msdc_safe_irq_fault(host, true);
++	return IRQ_HANDLED;
++}
++
++static irqreturn_t msdc_irq(int irq, void *dev_id)
++{
++	struct msdc_host *host = dev_id;
++	irqreturn_t ret;
++
++	if (!host->safe)
++		return __msdc_irq(irq, dev_id);
++	spin_lock(&host->safe->actor_lock);
++	ret = msdc_safe_irq(host);
++	spin_unlock(&host->safe->actor_lock);
++	return ret;
++}
++
++static int msdc_init_hw(struct msdc_host *host)
+ {
+ 	u32 val;
+ 	u32 tune_reg = host->dev_comp->pad_tune_reg;
+ 	struct mmc_host *mmc = mmc_from_priv(host);
+-
++	int ret;
++
++	if (host->safe && host->safe->fatal)
++		return host->safe->fatal;
+ 	if (host->reset) {
+-		reset_control_assert(host->reset);
++		ret = reset_control_assert(host->reset);
++		if (ret && host->safe)
++			return msdc_safe_fail(host, ret);
+ 		usleep_range(10, 50);
+-		reset_control_deassert(host->reset);
++		ret = reset_control_deassert(host->reset);
++		if (ret && host->safe)
++			return msdc_safe_fail(host, ret);
+ 	}
+ 
+ 	/* Configure to MMC/SD mode, clock free running */
+ 	sdr_set_bits(host->base + MSDC_CFG, MSDC_CFG_MODE | MSDC_CFG_CKPDN);
+ 
+ 	/* Reset */
+-	msdc_reset_hw(host);
++	ret = msdc_reset_hw(host);
++	if (ret && host->safe)
++		return ret;
+ 
+ 	/* Disable and clear all interrupts */
+ 	writel(0, host->base + MSDC_INTEN);
+@@ -1829,6 +2354,7 @@
+ 		host->saved_tune_para.pad_tune = readl(host->base + tune_reg);
+ 	}
+ 	dev_dbg(host->dev, "init hardware done!");
++	return 0;
+ }
+ 
+ static void msdc_deinit_hw(struct msdc_host *host)
+@@ -1886,16 +2412,22 @@
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 	int ret;
+ 
++	if (host->safe && READ_ONCE(host->safe->fatal))
++		return;
+ 	msdc_set_buswidth(host, ios->bus_width);
+ 
+ 	/* Suspend/Resume will do power off/on */
+ 	switch (ios->power_mode) {
+ 	case MMC_POWER_UP:
+ 		if (!IS_ERR(mmc->supply.vmmc)) {
+-			msdc_init_hw(host);
++			ret = msdc_init_hw(host);
++			if (ret && host->safe)
++				return;
+ 			ret = mmc_regulator_set_ocr(mmc, mmc->supply.vmmc,
+ 					ios->vdd);
+ 			if (ret) {
++				if (host->safe)
++					msdc_safe_fail(host, ret);
+ 				dev_err(host->dev, "Failed to set vmmc power!\n");
+ 				return;
+ 			}
+@@ -1904,6 +2436,10 @@
+ 	case MMC_POWER_ON:
+ 		if (!IS_ERR(mmc->supply.vqmmc) && !host->vqmmc_enabled) {
+ 			ret = regulator_enable(mmc->supply.vqmmc);
++			if (ret && host->safe) {
++				msdc_safe_fail(host, ret);
++				return;
++			}
+ 			if (ret)
+ 				dev_err(host->dev, "Failed to set vqmmc power!\n");
+ 			else
+@@ -1924,7 +2460,8 @@
+ 	}
+ 
+ 	if (host->mclk != ios->clock || host->timing != ios->timing)
+-		msdc_set_mclk(host, ios->timing, ios->clock);
++		if (msdc_set_mclk(host, ios->timing, ios->clock) && host->safe)
++			return;
+ }
+ 
+ static u32 test_delay_bit(u32 delay, u32 bit)
+@@ -2617,6 +3154,8 @@
+ 		host->cqhci = false;
+ }
+ 
++static bool msdc_safe_client(struct platform_device *pdev);
++
+ static int msdc_of_clock_parse(struct platform_device *pdev,
+ 			       struct msdc_host *host)
+ {
+@@ -2631,8 +3170,11 @@
+ 		return PTR_ERR(host->h_clk);
+ 
+ 	host->bus_clk = devm_clk_get_optional(&pdev->dev, "bus_clk");
+-	if (IS_ERR(host->bus_clk))
++	if (IS_ERR(host->bus_clk)) {
++		if (msdc_safe_client(pdev))
++			return PTR_ERR(host->bus_clk);
+ 		host->bus_clk = NULL;
++	}
+ 
+ 	/*source clock control gate is optional clock*/
+ 	host->src_clk_cg = devm_clk_get_optional(&pdev->dev, "source_cg");
+@@ -2650,12 +3192,17 @@
+ 		host->src_clk_cg = clk_get_parent(host->src_clk);
+ 		if (IS_ERR(host->src_clk_cg))
+ 			return PTR_ERR(host->src_clk_cg);
++		if (!host->src_clk_cg && msdc_safe_client(pdev))
++			return -EINVAL;
+ 	}
+ 
+ 	/* If present, always enable for this clock gate */
+ 	host->sys_clk_cg = devm_clk_get_optional_enabled(&pdev->dev, "sys_cg");
+-	if (IS_ERR(host->sys_clk_cg))
++	if (IS_ERR(host->sys_clk_cg)) {
++		if (msdc_safe_client(pdev))
++			return PTR_ERR(host->sys_clk_cg);
+ 		host->sys_clk_cg = NULL;
++	}
+ 
+ 	host->bulk_clks[0].id = "pclk_cg";
+ 	host->bulk_clks[1].id = "axi_cg";
+@@ -2670,16 +3217,215 @@
+ 	return 0;
+ }
+ 
++/* Work owns terminal MRQ until the core callback, which may reenter request. */
++static void msdc_safe_complete(struct work_struct *work)
++{
++	struct msdc_mt6779_safety *s = container_of(work, struct msdc_mt6779_safety,
++						 complete_work);
++	struct msdc_host *host = s->host;
++	struct mmc_request *mrq;
++	struct mmc_data *data;
++	unsigned long flags;
++	size_t len;
++	bool copy;
++
++	cancel_delayed_work_sync(&host->req_timeout);
++	if (s->irq_registered)
++		synchronize_irq(host->irq);
++	spin_lock_irqsave(&s->actor_lock, flags);
++	mrq = s->done_mrq;
++	if (!mrq) {
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		return;
++	}
++	if (s->dma_live && !s->fatal)
++		msdc_safe_stop(host);
++	if (host->error && !s->fatal)
++		msdc_reset_hw(host);
++	if (s->fatal)
++		msdc_safe_mrq_error(mrq, s->fatal);
++	data = mrq->data;
++	if (data && (mrq->cmd->error || data->error ||
++		     (mrq->sbc && mrq->sbc->error) || (mrq->stop && mrq->stop->error)))
++		data->bytes_xfered = 0;
++	len = s->data_len;
++	copy = data && (data->flags & MMC_DATA_READ) && !s->dma_live &&
++		!s->fatal && !mrq->cmd->error && !data->error &&
++		(!mrq->sbc || !mrq->sbc->error) && (!mrq->stop || !mrq->stop->error) &&
++		data->bytes_xfered == len && len;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	if (copy) {
++		dma_rmb();
++		if (sg_copy_from_buffer(data->sg, data->sg_len, s->bounce, len) != len)
++			msdc_safe_mrq_error(mrq, -EIO);
++	}
++	spin_lock_irqsave(&s->actor_lock, flags);
++	s->done_mrq = NULL;
++	s->data_len = 0;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	mmc_request_done(mmc_from_priv(host), mrq);
++	/* Do not touch old MRQ or host phase state after this reentrant callback. */
++}
++
++static bool msdc_safe_client(struct platform_device *pdev)
++{
++	struct resource *res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++
++	return of_device_is_compatible(pdev->dev.of_node, "mediatek,mt6779-mmc") &&
++		res && res->start == 0x11240000;
++}
++
++static void msdc_safe_drain(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	unsigned long flags;
++
++	if (!s->work_ready)
++		return;
++	spin_lock_irqsave(&s->actor_lock, flags);
++	s->shutting_down = true;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	wait_event(s->prepare_wait, !READ_ONCE(s->preparing));
++	spin_lock_irqsave(&s->actor_lock, flags);
++	if (s->registers_live)
++		writel(0, host->base + MSDC_INTEN);
++	if (host->mrq) {
++		msdc_safe_mrq_error(host->mrq, -ESHUTDOWN);
++		msdc_request_done(host, host->mrq);
++	}
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	cancel_delayed_work_sync(&host->req_timeout);
++	if (s->irq_registered)
++		synchronize_irq(host->irq);
++	flush_work(&s->complete_work);
++}
++
++static bool msdc_safe_dma_address(dma_addr_t address, size_t length)
++{
++	return length && address <= DMA_BIT_MASK(36) &&
++		length - 1 <= DMA_BIT_MASK(36) - address;
++}
++
++/* No MMIO/CCF/pinctrl access precedes a fatal-owner/rebind rejection. */
++static int msdc_safe_probe_check(struct platform_device *pdev)
++{
++	struct resource *base, *top;
++	int ret = 0;
++
++	if (!IS_BUILTIN(CONFIG_MMC_MTK) ||
++	    !of_machine_is_compatible("mediatek,MT6779"))
++		return -EOPNOTSUPP;
++	base = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	top = platform_get_resource(pdev, IORESOURCE_MEM, 1);
++	if (!base || resource_size(base) != 0x10000 || !top ||
++	    top->start != 0x11e10000 || resource_size(top) != 0x1000)
++		return -EINVAL;
++	mutex_lock(&msdc_mt6779_owner_lock);
++	if (msdc_mt6779_owner)
++		ret = -EBUSY;
++	mutex_unlock(&msdc_mt6779_owner_lock);
++	return ret;
++}
++
++static int msdc_safe_alloc(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s;
++	int ret;
++
++	s = kzalloc(sizeof(*s), GFP_KERNEL);
++	if (!s)
++		return -ENOMEM;
++	mutex_lock(&msdc_mt6779_owner_lock);
++	if (msdc_mt6779_owner) {
++		mutex_unlock(&msdc_mt6779_owner_lock);
++		kfree(s);
++		return -EBUSY;
++	}
++	s->host = host;
++	s->dev = get_device(host->dev);
++	s->old_dma_mask = s->dev->dma_mask;
++	s->old_coherent_mask = s->dev->coherent_dma_mask;
++	s->dev->dma_mask = &s->dma_mask;
++	ret = dma_set_mask_and_coherent(s->dev, DMA_BIT_MASK(36));
++	if (ret)
++		goto fail;
++	s->bounce = dma_alloc_coherent(s->dev, MSDC_SAFE_BYTES,
++				       &s->bounce_dma, GFP_KERNEL);
++	if (!s->bounce) {
++		ret = -ENOMEM;
++		goto fail;
++	}
++	if (!msdc_safe_dma_address(s->bounce_dma, MSDC_SAFE_BYTES)) {
++		dma_free_coherent(s->dev, MSDC_SAFE_BYTES, s->bounce, s->bounce_dma);
++		ret = -EOVERFLOW;
++		goto fail;
++	}
++	spin_lock_init(&s->actor_lock);
++	init_waitqueue_head(&s->prepare_wait);
++	INIT_WORK(&s->complete_work, msdc_safe_complete);
++	msdc_mt6779_owner = s;
++	host->safe = s;
++	mutex_unlock(&msdc_mt6779_owner_lock);
++	return 0;
++fail:
++	s->dev->dma_mask = s->old_dma_mask;
++	s->dev->coherent_dma_mask = s->old_coherent_mask;
++	put_device(s->dev);
++	mutex_unlock(&msdc_mt6779_owner_lock);
++	kfree(s);
++	return ret;
++}
++
++static void msdc_safe_release(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++
++	/* synchronize_irq alone cannot exclude a handler arriving after it returns. */
++	if (s->irq_registered) {
++		devm_free_irq(s->dev, host->irq, host);
++		s->irq_registered = false;
++	}
++	/* Not devm: every device-reachable allocation survives uncertain DMA. */
++	if (s->quarantined || s->dma_live) {
++		s->quarantined = true;
++		s->host = NULL;
++		dev_err(s->dev, "MSDC1 DMA ownership quarantined until reboot\n");
++		return;
++	}
++	mutex_lock(&msdc_mt6779_owner_lock);
++	if (s->dma.gpd)
++		dma_free_coherent(s->dev, 2 * sizeof(struct mt_gpdma_desc),
++				  s->dma.gpd, s->dma.gpd_addr);
++	if (s->dma.bd)
++		dma_free_coherent(s->dev, MAX_BD_NUM * sizeof(struct mt_bdma_desc),
++				  s->dma.bd, s->dma.bd_addr);
++	dma_free_coherent(s->dev, MSDC_SAFE_BYTES, s->bounce, s->bounce_dma);
++	s->dev->dma_mask = s->old_dma_mask;
++	s->dev->coherent_dma_mask = s->old_coherent_mask;
++	msdc_mt6779_owner = NULL;
++	put_device(s->dev);
++	mutex_unlock(&msdc_mt6779_owner_lock);
++	kfree(s);
++}
++
+ static int msdc_drv_probe(struct platform_device *pdev)
+ {
+ 	struct mmc_host *mmc;
+ 	struct msdc_host *host;
+ 	struct resource *res;
++	bool native;
+ 	int ret;
+ 
+ 	if (!pdev->dev.of_node) {
+ 		dev_err(&pdev->dev, "No DT found\n");
+ 		return -EINVAL;
++	}
++
++	native = msdc_safe_client(pdev);
++	if (native) {
++		ret = msdc_safe_probe_check(pdev);
++		if (ret)
++			return ret;
+ 	}
+ 
+ 	/* Allocate MMC host for this device */
+@@ -2688,10 +3434,17 @@
+ 		return -ENOMEM;
+ 
+ 	host = mmc_priv(mmc);
++	host->dev = &pdev->dev;
++	host->dev_comp = of_device_get_match_data(&pdev->dev);
+ 	ret = mmc_of_parse(mmc);
+ 	if (ret)
+ 		return ret;
+ 
++	if (native && ((mmc->caps2 & (MMC_CAP2_NO_MMC | MMC_CAP2_NO_SDIO)) !=
++		      (MMC_CAP2_NO_MMC | MMC_CAP2_NO_SDIO) ||
++		      (mmc->caps & MMC_CAP_NONREMOVABLE) ||
++		      of_property_read_bool(pdev->dev.of_node, "supports-cqe")))
++		return -EINVAL;
+ 	host->base = devm_platform_ioremap_resource(pdev, 0);
+ 	if (IS_ERR(host->base))
+ 		return PTR_ERR(host->base);
+@@ -2699,8 +3452,11 @@
+ 	res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
+ 	if (res) {
+ 		host->top_base = devm_ioremap_resource(&pdev->dev, res);
+-		if (IS_ERR(host->top_base))
++		if (IS_ERR(host->top_base)) {
++			if (native)
++				return PTR_ERR(host->top_base);
+ 			host->top_base = NULL;
++		}
+ 	}
+ 
+ 	ret = mmc_regulator_get_supply(mmc);
+@@ -2762,9 +3518,9 @@
+ 
+ 	msdc_of_property_parse(pdev, host);
+ 
+-	host->dev = &pdev->dev;
+-	host->dev_comp = of_device_get_match_data(&pdev->dev);
+ 	host->src_clk_freq = clk_get_rate(host->src_clk);
++	if (native && !host->src_clk_freq)
++		return -EINVAL;
+ 	/* Set host parameters to mmc */
+ 	mmc->ops = &mt_msdc_ops;
+ 	if (host->dev_comp->clk_div_bits == 8)
+@@ -2801,7 +3557,13 @@
+ 		host->dma_mask = DMA_BIT_MASK(36);
+ 	else
+ 		host->dma_mask = DMA_BIT_MASK(32);
+-	mmc_dev(mmc)->dma_mask = &host->dma_mask;
++	if (native) {
++		ret = msdc_safe_alloc(host);
++		if (ret)
++			return ret;
++	} else {
++		mmc_dev(mmc)->dma_mask = &host->dma_mask;
++	}
+ 
+ 	host->timeout_clks = 3 * 1048576;
+ 	host->dma.gpd = dma_alloc_coherent(&pdev->dev,
+@@ -2810,12 +3572,22 @@
+ 	host->dma.bd = dma_alloc_coherent(&pdev->dev,
+ 				MAX_BD_NUM * sizeof(struct mt_bdma_desc),
+ 				&host->dma.bd_addr, GFP_KERNEL);
++	if (host->safe)
++		host->safe->dma = host->dma;
+ 	if (!host->dma.gpd || !host->dma.bd) {
+ 		ret = -ENOMEM;
+ 		goto release_mem;
+ 	}
++	if (host->safe &&
++	    (!msdc_safe_dma_address(host->dma.gpd_addr, 2 * sizeof(struct mt_gpdma_desc)) ||
++	     !msdc_safe_dma_address(host->dma.bd_addr, MAX_BD_NUM * sizeof(struct mt_bdma_desc)))) {
++		ret = -EOVERFLOW;
++		goto release_mem;
++	}
+ 	msdc_init_gpd_bd(host, &host->dma);
+ 	INIT_DELAYED_WORK(&host->req_timeout, msdc_request_timeout);
++	if (host->safe)
++		host->safe->work_ready = true;
+ 	spin_lock_init(&host->lock);
+ 
+ 	platform_set_drvdata(pdev, mmc);
+@@ -2824,7 +3596,16 @@
+ 		dev_err(&pdev->dev, "Cannot ungate clocks!\n");
+ 		goto release_clk;
+ 	}
+-	msdc_init_hw(host);
++	if (host->safe &&
++	    ((readl(host->base + MSDC_DMA_CFG) & MSDC_DMA_CFG_STS) ||
++	     (readl(host->base + MSDC_DMA_CTRL) &
++	      (MSDC_DMA_CTRL_START | MSDC_DMA_CTRL_STOP)))) {
++		ret = msdc_safe_fail(host, -EBUSY);
++		goto release_clk;
++	}
++	ret = msdc_init_hw(host);
++	if (ret && host->safe)
++		goto release_clk;
+ 
+ 	if (mmc->caps2 & MMC_CAP2_CQE) {
+ 		host->cq_host = devm_kzalloc(mmc->parent,
+@@ -2853,6 +3634,8 @@
+ 	if (ret)
+ 		goto release;
+ 
++	if (host->safe)
++		host->safe->irq_registered = true;
+ 	pm_runtime_set_active(host->dev);
+ 	pm_runtime_set_autosuspend_delay(host->dev, MTK_MMC_AUTOSUSPEND_DELAY);
+ 	pm_runtime_use_autosuspend(host->dev);
+@@ -2866,12 +3649,21 @@
+ end:
+ 	pm_runtime_disable(host->dev);
+ release:
++	if (host->safe)
++		msdc_safe_drain(host);
+ 	msdc_deinit_hw(host);
+ release_clk:
+-	msdc_gate_clock(host);
++	if (host->safe)
++		msdc_safe_drain(host);
++	if (!host->safe || !host->safe->dma_live)
++		msdc_gate_clock(host);
+ 	platform_set_drvdata(pdev, NULL);
+ release_mem:
+ 	device_init_wakeup(&pdev->dev, false);
++	if (host->safe) {
++		msdc_safe_release(host);
++		return ret;
++	}
+ 	if (host->dma.gpd)
+ 		dma_free_coherent(&pdev->dev,
+ 			2 * sizeof(struct mt_gpdma_desc),
+@@ -2891,6 +3683,38 @@
+ 	mmc = platform_get_drvdata(pdev);
+ 	host = mmc_priv(mmc);
+ 
++	if (host->safe) {
++		struct msdc_mt6779_safety *s = host->safe;
++		unsigned long flags;
++		int ret;
++
++		spin_lock_irqsave(&s->actor_lock, flags);
++		s->shutting_down = true;
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		wait_event(s->prepare_wait, !READ_ONCE(s->preparing));
++		ret = pm_runtime_resume_and_get(host->dev);
++		mmc_remove_host(mmc);
++		msdc_safe_drain(host);
++		spin_lock_irqsave(&s->actor_lock, flags);
++		if (s->dma_live) {
++			if (ret < 0)
++				msdc_safe_fail(host, ret);
++			else if (!s->fatal)
++				msdc_safe_stop(host);
++		}
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		if (ret >= 0 && !s->quarantined)
++			msdc_deinit_hw(host);
++		if (!s->dma_live)
++			msdc_gate_clock(host);
++		pm_runtime_disable(host->dev);
++		if (ret >= 0)
++			pm_runtime_put_noidle(host->dev);
++		platform_set_drvdata(pdev, NULL);
++		device_init_wakeup(&pdev->dev, false);
++		msdc_safe_release(host);
++		return;
++	}
+ 	pm_runtime_get_sync(host->dev);
+ 
+ 	platform_set_drvdata(pdev, NULL);
+@@ -2971,6 +3795,18 @@
+ 	struct mmc_host *mmc = dev_get_drvdata(dev);
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 
++	if (host->safe) {
++		struct msdc_mt6779_safety *s = host->safe;
++		unsigned long flags;
++		int ret;
++
++		spin_lock_irqsave(&s->actor_lock, flags);
++		ret = s->fatal ?: ((host->mrq || s->done_mrq || s->preparing ||
++				    s->dma_live) ? -EBUSY : 0);
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		if (ret)
++			return ret;
++	}
+ 	msdc_save_reg(host);
+ 
+ 	if (sdio_irq_claimed(mmc)) {

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "project": "BloodRose",
+  "as_of_date": "2026-12-02",
+  "target": {"model": "CPH2205", "device": "OPPO Reno5 Lite", "soc": "MT6779"},
+  "donor": {"system": "Motorola Android 14", "device_identifier": "lion"},
+  "android_framework_boot_verified": false,
+  "android_graphical_interface_verified": false,
+  "functional_rom": false,
+  "kernel8": {
+    "release": "6.6.89-cph2205-lab-gebbf6177d5ae-dirty",
+    "build_version": 8,
+    "ack_commit": "ebbf6177d5ae521e9902af2816ef56ff366bccfa",
+    "source_tree": "f4b2e0e4e29b0c72a58e8dc1910190c12a354ca9",
+    "image_sha256": "666f58de9ba8766d0f58a7a81ee80aacb6c3213304105f8db845959dc736cb96",
+    "config_sha256": "2438857340e88539b0cdbcf7ad7163008445a57d981bfc784c903b323446c1bd",
+    "physical_recovery_execution_verified": true,
+    "executions_in_described_trial": 1,
+    "captures_of_that_execution": 3,
+    "image_hash_read_back_from_phone": false,
+    "cfi_scs_config_and_commands_verified": true,
+    "complete_runtime_security_enforcement_verified": false,
+    "mmc_enabled": false
+  },
+  "mt6360_observation": {
+    "profile": "observe-only",
+    "native_probe_read_transactions": 5,
+    "userspace_helper_i2c_transactions": 0,
+    "registered_providers": ["LDO3", "LDO5"],
+    "sample_is_probe_cached": true,
+    "nominal_setting_microvolts": {"LDO3": 3000000, "LDO5": 2950000},
+    "power_value_write_attempts_observed": 0,
+    "irq_activation_verified": false,
+    "physical_voltage_measured": false,
+    "rail_control_verified": false,
+    "sd_card_operation_verified": false
+  },
+  "post_trial": {
+    "normal_coloros_boot_verified": true,
+    "coloros_release": "F.72 / Android 13",
+    "normal_kernel": "4.19.191+",
+    "original_recovery_automatically_restored": false,
+    "experimental_recovery_retained": true
+  },
+  "offline_candidates": {
+    "mmc02": {"host_cases": 226, "aarch64_object_compiled": true, "physical_operation_verified": false},
+    "gralloc_hmi": {"host_mock_cases": 26, "sha256_vectors": 9, "android_execution_verified": false}
+  },
+  "publication_scope": "Curated source, configuration and summaries. No private device identity, credentials, raw logs, firmware, original images or proprietary libraries."
+}

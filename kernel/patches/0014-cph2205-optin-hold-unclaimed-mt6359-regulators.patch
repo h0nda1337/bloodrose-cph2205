@@ -1,0 +1,77 @@
+diff --git a/drivers/regulator/core.c b/drivers/regulator/core.c
+index d2e21dc61dd7d548fb1d7a31e25726e99d528225..68d3d1ae3774791d4680c439e78de89b7628d88c 100644
+--- a/drivers/regulator/core.c
++++ b/drivers/regulator/core.c
+@@ -6210,11 +6210,51 @@
+ /* init early to allow our consumers to complete system booting */
+ core_initcall(regulator_init);
+ 
++/*
++ * Temporary BloodRose lab opt-in: preserve only an otherwise-unused MT6359
++ * regulator's state at late cleanup. This is not a permanent power policy.
++ */
++static bool bloodrose_hold_unclaimed_mt6359(struct regulator_dev *rdev)
++{
++	struct device_node *root, *node, *parent;
++	bool opted_in;
++
++	root = of_find_node_by_path("/");
++	if (!root)
++		return false;
++
++	/* match_string uses strcmp, unlike the default OF compatible matcher. */
++	opted_in = of_property_match_string(root, "compatible",
++					   "mediatek,MT6779") >= 0 &&
++		   of_property_read_bool(root,
++			"bloodrose,hold-unclaimed-mt6359-regulators");
++	of_node_put(root);
++	if (!opted_in)
++		return false;
++
++	node = of_node_get(rdev->dev.of_node);
++	if (!node && rdev->dev.parent)
++		node = of_node_get(rdev->dev.parent->of_node);
++
++	while (node) {
++		if (of_property_match_string(node, "compatible",
++					     "mediatek,mt6359") >= 0) {
++			of_node_put(node);
++			return true;
++		}
++		parent = of_get_parent(node);
++		of_node_put(node);
++		node = parent;
++	}
++
++	return false;
++}
++
+ static int regulator_late_cleanup(struct device *dev, void *data)
+ {
+ 	struct regulator_dev *rdev = dev_to_rdev(dev);
+ 	struct regulation_constraints *c = rdev->constraints;
+-	int ret;
++	int ret, enabled;
+ 
+ 	if (c && c->always_on)
+ 		return 0;
+@@ -6228,10 +6268,18 @@
+ 		goto unlock;
+ 
+ 	/* If reading the status failed, assume that it's off. */
+-	if (_regulator_is_enabled(rdev) <= 0)
++	enabled = _regulator_is_enabled(rdev);
++	if (enabled <= 0)
+ 		goto unlock;
+ 
+ 	if (have_full_constraints()) {
++		if (bloodrose_hold_unclaimed_mt6359(rdev)) {
++			rdev_info(rdev,
++				  "BLOODROSE_REG_HOLD_V1 name=%.48s enabled_rc=%d use_count=%u always_on=%u boot_on=%u valid_ops_mask=0x%x\n",
++				  rdev_get_name(rdev), enabled, rdev->use_count,
++				  c->always_on, c->boot_on, c->valid_ops_mask);
++			goto unlock;
++		}
+ 		/* We log since this may kill the system if it goes
+ 		 * wrong.
+ 		 */

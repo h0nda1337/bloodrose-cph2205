@@ -1,0 +1,21 @@
+{
+  "marker": "BLOODROSE_GRALLOC_HMI_V1",
+  "example": "expected-stdout.mock.txt, expressly mocked; real name/author must come from pinned module",
+  "success": "one marker, complete=yes, exit0, no forced kill, unique expected fields, tag48574d54/moduleapi0001/halapi0000/idgralloc,9hashedpayloads and9allowed loaded ELFproviders plus client/vDSO",
+  "module_name_author": "printable ASCII1..127 and pointer belongs to same pinned module; not arbitrary sysfs/serial data",
+  "zero_operation_fields": [
+    "gralloc_hmi_module_operations=0",
+    "gralloc_hmi_framebuffer_operations=0",
+    "gralloc_hmi_buffer_operations=0"
+  ],
+  "intrinsic_loader_limit": "dlopen/dlclose execute loader, dependency constructors/destructors and may allocate ordinary process memory. Zero operations refer to explicit HAL/device/framebuffer/buffer method calls, not all potential library effects.",
+  "return_codes": {
+    "77": "context/deadline rejected",
+    "78": "fixed payload size/hash rejected before dlopen",
+    "79": "dlopen failed",
+    "80": "HMI identity/origin rejected",
+    "81": "loaded ELFclosure rejected",
+    "82": "dlclose failed"
+  },
+  "no_first_Android_graphical_claim": true
+}

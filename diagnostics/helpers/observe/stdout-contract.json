@@ -1,0 +1,49 @@
+{
+  "new_marker": "BLOODROSE_MT6360_SYSFS_V1",
+  "first_line": "BLOODROSE_MT6360_SYSFS_V1 scope=readonly native probe-cached observation; no userspace I2C or rail operations",
+  "success_requirements": [
+    "exact one marker and one complete=yes",
+    "exit_code=0 and no deadline kill",
+    "all required fields exactly once, no unknown keys",
+    "two distinct regulator.<decimal> class IDs",
+    "exact lower hex strings; PMU0x53 means hex83decimal, never decimal53",
+    "each nominal UV equals independently decoded OEM table selector",
+    "each state equals cached PG bit2"
+  ],
+  "field_types": {
+    "mt6360_observe_ldo3_class": "regulator.[0-9]+",
+    "mt6360_observe_ldo3_nominal_microvolts": "decimal integer",
+    "mt6360_observe_ldo3_state": "enabled|disabled",
+    "mt6360_observe_ldo5_class": "regulator.[0-9]+",
+    "mt6360_observe_ldo5_nominal_microvolts": "decimal integer",
+    "mt6360_observe_ldo5_state": "enabled|disabled",
+    "mt6360_observe_adapter": "decimal0..255",
+    "mt6360_observe_profile": "BLOODROSE_MT6360_OBSERVE_V1",
+    "mt6360_observe_pmu_id": "0x53",
+    "mt6360_observe_ldo_04_07": "[0-9a-f]{8}",
+    "mt6360_observe_ldo_09": "[0-9a-f]{2}",
+    "mt6360_observe_ldo_0b": "[0-9a-f]{2}",
+    "mt6360_observe_ldo_0f": "[0-9a-f]{2}",
+    "mt6360_observe_sample": "probe-cached",
+    "mt6360_observe_providers": "2",
+    "mt6360_observe_irq": "none",
+    "mt6360_observe_read_transactions": "5",
+    "mt6360_observe_valid_ops_mask": "0",
+    "mt6360_observe_auto_init": "none",
+    "mt6360_observe_input_supplies": "unmanaged",
+    "mt6360_observe_denied_writes": "0",
+    "mt6360_observe_denied_changes": "0",
+    "mt6360_observe_complete": "yes"
+  },
+  "ordering": "per-rail class/UV/state triples follow kernel class enumeration order; remaining fields fixed as expected-stdout example",
+  "return_codes": {
+    "77": "lab/preflight/DT rejected",
+    "78": "adapter/native binding rejected",
+    "79": "parent policy rejected",
+    "80": "child snapshot rejected",
+    "81": "regulator class identity/state/nominal rejected",
+    "82": "postchecks changed/deadline"
+  },
+  "example": "expected-stdout.example.txt is mocked sample, not physical evidence",
+  "semantics": "All raw bytes and regulator class states/nominal voltages are cached at native probe. No fresh CRC transaction, live electrical voltage or functional rail control is claimed."
+}
