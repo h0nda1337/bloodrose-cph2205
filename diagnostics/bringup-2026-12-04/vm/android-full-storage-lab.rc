@@ -1,0 +1,25 @@
+import /bloodrose/headless.rc
+
+# Match the donor's first-stage /mnt and init's user-0 mount directories in guest RAM.
+on init
+    mount tmpfs tmpfs /mnt noexec nosuid nodev mode=0755,uid=0,gid=1000
+    restorecon /mnt /storage
+    mkdir /mnt/user 0755 root root
+    mkdir /mnt/user/0 0755 root root
+    mkdir /mnt/user/0/self 0755 root root
+    mkdir /mnt/user/0/emulated 0755 root root
+    mkdir /mnt/user/0/emulated/0 0755 root root
+
+on property:apexd.status=ready
+    mount none /mnt/user/0 /storage bind rec
+    mount none none /storage slave rec
+    start bloodrose-framework-logcat
+
+service bloodrose-framework-logcat /system/bin/sh -c "sleep 105; echo BLOODROSE_FRAMEWORK_LOGCAT_BEGIN; exec /system/bin/logcat -d -b main -b system -b crash -v threadtime -t 2400 -s SystemServer:V SystemServiceManager:W AndroidRuntime:V Zygote:I zygote64:E libc:F Watchdog:W PackageManager:W ActivityManager:W installd:W vold:W"
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    console console
+    disabled
+    oneshot
+    timeout_period 155

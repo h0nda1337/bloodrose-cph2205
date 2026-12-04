@@ -1,0 +1,13 @@
+# Start the donor's ueventd in the diskless virt guest.
+on early-init
+    start ueventd
+
+on init
+    write /dev/kmsg BLOODROSE_ANDROID_INIT_AFTER_COLDBOOT
+
+service ueventd /system/bin/ueventd
+    class core
+    critical
+    seclabel u:r:ueventd:s0
+    user root
+    shutdown critical

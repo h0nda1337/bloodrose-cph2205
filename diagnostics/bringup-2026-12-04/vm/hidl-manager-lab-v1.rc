@@ -1,0 +1,36 @@
+# VM-only fragment. Import it before the base profile so HIDL is ready before Keystore2.
+import /system/etc/init/hwservicemanager.rc
+
+on init
+    chmod 0666 /binderlab/hwbinder
+    symlink /binderlab/hwbinder /dev/hwbinder
+
+on property:apexd.status=activated
+    update_linker_config
+    start logd
+    exec_start bloodrose-hwbinder-check
+    start hwservicemanager
+    wait_for_prop hwservicemanager.ready true
+
+on property:hwservicemanager.ready=true
+    write /dev/kmsg BLOODROSE_HW_SERVICE_MANAGER_READY_PROPERTY
+    start bloodrose-hwbinder-log
+
+service bloodrose-hwbinder-check /system/bin/sh -c "set -e; test -c /dev/hwbinder; test \"$$(/system/bin/readlink /dev/hwbinder)\" = /binderlab/hwbinder; test \"$$(/system/bin/stat -L -c %a /dev/hwbinder)\" = 666; test \"$$(/system/bin/stat -L -f -c %t /dev/hwbinder)\" = 6c6f6f70; test \"$$(/system/bin/getenforce)\" = Enforcing; /system/bin/ls -ZdL /dev/hwbinder; echo BLOODROSE_HWBINDER_DAC_VERIFIED"
+    user shell
+    group shell
+    seclabel u:r:shell:s0
+    console console
+    disabled
+    oneshot
+    timeout_period 10
+    reboot_on_failure reboot
+
+service bloodrose-hwbinder-log /system/bin/sh -c "sleep 2; echo BLOODROSE_HWBINDER_LOG_BEGIN; exec /system/bin/logcat -d -b main -b system -s hwservicemanager:I"
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    console console
+    disabled
+    oneshot
+    timeout_period 20

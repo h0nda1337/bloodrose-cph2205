@@ -1,0 +1,31 @@
+# Start only the OEM init binaries exercised by this diskless VM.
+on early-init
+    start ueventd
+
+on init
+    mkdir /dev/cpuset/system-background
+    copy /dev/cpuset/cpus /dev/cpuset/system-background/cpus
+    copy /dev/cpuset/mems /dev/cpuset/system-background/mems
+    start servicemanager
+
+on property:servicemanager.ready=true
+    trigger bloodrose-servicemanager-ready
+
+on bloodrose-servicemanager-ready
+    wait_for_prop servicemanager.ready true
+
+service ueventd /system/bin/ueventd
+    class core
+    critical
+    seclabel u:r:ueventd:s0
+    user root
+    shutdown critical
+
+service servicemanager /system/bin/servicemanager
+    class core animation
+    user system
+    group system readproc
+    critical
+    file /dev/kmsg w
+    task_profiles ServiceCapacityLow
+    shutdown critical

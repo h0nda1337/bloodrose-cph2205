@@ -1,0 +1,2 @@
+# VM setting from the original Motorola product partition.
+ro.product.vndk.version=34

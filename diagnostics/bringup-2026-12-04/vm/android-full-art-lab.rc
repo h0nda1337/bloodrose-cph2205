@@ -1,0 +1,13 @@
+import /bloodrose/normal-apex.rc
+
+on property:apexd.status=activated
+    mkdir /data/misc 01771 system misc
+    mkdir /data/misc/apexdata 0711 root root
+    mkdir /data/system 0775 system system
+    mkdir /data/system/environ 0700 system system
+    restorecon /data/system/environ
+    perform_apex_config
+    exec_start derive_classpath
+    load_exports /data/system/environ/classpath
+    copy_per_line /data/system/environ/classpath /dev/kmsg
+    exec_start art_boot

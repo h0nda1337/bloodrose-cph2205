@@ -1,0 +1,11 @@
+diff --git a/drivers/video/fbdev/Makefile b/drivers/video/fbdev/Makefile
+--- a/drivers/video/fbdev/Makefile
++++ b/drivers/video/fbdev/Makefile
+@@ -127,6 +127,6 @@
+ obj-$(CONFIG_FB_SIMPLE)           += simplefb.o
+-ifeq ($(CONFIG_FB_SIMPLE),y)
++ifneq ($(filter y,$(CONFIG_FB_SIMPLE) $(CONFIG_DRM_SIMPLEDRM)),)
+ obj-y                            += cph2205-lkfb.o
+ endif
+ 
+ # the test framebuffer is last

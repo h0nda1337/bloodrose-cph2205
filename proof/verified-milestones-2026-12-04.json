@@ -1,0 +1,49 @@
+{
+  "date_utc": "2026-12-04",
+  "project": "BloodRose",
+  "target": "OPPO Reno5 Lite CPH2205",
+  "donor": "Motorola Moto G04 lion Android 14",
+  "ack_version": "6.6.89",
+  "physical": {
+    "recovery_kernel_build": 11,
+    "display_simpledrm_kms_pattern_observed": true,
+    "dmabuf_interprocess_bytes_verified": 16384,
+    "i2c0_native_driver_bound": true,
+    "i2c0_adapter": "i2c-0",
+    "touch_clients_disabled_and_absent": ["0x38", "0x14"],
+    "touch_frames_verified": false,
+    "i2c0_verification_sha256": "e9fcdf390acc0fa68d10963132267a230ab329aa2e3de77de5e8faccc7a6095d",
+    "coloros_normal_boot_verified_after_recovery": true,
+    "coloros_release": "F.72",
+    "coloros_kernel": "4.19.191+",
+    "boot_partitions_changed_in_i2c0_trial": ["recovery"],
+    "original_recovery_restored_in_trial": false
+  },
+  "virtual_arm64": {
+    "selinux_enforcing": true,
+    "stock_apex_packages_activated": 36,
+    "art_test_exit_status": 42,
+    "art_independent_successful_runs": 2,
+    "fsverity_kernel_build": 12,
+    "keyctl_restrict_keyring_return": 0,
+    "zygote_classes_preloaded_headless": 17306,
+    "system_server_java_started": true,
+    "activity_manager_lifecycle_started": true,
+    "hwservicemanager_context_registration_return": 0,
+    "hidl_client_probe_verified": false,
+    "odsign_verification_success": false,
+    "system_server_boot_completed": false,
+    "android_ui_started": false,
+    "system_server_storage_verification_sha256": "38f8979e93b7a6aaaee45aaad4d3042f61a6d402c4c274c72111d1256ddc2427",
+    "hidl_context_verification_sha256": "9ec5179a0eb0769a406799532551d3237d1519c06e6b427f6c065f98381e9477",
+    "watchdog_guest_reset_verification_sha256": "1f25142e1d94316a8f1872972407954096c2244d675873a60f69762234ab6895"
+  },
+  "offline": {
+    "stock_zygote_arm32_elf_inventory_count": 220,
+    "unresolved_static_dt_needed_edges": 0,
+    "zygote_arm32_execution_verified": false,
+    "zygote_arm32_inventory_sha256": "34a990461d97928e1331ce92956800cc41eaee6842067c529364ac69e118601b",
+    "mt6779_graphics_gate_audit_sha256": "dd7581564a238c66a4d6a6015d9926265d6bea7a36e4fd6bc0337b504e6f2163"
+  },
+  "functional_release_available": false
+}

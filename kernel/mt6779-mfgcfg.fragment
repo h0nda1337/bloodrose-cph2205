@@ -1,0 +1,3 @@
+# Candidato de diagnóstico del reloj de GPU en recovery.
+# Compilación, registro del módulo y prueba física pendientes.
+CONFIG_COMMON_CLK_MT6779_MFGCFG=m

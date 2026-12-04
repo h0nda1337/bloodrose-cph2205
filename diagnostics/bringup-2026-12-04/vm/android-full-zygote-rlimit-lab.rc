@@ -1,0 +1,5 @@
+import /bloodrose/zygote.rc
+
+# The stock root init.rc sets this before the primary zygote requests nice -20.
+on early-init
+    setrlimit nice 40 40

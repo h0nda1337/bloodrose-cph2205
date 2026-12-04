@@ -1,0 +1,3 @@
+# VM-only marker for the donor init action dispatcher.
+on early-init
+    write /dev/kmsg BLOODROSE_ANDROID_INIT_EARLY_RC

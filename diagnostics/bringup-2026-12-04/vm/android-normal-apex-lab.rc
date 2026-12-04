@@ -1,0 +1,71 @@
+# Android's first and default APEX mount namespaces, on a diskless guest.
+on early-init
+    mkdir /linkerconfig/bootstrap 0755
+    mkdir /linkerconfig/default 0755
+    write /linkerconfig/bootstrap/ld.config.txt \#
+    write /linkerconfig/default/ld.config.txt \#
+    chmod 644 /linkerconfig/bootstrap/ld.config.txt
+    chmod 644 /linkerconfig/default/ld.config.txt
+    mount none /linkerconfig/bootstrap /linkerconfig bind rec
+    start ueventd
+
+on init
+    exec_start apexd-bootstrap
+    update_linker_config
+    mkdir /dev/cpuset/system-background
+    copy /dev/cpuset/cpus /dev/cpuset/system-background/cpus
+    copy /dev/cpuset/mems /dev/cpuset/system-background/mems
+    start servicemanager
+
+on property:servicemanager.ready=true
+    enter_default_mount_ns
+    mkdir /data/apex 0755 root system
+    mkdir /data/apex/active 0755 root system
+    mkdir /data/apex/backup 0700 root system
+    mkdir /data/apex/decompressed 0755 root system
+    mkdir /data/apex/hashtree 0700 root system
+    mkdir /data/apex/sessions 0700 root system
+    mkdir /data/apex/ota_reserved 0700 root system
+    mkdir /data/app-staging 0751 system system
+    mkdir /metadata/apex 0700 root system
+    mkdir /metadata/apex/sessions 0700 root system
+    restorecon_recursive /data/apex /data/app-staging /metadata/apex
+    start apexd
+
+on property:apexd.status=activated
+    copy_per_line /apex/apex-info-list.xml /dev/kmsg
+    update_linker_config
+
+service ueventd /system/bin/ueventd
+    class core
+    critical
+    seclabel u:r:ueventd:s0
+    user root
+    shutdown critical
+
+service servicemanager /system/bin/servicemanager
+    class core animation
+    user system
+    group system readproc
+    critical
+    file /dev/kmsg w
+    task_profiles ServiceCapacityLow
+    shutdown critical
+
+service apexd-bootstrap /system/bin/apexd --bootstrap
+    user root
+    group system
+    oneshot
+    disabled
+    reboot_on_failure reboot,bootloader,bootstrap-apexd-failed
+    capabilities SYS_ADMIN
+
+service apexd /system/bin/apexd
+    interface aidl apexservice
+    class core
+    user root
+    group system
+    oneshot
+    disabled
+    reboot_on_failure reboot,apexd-failed
+    capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER SYS_ADMIN

@@ -1,0 +1,5 @@
+# VM settings measured on ColorOS F.72 with adb getprop.
+ro.apex.updatable=true
+ro.vndk.version=31
+ro.vendor.build.version.sdk=31
+ro.product.first_api_level=30

@@ -1,0 +1,64 @@
+import /bloodrose/normal-apex.rc
+import /system/etc/init/logd.rc
+import /system/etc/init/keystore2.rc
+import /system/etc/init/odsign.rc
+
+on property:apexd.status=activated
+    export ANDROID_ART_ROOT /apex/com.android.art
+    export ANDROID_I18N_ROOT /apex/com.android.i18n
+    export ANDROID_TZDATA_ROOT /apex/com.android.tzdata
+    mkdir /data/misc 01771 system misc encryption=None
+    mkdir /data/misc/apexdata 0711 root root
+    mkdir /data/misc/keystore 0700 keystore keystore
+    mkdir /data/misc/odsign 0710 root system
+    mkdir /data/misc/odsign/metrics 0770 root system
+    mkdir /data/system 0775 system system encryption=None
+    mkdir /data/system/environ 0700 system system
+    restorecon /data/system/environ
+    mkdir /data/misc_de 01771 system misc encryption=None
+    mkdir /data/system_de 0770 system system encryption=None
+    mkdir /data/user_de 0711 system system encryption=None
+    mkdir /data/local 0751 root root encryption=None
+    mkdir /data/local/tmp 0771 shell shell
+    restorecon /data/local/tmp
+    mkdir /dev/cpuset/foreground
+    copy /dev/cpuset/cpus /dev/cpuset/foreground/cpus
+    copy /dev/cpuset/mems /dev/cpuset/foreground/mems
+    perform_apex_config
+    start logd
+    exec_start derive_classpath
+    load_exports /data/system/environ/classpath
+    exec_start art_boot
+    start keystore2
+    start odsign
+
+on property:odsign.key.done=1
+    exec -- /system/bin/fsverity_init --lock
+    exec_start apexd-snapshotde
+
+on property:odsign.verification.success=0
+    wait_for_prop odsign.verification.success 0
+    stop keystore2
+
+on property:odsign.verification.success=1
+    wait_for_prop odsign.verification.success 1
+
+on property:apexd.status=ready
+    wait_for_prop apexd.status ready
+    exec_start bloodrose-apex-registry
+    exec u:r:shell:s0 shell shell -- /system/bin/sh -c "exec /apex/com.android.art/bin/dalvikvm64 -Xint -Xnoimage-dex2oat -Xbootclasspath:/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/apex/com.android.i18n/javalib/core-icu4j.jar -cp /guest-tools/bloodrose-runtime.dex BloodRoseRuntime"
+
+service bloodrose-apex-registry /guest-tools/apexservice-registry
+    user shell
+    group system
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+    timeout_period 5
+
+service apexd-snapshotde /system/bin/apexd --snapshotde
+    user root
+    group system
+    oneshot
+    disabled
+    capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER

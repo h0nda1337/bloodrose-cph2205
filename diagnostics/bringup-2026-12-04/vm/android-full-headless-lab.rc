@@ -1,0 +1,6 @@
+import /bloodrose/stock-binder.rc
+
+# Exercise Android framework startup in QEMU without preloading a GPU driver.
+on init
+    setprop ro.zygote.disable_gl_preload true
+    wait_for_prop ro.zygote.disable_gl_preload true

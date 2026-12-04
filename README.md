@@ -2,28 +2,24 @@
 
 BloodRose es un port experimental del sistema Motorola Android 14 del Moto G04 (`lion`) al **OPPO Reno5 Lite CPH2205 / MediaTek MT6779**. El trabajo incluye adaptación del kernel, controladores, integración de vendor/HAL y arranque del sistema Android.
 
-**Estado: desarrollo inicial de hardware. La interfaz de Android todavía no arranca y no hay una ROM funcional para instalar.** Este repositorio publica fuentes, parches, configuraciones, herramientas y resultados comprobados; no distribuye firmware Motorola/OPPO ni respaldos de un teléfono.
+**Estado: port experimental. SystemServer de Motorola ejecutó Java en una VM ARM64. La interfaz en el Oppo y una ROM instalable siguen pendientes.** Aquí se publican fuentes, parches, configuraciones y resultados comprobados.
 
 ## Qué kernel usamos
 
-Las pruebas actuales emplean una adaptación de **Android Common Kernel 6.6.89**, compilada para el hardware del OPPO. No usamos el kernel del firmware Motorola ni presentamos el kernel como escrito desde cero.
+Las pruebas actuales emplean una adaptación de **Android Common Kernel 6.6.89** para el hardware del Oppo. El kernel #11 arrancó físicamente en recovery. El #12 añade firmas integradas de fs-verity y se ha probado en una VM ARM64.
 
 El arranque normal de ColorOS conserva su kernel original **4.19.191+**. Las pruebas del port se realizan desde recovery. También se investiga una comparación aislada con el kernel stock para evaluar la compatibilidad de sus controladores; esa alternativa todavía no tiene una prueba gráfica.
 
-## Progreso verificado — 2 de diciembre de 2026
+## Progreso verificado · 4 de diciembre de 2026
 
 | Componente | Evidencia y límite |
 | --- | --- |
-| Kernel experimental #8 | Compilado con Clang/LLD 19.1.7 y arrancado físicamente desde recovery. Tres capturas de **una ejecución** verifican su identificación. |
-| I²C MT6779 | Transporte y reloj adaptados; lectura de identidad del PMIC y lecturas CRC verificadas. |
-| MT6360 | Perfil nativo pasivo con **dos proveedores, LDO3 y LDO5**. Cinco lecturas del probe; el lector de diagnóstico sólo consulta caché/sysfs. |
-| Alimentación | No se activan raíles ni IRQ del MT6360 en este perfil. Los valores nominales almacenados no son voltajes eléctricos medidos. |
-| CFI / Shadow Call Stack | Activados en la configuración y comprobados en comandos de compilación. No equivale a una auditoría completa de protección en ejecución. |
-| Regreso a ColorOS | Arranque normal de ColorOS F.72 / Android 13 comprobado después del ensayo. Recovery experimental permanece instalado. |
-| MicroSD | Candidato MMC02 con 226 casos host y objeto ARM64 compilado. **No integrado ni probado con una tarjeta**; MMC permanece deshabilitado en el kernel #8. |
-| Bibliotecas Android | Diagnósticos anteriores ejecutaron linker, toybox y una prueba BPF limitada del sistema Motorola. Eso no constituye un arranque de Android. |
-| Gráficos | Integración Android/GPU pendiente. Cliente de identificación gralloc preparado y revisado offline; aún no ejecutado en Android. |
-| Pantalla/táctil/audio/radio/cámaras/sensores | Validación del sistema portado pendiente. Ver texto Linux en pantalla no es una interfaz Android. |
+| Pantalla y buffers | Se confirmó un patrón físico de simpledrm/KMS y se verificó el intercambio DMA-BUF entre dos procesos. EGL y la aceleración PowerVR siguen pendientes. |
+| I²C0 del táctil | El controlador nativo enlazó en recovery y apareció `i2c-0`. La prueba se completó con ambos clientes deshabilitados. Falta leer tramas físicas del FocalTech. |
+| ART y framework | El firmware activó 36 APEX y ejecutó un DEX de prueba en la VM con SELinux enforcing. Después, zygote precargó 17.306 clases y SystemServer llegó a Java y al arranque de Activity Manager. |
+| fs-verity y HIDL | La traza del kernel #12 confirmó la restricción del keyring con retorno 0. El daemon Motorola `hwservicemanager` consiguió registrar su contexto Binder en la VM. La firma de `odsign`, los HAL y el arranque completo siguen pendientes. |
+| Regreso a ColorOS | Se verificó el arranque normal de ColorOS F.72 tras la prueba física de I²C0, con su kernel 4.19.191+. La última escritura se limitó a recovery. |
+| MicroSD y subsistemas restantes | MMC02 tiene 226 casos host y un objeto ARM64 compilado. Su integración física, audio, conectividad, cámaras, sensores y gestión de energía siguen pendientes. |
 
 El objetivo sigue siendo un arranque reproducible hasta la interfaz Motorola y la validación real de todo el hardware. BloodRose es independiente del proyecto BlueRose / One UI.
 
@@ -34,9 +30,11 @@ El objetivo sigue siendo un arranque reproducible hasta la interfaz Motorola y l
 - [`tools/`](tools/): herramientas de preparación y análisis con configuración local de identidad obligatoria.
 - [`docs/kernel-source.md`](docs/kernel-source.md): procedencia y reconstrucción del árbol del kernel.
 - [`docs/progress.md`](docs/progress.md): hitos, límites y fallos corregidos.
+- [Arranque de Android en la VM](docs/android-bringup-2026-12-04.md) y [gráficos y táctil en el Oppo](docs/graphics-touch-2026-12-04.md).
 - [`docs/testing-policy.md`](docs/testing-policy.md): aislamiento de pruebas y preservación de ColorOS.
 - [`docs/roadmap.md`](docs/roadmap.md): trabajo pendiente.
 - [`proof/verified-milestones.json`](proof/verified-milestones.json): resumen público estructurado, sin logs ni identificadores privados.
+- [Evidencia del 4 de diciembre](proof/verified-milestones-2026-12-04.json) y [fuentes de laboratorio](diagnostics/bringup-2026-12-04/).
 
 La base upstream se obtiene de [Android Common Kernel](https://android.googlesource.com/kernel/common/), commit `ebbf6177d5ae521e9902af2816ef56ff366bccfa`. El árbol de fuentes del kernel #8 es `f4b2e0e4e29b0c72a58e8dc1910190c12a354ca9`. La configuración y el orden exacto de aplicación están documentados en el directorio del kernel.
 

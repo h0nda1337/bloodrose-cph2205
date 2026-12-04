@@ -1,0 +1,6 @@
+import /bloodrose/fsverity.rc
+
+# The donor's original init.rc sets 0666 on the Binder device itself.
+on init
+    chmod 0666 /binderlab/binder
+    exec u:r:shell:s0 shell shell -- /system/bin/sh -c "test \"$(/system/bin/stat -L -c %a /dev/binder)\" = 666"

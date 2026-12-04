@@ -1,0 +1,28 @@
+# Use the bootstrap linker namespace, after the guest has enumerated devices.
+on early-init
+    mkdir /linkerconfig/bootstrap 0755
+    write /linkerconfig/bootstrap/ld.config.txt \#
+    chmod 644 /linkerconfig/bootstrap/ld.config.txt
+    mount none /linkerconfig/bootstrap /linkerconfig bind rec
+    start ueventd
+
+on init
+    exec_start apexd-bootstrap
+    copy_per_line /apex/apex-info-list.xml /dev/kmsg
+    update_linker_config
+    wait /linkerconfig/ld.config.txt 3
+
+service ueventd /system/bin/ueventd
+    class core
+    critical
+    seclabel u:r:ueventd:s0
+    user root
+    shutdown critical
+
+service apexd-bootstrap /system/bin/apexd --bootstrap
+    user root
+    group system
+    oneshot
+    disabled
+    reboot_on_failure reboot,bootloader,bootstrap-apexd-failed
+    capabilities SYS_ADMIN

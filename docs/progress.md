@@ -1,6 +1,6 @@
 # Avances y alcance de las pruebas
 
-Fecha de referencia: **2026-12-02**.
+Este documento conserva la prueba histórica del kernel #8 del **2 de diciembre de 2026**. El seguimiento del día 4 cubre [el arranque de Android](android-bringup-2026-12-04.md) y [las pruebas de gráficos y táctil](graphics-touch-2026-12-04.md).
 
 ## Kernel probado
 
