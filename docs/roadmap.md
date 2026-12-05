@@ -13,3 +13,9 @@ El objetivo es un port Motorola Android 14 completo y funcional al CPH2205, con 
 Se conserva la línea experimental ACK 6.6. La comparación stock 4.19 evalúa si reutilizar controladores existentes reduce bloqueos de ABI; todavía es análisis y no modifica la evidencia física de ACK.
 
 No se asignan porcentajes medidos ni fechas de lanzamiento: las dependencias de hardware y vendor siguen abiertas.
+
+## Después de completar el port
+
+Crear un asistente que pida únicamente la ruta del ZIP del firmware Motorola compatible. El asistente verificará el ZIP, aplicará la receta de BloodRose y generará en la computadora del usuario un paquete listo para flashear en el OPPO Reno5 Lite CPH2205.
+
+El firmware de Motorola y el paquete generado quedarán en la computadora del usuario. En GitHub se publicarán el asistente, los parches y la receta de generación.
