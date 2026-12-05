@@ -1,0 +1,99 @@
+diff --git a/system/hwc3/GuestFrameComposer.cpp b/system/hwc3/GuestFrameComposer.cpp
+index 30efd0f..91c60da 100644
+--- a/system/hwc3/GuestFrameComposer.cpp
++++ b/system/hwc3/GuestFrameComposer.cpp
+@@ -445,6 +445,12 @@ HWC3::Error GuestFrameComposer::init() {
+     return error;
+   }
+ 
++  if (!mGralloc) {
++    BRHWC_TRACE("phase=guest.mapper_init.begin after_drm_master=1");
++    mGralloc.emplace();
++    BRHWC_TRACE("phase=guest.mapper_init.end");
++  }
++
+   return HWC3::Error::None;
+ }
+ 
+@@ -726,6 +732,7 @@ HWC3::Error GuestFrameComposer::presentDisplay(
+     Display* display, ::android::base::unique_fd* outDisplayFence,
+     std::unordered_map<int64_t,
+                        ::android::base::unique_fd>* /*outLayerFences*/) {
++  if (!mGralloc) return HWC3::Error::NoResources;
+   BRHWC_TRACE_CALL();
+   BRHWC_TRACE("phase=guest.present.enter disabled=%d", mPresentDisabled ? 1 : 0);
+   const auto displayId = display->getId();
+@@ -757,7 +764,7 @@ HWC3::Error GuestFrameComposer::presentDisplay(
+ 
+   BRHWC_TRACE("phase=guest.destination.import.begin");
+   std::optional<GrallocBuffer> compositionResultBufferOpt =
+-      mGralloc.Import(displayInfo.compositionResultBuffer);
++      mGralloc->Import(displayInfo.compositionResultBuffer);
+   BRHWC_TRACE("phase=guest.destination.import.end rc=%d errno=%d", compositionResultBufferOpt ? 0 : -1, compositionResultBufferOpt ? 0 : errno);
+   if (!compositionResultBufferOpt) {
+     ALOGE("%s: display:%" PRIu64 " failed to import buffer", __FUNCTION__,
+@@ -827,7 +834,7 @@ HWC3::Error GuestFrameComposer::presentDisplay(
+     ALOGW("%s: display:%" PRIu64 " empty composition", __FUNCTION__, displayId);
+   } else if (allLayersClientComposed) {
+     auto clientTargetBufferOpt =
+-        mGralloc.Import(display->waitAndGetClientTargetBuffer());
++        mGralloc->Import(display->waitAndGetClientTargetBuffer());
+     if (!clientTargetBufferOpt) {
+       ALOGE("%s: failed to import client target buffer.", __FUNCTION__);
+       return HWC3::Error::NoResources;
+@@ -919,6 +926,7 @@ HWC3::Error GuestFrameComposer::presentDisplay(
+ }
+ 
+ bool GuestFrameComposer::canComposeLayer(Layer* layer) {
++  if (!mGralloc) return false;
+   const auto layerCompositionType = layer->getCompositionType();
+   if (layerCompositionType == Composition::SOLID_COLOR) {
+     return true;
+@@ -934,7 +942,7 @@ bool GuestFrameComposer::canComposeLayer(Layer* layer) {
+     return false;
+   }
+ 
+-  auto bufferOpt = mGralloc.Import(bufferHandle);
++  auto bufferOpt = mGralloc->Import(bufferHandle);
+   if (!bufferOpt) {
+     ALOGE("Failed to import layer buffer.");
+     return false;
+@@ -962,6 +970,7 @@ HWC3::Error GuestFrameComposer::composeLayerInto(
+     std::uint32_t dstBufferHeight,       //
+     std::uint32_t dstBufferStrideBytes,  //
+     std::uint32_t dstBufferBytesPerPixel) {
++  if (!mGralloc) return HWC3::Error::NoResources;
+   BRHWC_TRACE_CALL();
+   ATRACE_CALL();
+ 
+@@ -982,7 +991,7 @@ HWC3::Error GuestFrameComposer::composeLayerInto(
+     const auto brSourceHandle = srcLayer->waitAndGetBuffer();
+     BRHWC_TRACE("phase=guest.layer.fence.end");
+     BRHWC_TRACE("phase=guest.layer.import.begin");
+-    srcBufferOpt = mGralloc.Import(brSourceHandle);
++    srcBufferOpt = mGralloc->Import(brSourceHandle);
+     BRHWC_TRACE("phase=guest.layer.import.end rc=%d errno=%d", srcBufferOpt ? 0 : -1, srcBufferOpt ? 0 : errno);
+     if (!srcBufferOpt) {
+       ALOGE("%s: failed to import layer buffer.", __FUNCTION__);
+diff --git a/system/hwc3/GuestFrameComposer.h b/system/hwc3/GuestFrameComposer.h
+index 2df2f32..86e1a1b 100644
+--- a/system/hwc3/GuestFrameComposer.h
++++ b/system/hwc3/GuestFrameComposer.h
+@@ -22,6 +22,7 @@
+ #include "DrmClient.h"
+ #include "FrameComposer.h"
+ #include "Gralloc.h"
++#include <optional>
+ #include "Layer.h"
+ 
+ namespace aidl::android::hardware::graphics::composer3::impl {
+@@ -100,7 +101,8 @@ class GuestFrameComposer : public FrameComposer {
+ 
+   std::unordered_map<int64_t, DisplayInfo> mDisplayInfos;
+ 
+-  Gralloc mGralloc;
++  // Mapper preload can open DRM: construct only after mDrmClient owns master.
++  std::optional<Gralloc> mGralloc;
+ 
+   DrmClient mDrmClient;
+ 

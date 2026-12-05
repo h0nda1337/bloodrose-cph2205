@@ -1,0 +1,5 @@
+CONFIG_PID_NS=y
+# CONFIG_MMC_MTK is not set
+# CONFIG_SCSI_UFS_MEDIATEK is not set
+# CONFIG_USB_STORAGE is not set
+# CONFIG_USB_UAS is not set

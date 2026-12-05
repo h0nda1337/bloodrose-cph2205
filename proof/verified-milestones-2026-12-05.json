@@ -1,0 +1,197 @@
+{
+  "scope": "Evidence summaries and hashes. Physical observation and virtual results are recorded separately.",
+  "date": "2026-12-05",
+  "kernel_source_tree": "33cfe67a37fee98da211a6e4c0ee45464ffdd37a",
+  "kernel13_virtio_vm": {
+    "image": {
+      "bytes": 34986496,
+      "sha256": "b525419d6ee762331b0acba89ea4edb82534771dd252a948766f0f1392465003"
+    },
+    "config_sha256": "021a46353e9e9ccf7a89616fa5969aecedd9a4a56a62b6bffa3e2e28265fcbe9",
+    "physical_execution": false
+  },
+  "kernel14_recovery_ram": {
+    "image": {
+      "bytes": 34654720,
+      "sha256": "65491815bb01cd97ce6ed94148831a5fc8b96d673a23e3a897285b9d89fd0ab4"
+    },
+    "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+    "parent_config_sha256": "d58ce37eb5ee5205707dd6c577199bfa90ebe9e3db72e3da7e42542f90d7a47f"
+  },
+  "software_egl_scanout_vm33": {
+    "kernel_build": 12,
+    "kernel_image_sha256": "a4899505a594c3774499ca082894c26ee31b1d3ef6e5a670a6ddf44e97399109",
+    "graphics_backend": "simpledrm",
+    "guest_composition": "guest",
+    "software_egl": [
+      "ANGLE",
+      "SwiftShader"
+    ],
+    "selinux_policy_sha256": "1046a2188797dacf31fa786dad2cd2f84aff9d6d5f95946729e060af713c27be",
+    "palette_swap_marker_observed": true,
+    "width": 1080,
+    "height": 2400,
+    "movie_zip_sha256": "c2a20030b785594d00f418c8f997029b4989c622a6372bae367209644c63d085",
+    "distinct_frames": [
+      {
+        "capture": "bootanimation-08.ppm",
+        "capture_sha256": "d4add26e92cc1c4c37cbe37f07071a2bb0a465aac89a11ee87ca261219188a0a",
+        "rgb_sha256": "dcbdf8c9fbb5503e8882b85ab7a6e8492850a36a2abd40eaa07f8ff7b896013a",
+        "closest_movie_frame": "part0/poweron_00.png",
+        "member_sha256": "6acfa94412172d663a6155479442b8a24b8dd5b959c784ebe1a56d05d9d9b6ed",
+        "sampled_rgb_error_total": 0,
+        "different_pixels": 0
+      },
+      {
+        "capture": "bootanimation-10.ppm",
+        "capture_sha256": "6506cd4fe2ef2699d85d7a849d9f42608b4ba278c4ad84d741639907bc85571e",
+        "rgb_sha256": "d4d8bb729d7b9ba07a8c8fcab00900bddaab0cf84fbe13a259274b7e32b40ed0",
+        "closest_movie_frame": "part0/poweron_01.png",
+        "member_sha256": "fe888e48a3fb82b8fbaec6f002646978eefe82b9340041ae2f693babdfa5b29f",
+        "sampled_rgb_error_total": 0,
+        "different_pixels": 0
+      },
+      {
+        "capture": "bootanimation-18.ppm",
+        "capture_sha256": "35bd5102cf961dec6fd086f690bd112e087e2c0242b4cc5cd96f9d007bdbb1f6",
+        "rgb_sha256": "1f0e05d5759a0076101ec79dd7936ac9a6f00fce8de460067238255a0799a829",
+        "closest_movie_frame": "part0/poweron_02.png",
+        "member_sha256": "2ef7f950dfa22fe10d42470973bb18bd9245038a98bbf1ee541c2a734d1099d9",
+        "sampled_rgb_error_total": 0,
+        "different_pixels": 0
+      }
+    ],
+    "exact_pixels_per_frame": 2592000,
+    "qemu_exit_code": 0,
+    "original_verification_sha256": "b80c0b2777e571427a426dc534899d331f9f44814f28804451bc6e5b742b3988",
+    "original_receipt_sha256": "0e34625c20aa86ea999a760fbed5b59418766aaa33ab36928e5919cdbf0e8fa0"
+  },
+  "integrated_ram_vm_candidate09": {
+    "scope": "ACK #14 diskless QEMU. Five pinned EROFS supplied and read in RAM; no physical target in this run.",
+    "verified": true,
+    "bootanimation_geometry": [
+      1080,
+      2400
+    ],
+    "scanout_pitch_bytes": 4352,
+    "exact_pixels_per_frame": 2592000,
+    "distinct_frames": [
+      {
+        "capture": "bootanimation-15.ppm",
+        "capture_sha256": "d4add26e92cc1c4c37cbe37f07071a2bb0a465aac89a11ee87ca261219188a0a",
+        "rgb_sha256": "dcbdf8c9fbb5503e8882b85ab7a6e8492850a36a2abd40eaa07f8ff7b896013a",
+        "closest_movie_frame": "part0/poweron_00.png",
+        "member_sha256": "6acfa94412172d663a6155479442b8a24b8dd5b959c784ebe1a56d05d9d9b6ed",
+        "sampled_rgb_error_total": 0,
+        "different_pixels": 0
+      },
+      {
+        "capture": "bootanimation-18.ppm",
+        "capture_sha256": "6506cd4fe2ef2699d85d7a849d9f42608b4ba278c4ad84d741639907bc85571e",
+        "rgb_sha256": "d4d8bb729d7b9ba07a8c8fcab00900bddaab0cf84fbe13a259274b7e32b40ed0",
+        "closest_movie_frame": "part0/poweron_01.png",
+        "member_sha256": "fe888e48a3fb82b8fbaec6f002646978eefe82b9340041ae2f693babdfa5b29f",
+        "sampled_rgb_error_total": 0,
+        "different_pixels": 0
+      },
+      {
+        "capture": "bootanimation-21.ppm",
+        "capture_sha256": "35bd5102cf961dec6fd086f690bd112e087e2c0242b4cc5cd96f9d007bdbb1f6",
+        "rgb_sha256": "1f0e05d5759a0076101ec79dd7936ac9a6f00fce8de460067238255a0799a829",
+        "closest_movie_frame": "part0/poweron_02.png",
+        "member_sha256": "2ef7f950dfa22fe10d42470973bb18bd9245038a98bbf1ee541c2a734d1099d9",
+        "sampled_rgb_error_total": 0,
+        "different_pixels": 0
+      }
+    ],
+    "guest_time_seconds": {
+      "ram_capacity_checked": 8.730926,
+      "five_erofs_mounted": 96.968732,
+      "android_init_handoff": 97.80713,
+      "simpledrm_first_update": 150.670054,
+      "supervisor_deadline": 486.98598,
+      "staging_and_mount_seconds": 88.237806,
+      "power_down": 487.038027
+    },
+    "graphics": {
+      "sha256": "da651fd16bc7e18d92cbbe4d1a8ef60966c9ff4913286ae83ff0b8229ee7cdb1",
+      "composer_sha256": "e0ffc24f39b5c8c840432bbc1fb65b2f0ee18794e51bcc86fd6616a71b96e9a6",
+      "receipt_sha256": "bb0fb2ae3d0ca019f76109076afd67725064a18cdb9cae875426b861d3995409"
+    },
+    "exact_motorola_zip_sha256": "c2a20030b785594d00f418c8f997029b4989c622a6372bae367209644c63d085",
+    "qemu_exit_code": 0,
+    "supervisor_fallback_observed": true,
+    "runtime_markers": {
+      "five_erofs_in_ram": true,
+      "five_backings_post_selinux": true,
+      "actual_motorola_init": true,
+      "guest_present": true,
+      "scanout_palette_code": true,
+      "explicit_swap_logcat_marker": false,
+      "supervisor_deadline": true,
+      "android_display_restart": true
+    },
+    "runner_retained_provenance": {
+      "passed": false,
+      "note": "The runner required the optional swap decision in its sampled logcat. Its full RGB and nested runtime evidence passed independently."
+    },
+    "files_sha256": {
+      "prepared.json": "34124f3c9629d5783fa9b771e87f905ccc63a6eb33b8e13bb8a7c1a6cca6f531",
+      "offline.json": "f5a5bb75438a38225ca837107ee594c76f2e6c6ca021e28306ebcc6e98d30c9d",
+      "run.json": "aa06afed0d8117f685c4df4bf2c6ed63782393eca5eb323a4cb9a59ce705b40b",
+      "namespace-rgb.json": "e0bcfe2e126a1f0788e5517334170a9e95e137812e07f9c1858da0d11a5dc550",
+      "guest-console.log": "82cc81c105ab11aa574e6c2c802cbdcf64394b1a2e184f61447627908116b5a6",
+      "first-palette-frame.png": "a304c395fc4ec5d01e1be16f19424aefeaf9959bd3f9557b3f45be125105e356"
+    }
+  },
+  "physical_kernel14_attempt": {
+    "target_model": "CPH2205",
+    "write_target": "recovery",
+    "fastboot_flash_acknowledged": true,
+    "fastboot_reboot_recovery_acknowledged": true,
+    "motorola_transfer_started": false,
+    "screen_reported": "OPPO logo",
+    "coloros_return_user_reported_after_forced_restart": true,
+    "normal_return_adb_verified": false,
+    "lcd_refresh_suffix_in_previous_physical_captures": [
+      6050,
+      6032,
+      6031
+    ],
+    "lcd_refresh_suffix_required_by_first_launcher": 6033,
+    "exact_cause_for_this_attempt_confirmed": false,
+    "usb_evidence_sha256": "e95d838d0a05b7727ae04d9e21c1893ecd80020c657ec773e182eecb6e4dc8a2",
+    "recovery_usb_cdc_enumerated": false
+  },
+  "framework_brightness": {
+    "runtime_stage": "DisplayDeviceConfig.loadBrightnessMapFromConfigXml",
+    "failure": "ArrayIndexOutOfBoundsException at array[length - 1], with length zero",
+    "unisoc_mapping_implementation": "stub, reports an invalid mapping",
+    "base_resource_evidence": {
+      "scope": "Static base Motorola resource table. Runtime overlays can change resolution.",
+      "apk": "framework-res.apk",
+      "apk_sha256": "78ae5f79ce62efbda1b35f12a09c051ea5f37c6c9af62b479266f895c59fca39",
+      "arsc_bytes": 18504096,
+      "arsc_sha256": "143cec543bbb46ba781c92a0ab26f86b53fa94c9ccb4417f45cd0ff453317884",
+      "arrays": [
+        {
+          "package": "android",
+          "resource": "config_screenBrightnessBacklight",
+          "resource_id": "0x010700b4",
+          "configuration": "default",
+          "count": 0,
+          "entries": []
+        },
+        {
+          "package": "android",
+          "resource": "config_screenBrightnessNits",
+          "resource_id": "0x010700b6",
+          "configuration": "default",
+          "count": 0,
+          "entries": []
+        }
+      ]
+    },
+    "runtime_overlay_source_confirmed": false
+  }
+}

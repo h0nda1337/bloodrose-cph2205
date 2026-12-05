@@ -1,0 +1,362 @@
+diff --git a/system/hwc3/Device.cpp b/system/hwc3/Device.cpp
+index 894d48b..bee513a 100644
+--- a/system/hwc3/Device.cpp
++++ b/system/hwc3/Device.cpp
+@@ -90,6 +90,12 @@ HWC3::Error savePersistentKeyValues(const Json::Value& dictionary) {
+ 
+ }  // namespace
+ 
++HWC3::Error Device::prewarmClientComposer() {
++  FrameComposer* prewarmed = nullptr;
++  const auto error = Device::getInstance().getComposer(&prewarmed);
++  return error == HWC3::Error::None && prewarmed ? HWC3::Error::None : HWC3::Error::NoResources;
++}
++
+ HWC3::Error Device::getComposer(FrameComposer** outComposer) {
+   std::unique_lock<std::mutex> lock(mMutex);
+ 
+diff --git a/system/hwc3/Device.h b/system/hwc3/Device.h
+index 6a3d064..bb41a03 100644
+--- a/system/hwc3/Device.h
++++ b/system/hwc3/Device.h
+@@ -36,6 +36,8 @@ class Device : public ::android::Singleton<Device> {
+ 
+   HWC3::Error getComposer(FrameComposer** outComposer);
+ 
++  static HWC3::Error prewarmClientComposer();
++
+   HWC3::Error getPersistentKeyValue(const std::string& key,
+                                     const std::string& defaultVal,
+                                     std::string* outValue);
+diff --git a/system/hwc3/DrmBuffer.cpp b/system/hwc3/DrmBuffer.cpp
+index 68b5457..b9db0b0 100644
+--- a/system/hwc3/DrmBuffer.cpp
++++ b/system/hwc3/DrmBuffer.cpp
+@@ -17,6 +17,9 @@
+ #include "DrmBuffer.h"
+ 
+ #include "DrmClient.h"
++#include "SimpleDrmCopy.h"
++#include <linux/dma-buf.h>
++#include <sys/ioctl.h>
+ 
+ namespace aidl::android::hardware::graphics::composer3::impl {
+ 
+@@ -24,4 +27,22 @@ DrmBuffer::DrmBuffer(DrmClient& DrmClient) : mDrmClient(DrmClient) {}
+ 
+ DrmBuffer::~DrmBuffer() { mDrmClient.destroyDrmFramebuffer(this); }
+ 
++bool DrmBuffer::copySimpleDrmClientTarget() {
++    if (!mSimpleDrmCopy) return true;
++    dma_buf_sync sync = {};
++    sync.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ;
++    if (ioctl(mCopySourceFd.get(), DMA_BUF_IOCTL_SYNC, &sync) != 0) {
++        ALOGE("simpledrm source CPU-read sync failed: %s", strerror(errno));
++        return false;
++    }
++    const bool copied = ::ranchu::simpledrm::AbgrToXrgb(
++        static_cast<const uint8_t*>(mCopySourceMap), mCopySourceBytes, mCopySourcePitch,
++        mCopySourceOffset, static_cast<uint8_t*>(mCopyDestinationMap), mCopyDestinationBytes,
++        mPlanePitches[0], mWidth, mHeight);
++    sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
++    const bool ended = ioctl(mCopySourceFd.get(), DMA_BUF_IOCTL_SYNC, &sync) == 0;
++    if (!copied || !ended) ALOGE("simpledrm client copy or CPU-read sync end failed");
++    return copied && ended;
++}
++
+ }  // namespace aidl::android::hardware::graphics::composer3::impl
+diff --git a/system/hwc3/DrmBuffer.h b/system/hwc3/DrmBuffer.h
+index 1d5e30a..4f52d2b 100644
+--- a/system/hwc3/DrmBuffer.h
++++ b/system/hwc3/DrmBuffer.h
+@@ -49,6 +49,15 @@ class DrmBuffer {
+ 
+     DrmClient& mDrmClient;
+ 
++    bool copySimpleDrmClientTarget();
++    bool mSimpleDrmCopy = false;
++    ::android::base::unique_fd mCopySourceFd;
++    void* mCopySourceMap = nullptr;
++    void* mCopyDestinationMap = nullptr;
++    uint64_t mCopySourceBytes = 0;
++    uint64_t mCopyDestinationBytes = 0;
++    uint32_t mCopySourcePitch = 0;
++    uint32_t mCopySourceOffset = 0;
+     uint32_t mWidth = 0;
+     uint32_t mHeight = 0;
+     uint32_t mDrmFormat = 0;
+diff --git a/system/hwc3/DrmClient.cpp b/system/hwc3/DrmClient.cpp
+index e8231f4..7284687 100644
+--- a/system/hwc3/DrmClient.cpp
++++ b/system/hwc3/DrmClient.cpp
+@@ -22,6 +22,10 @@
+ #include <sys/sysmacros.h>
+ 
+ #include <cstring>
++#include <drm_fourcc.h>
++#include <sys/mman.h>
++#include <unistd.h>
++#include "SimpleDrmCopy.h"
+ 
+ using ::android::base::guest::AutoReadLock;
+ using ::android::base::guest::AutoWriteLock;
+@@ -84,6 +88,8 @@ HWC3::Error DrmClient::init() {
+         }
+     }
+ 
++    mSimpleDrm = simpleDrm;
++
+     int ret = drmSetClientCap(mFd.get(), DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+     if (ret) {
+         ALOGE("%s: failed to set cap universal plane %s\n", __FUNCTION__, strerror(errno));
+@@ -271,6 +277,19 @@ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::create(
+         return std::make_tuple(HWC3::Error::NoResources, nullptr);
+     }
+ 
++    if (mSimpleDrm) {
++        // Exact minigbm native handle layout; do not inspect fields beyond a short handle.
++        if (handle->version != sizeof(native_handle_t) || handle->numFds < 1 ||
++            handle->numFds > DRV_MAX_FDS || handle->numInts < 0 ||
++            sizeof(native_handle_t) + (uint64_t(handle->numFds) + uint64_t(handle->numInts)) * sizeof(int) != sizeof(cros_gralloc_handle) ||
++            crosHandle->magic != 0xABCDDCBA) {  // cros_gralloc_helpers.h: cros_gralloc_magic
++            return std::make_tuple(HWC3::Error::NoResources, nullptr);
++        }
++        if (crosHandle->format == DRM_FORMAT_ABGR8888 || crosHandle->format == DRM_FORMAT_XBGR8888) {
++            return createSimpleDrmCopy(handle);
++        }
++    }
++
+     DrmPrimeBufferHandle primeHandle = 0;
+     int ret = drmPrimeFDToHandle(mFd.get(), crosHandle->fds[0], &primeHandle);
+     if (ret) {
+@@ -281,7 +300,9 @@ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::create(
+     auto buffer = std::shared_ptr<DrmBuffer>(new DrmBuffer(*this));
+     buffer->mWidth = crosHandle->width;
+     buffer->mHeight = crosHandle->height;
+-    buffer->mDrmFormat = crosHandle->format;
++    // ARGB and XRGB have identical B,G,R byte order; the primary output ignores alpha.
++    buffer->mDrmFormat = (mSimpleDrm && crosHandle->format == DRM_FORMAT_ARGB8888)
++        ? DRM_FORMAT_XRGB8888 : crosHandle->format;
+     buffer->mPlaneFds[0] = crosHandle->fds[0];
+     buffer->mPlaneHandles[0] = primeHandle;
+     buffer->mPlanePitches[0] = crosHandle->strides[0];
+@@ -301,15 +322,90 @@ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::create(
+     return std::make_tuple(HWC3::Error::None, std::shared_ptr<DrmBuffer>(buffer));
+ }
+ 
++std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::createSimpleDrmCopy(
++    const native_handle_t* handle) {
++    const auto* cros = reinterpret_cast<const cros_gralloc_handle*>(handle);
++    uint64_t needed = 0;
++    if (cros->num_planes != 1 || cros->tiling != 0 || cros->format_modifier != DRM_FORMAT_MOD_LINEAR ||
++        cros->fds[0] < 0 || !::ranchu::simpledrm::CheckedSpan(cros->width, cros->height,
++        cros->strides[0], cros->offsets[0], &needed) || needed > cros->total_size ||
++        needed - cros->offsets[0] > cros->sizes[0]) {
++        ALOGE("simpledrm requires a bounded linear single-plane ABGR/XBGR client target");
++        return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    }
++    auto buffer = std::shared_ptr<DrmBuffer>(new DrmBuffer(*this));
++    buffer->mSimpleDrmCopy = true;
++    buffer->mWidth = cros->width;
++    buffer->mHeight = cros->height;
++    buffer->mDrmFormat = DRM_FORMAT_XRGB8888;
++    buffer->mCopySourcePitch = cros->strides[0];
++    buffer->mCopySourceOffset = cros->offsets[0];
++    buffer->mCopySourceFd.reset(fcntl(cros->fds[0], F_DUPFD_CLOEXEC, 0));
++    if (!buffer->mCopySourceFd.ok()) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    // DMA-BUF llseek(SEEK_END) reports the allocation size, independently of handle metadata.
++    const off_t sourceSize = lseek(buffer->mCopySourceFd.get(), 0, SEEK_END);
++    if (sourceSize <= 0 || uint64_t(sourceSize) < needed) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    buffer->mCopySourceBytes = needed;
++    void* mapped = mmap(nullptr, needed, PROT_READ, MAP_SHARED, buffer->mCopySourceFd.get(), 0);
++    if (mapped == MAP_FAILED) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    buffer->mCopySourceMap = mapped;
++    drm_mode_create_dumb create = {};
++    create.width = cros->width; create.height = cros->height; create.bpp = 32;
++    if (drmIoctl(mFd.get(), DRM_IOCTL_MODE_CREATE_DUMB, &create) != 0) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    buffer->mPlaneHandles[0] = create.handle;
++    buffer->mPlanePitches[0] = create.pitch;
++    uint64_t destinationSpan = 0;
++    if (!create.handle || create.size > ::ranchu::simpledrm::kMaxCopyBytes ||
++        !::ranchu::simpledrm::CheckedSpan(create.width, create.height, create.pitch, 0, &destinationSpan) ||
++        destinationSpan > create.size) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    drm_mode_map_dumb map = {};
++    map.handle = create.handle;
++    if (drmIoctl(mFd.get(), DRM_IOCTL_MODE_MAP_DUMB, &map) != 0) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    mapped = mmap(nullptr, create.size, PROT_READ | PROT_WRITE, MAP_SHARED, mFd.get(), map.offset);
++    if (mapped == MAP_FAILED) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    buffer->mCopyDestinationMap = mapped;
++    buffer->mCopyDestinationBytes = create.size;
++    uint32_t framebuffer = 0;
++    if (drmModeAddFB2(mFd.get(), cros->width, cros->height, DRM_FORMAT_XRGB8888,
++        buffer->mPlaneHandles, buffer->mPlanePitches, buffer->mPlaneOffsets, &framebuffer, 0) != 0) {
++        return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    }
++    buffer->mDrmFramebuffer = framebuffer;
++    return std::make_tuple(HWC3::Error::None, buffer);
++}
++
+ HWC3::Error DrmClient::destroyDrmFramebuffer(DrmBuffer* buffer) {
++    HWC3::Error cleanupStatus = HWC3::Error::None;
+     if (buffer->mDrmFramebuffer) {
+         uint32_t framebuffer = *buffer->mDrmFramebuffer;
+         if (drmModeRmFB(mFd.get(), framebuffer)) {
+             ALOGE("%s: drmModeRmFB failed: %s (errno %d)", __FUNCTION__, strerror(errno), errno);
++            // Preserve the baseline imported/virtio failure policy. For our owned dumb BO,
++            // userspace mappings and the GEM handle can be released even if the FB ID remains:
++            // the kernel FB owns its GEM reference until removal or DRM-file close.
++            if (!buffer->mSimpleDrmCopy) return HWC3::Error::NoResources;
++            cleanupStatus = HWC3::Error::NoResources;
++        } else {
++            DEBUG_LOG("%s: destroyed framebuffer:%" PRIu32, __FUNCTION__, framebuffer);
++            buffer->mDrmFramebuffer.reset();
++        }
++    }
++    if (buffer->mCopySourceMap) {
++        munmap(buffer->mCopySourceMap, buffer->mCopySourceBytes);
++        buffer->mCopySourceMap = nullptr;
++    }
++    if (buffer->mCopyDestinationMap) {
++        munmap(buffer->mCopyDestinationMap, buffer->mCopyDestinationBytes);
++        buffer->mCopyDestinationMap = nullptr;
++    }
++    if (buffer->mSimpleDrmCopy && buffer->mPlaneHandles[0]) {
++        drm_mode_destroy_dumb destroy = {};
++        destroy.handle = buffer->mPlaneHandles[0];
++        if (drmIoctl(mFd.get(), DRM_IOCTL_MODE_DESTROY_DUMB, &destroy) != 0) {
++            ALOGE("simpledrm dumb-buffer destruction failed: %s", strerror(errno));
+             return HWC3::Error::NoResources;
+         }
+-        DEBUG_LOG("%s: destroyed framebuffer:%" PRIu32, __FUNCTION__, framebuffer);
+-        buffer->mDrmFramebuffer.reset();
++        buffer->mPlaneHandles[0] = 0;
+     }
+     if (buffer->mPlaneHandles[0]) {
+         struct drm_gem_close gem_close = {};
+@@ -321,7 +417,7 @@ HWC3::Error DrmClient::destroyDrmFramebuffer(DrmBuffer* buffer) {
+         }
+     }
+ 
+-    return HWC3::Error::None;
++    return cleanupStatus;
+ }
+ 
+ bool DrmClient::handleHotplug() {
+diff --git a/system/hwc3/DrmClient.h b/system/hwc3/DrmClient.h
+index c26bec1..06887d9 100644
+--- a/system/hwc3/DrmClient.h
++++ b/system/hwc3/DrmClient.h
+@@ -94,6 +94,8 @@ class DrmClient {
+     bool handleHotplug();
+ 
+     bool loadDrmDisplays(bool simpleDrm);
++    std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> createSimpleDrmCopy(const native_handle_t* handle);
++    bool mSimpleDrm = false;
+ 
+     // Drm device.
+     ::android::base::unique_fd mFd;
+diff --git a/system/hwc3/DrmDisplay.cpp b/system/hwc3/DrmDisplay.cpp
+index 60892b0..1f5a07a 100644
+--- a/system/hwc3/DrmDisplay.cpp
++++ b/system/hwc3/DrmDisplay.cpp
+@@ -93,6 +93,9 @@ std::tuple<HWC3::Error, ::android::base::unique_fd> DrmDisplay::flush(
+             ALOGE("%s: client target fence wait failed: %s", __FUNCTION__, strerror(errno));
+             return std::make_tuple(HWC3::Error::NoResources, ::android::base::unique_fd());
+         }
++        if (!buffer->copySimpleDrmClientTarget()) {
++            return std::make_tuple(HWC3::Error::NoResources, ::android::base::unique_fd());
++        }
+         if (!mPreviousBuffer) {
+             okay &= request->Set(mConnector->getId(), mConnector->getCrtcProperty(), mCrtc->getId());
+             okay &= request->Set(mCrtc->getId(), mCrtc->getModeProperty(),
+diff --git a/system/hwc3/Main.cpp b/system/hwc3/Main.cpp
+index fbb1206..5bb012b 100644
+--- a/system/hwc3/Main.cpp
++++ b/system/hwc3/Main.cpp
+@@ -20,6 +20,9 @@
+ #include <sched.h>
+ 
+ #include "Composer.h"
++#include "Device.h"
++#include <signal.h>
++#include <unistd.h>
+ 
+ using aidl::android::hardware::graphics::composer3::impl::Composer;
+ 
+@@ -33,6 +36,31 @@ int main(int /*argc*/, char** /*argv*/) {
+     ALOGE("%s: failed to set priority: %s", __FUNCTION__, strerror(errno));
+   }
+ 
++  // Explicit existing client+DRM mode only: claim/init DRM before publishing Binder.
++  // The VM starts allocator only after this registration; createClient reuses Device.
++  if (aidl::android::hardware::graphics::composer3::impl::IsInClientCompositionMode() &&
++      aidl::android::hardware::graphics::composer3::impl::IsInDrmDisplayFinderMode()) {
++    struct sigaction action {};
++    action.sa_handler = SIG_DFL;
++    sigemptyset(&action.sa_mask);
++    sigset_t unblocked;
++    sigemptyset(&unblocked);
++    sigaddset(&unblocked, SIGALRM);
++    if (sigaction(SIGALRM, &action, nullptr) != 0 ||
++        sigprocmask(SIG_UNBLOCK, &unblocked, nullptr) != 0) {
++      ALOGE("client DRM prewarm deadline setup failed");
++      return EXIT_FAILURE;
++    }
++    alarm(10);
++    auto error = aidl::android::hardware::graphics::composer3::impl::Device::prewarmClientComposer();
++    alarm(0);
++    if (error != aidl::android::hardware::graphics::composer3::impl::HWC3::Error::None) {
++      ALOGE("client DRM prewarm failed; service will not be published");
++      return EXIT_FAILURE;
++    }
++    ALOGI("client DRM prewarm initialized before Binder registration");
++  }
++
+   auto composer = ndk::SharedRefBase::make<Composer>();
+   CHECK(composer != nullptr);
+ 
+diff --git a/system/hwc3/SimpleDrmCopy.h b/system/hwc3/SimpleDrmCopy.h
+new file mode 100644
+index 0000000..8a4d048
+--- /dev/null
++++ b/system/hwc3/SimpleDrmCopy.h
+@@ -0,0 +1,39 @@
++// SPDX-License-Identifier: Apache-2.0
++#pragma once
++#include <cstddef>
++#include <cstdint>
++
++namespace ranchu::simpledrm {
++constexpr uint64_t kMaxCopyBytes = 64ULL * 1024 * 1024;
++inline bool CheckedSpan(uint32_t width, uint32_t height, uint32_t pitch,
++                        uint32_t offset, uint64_t* span) {
++    if (!span || !width || !height || width > 8192 || height > 8192 ||
++        pitch < uint64_t(width) * 4 || pitch > kMaxCopyBytes || offset > kMaxCopyBytes) {
++        return false;
++    }
++    const uint64_t end = uint64_t(offset) + uint64_t(height - 1) * pitch + uint64_t(width) * 4;
++    if (end > kMaxCopyBytes) return false;
++    *span = end;
++    return true;
++}
++inline bool AbgrToXrgb(const uint8_t* src, uint64_t srcBytes, uint32_t srcPitch,
++                       uint32_t srcOffset, uint8_t* dst, uint64_t dstBytes,
++                       uint32_t dstPitch, uint32_t width, uint32_t height) {
++    uint64_t srcEnd = 0, dstEnd = 0;
++    if (!src || !dst || !CheckedSpan(width, height, srcPitch, srcOffset, &srcEnd) ||
++        !CheckedSpan(width, height, dstPitch, 0, &dstEnd) || srcEnd > srcBytes || dstEnd > dstBytes) {
++        return false;
++    }
++    // DRM ABGR/XBGR on little-endian ARM64 is R,G,B,A/X in memory.
++    // DRM XRGB is B,G,R,X. Ignore source alpha and write an opaque padding byte.
++    for (uint32_t y = 0; y < height; ++y) {
++        const uint8_t* s = src + srcOffset + uint64_t(y) * srcPitch;
++        uint8_t* d = dst + uint64_t(y) * dstPitch;
++        for (uint32_t x = 0; x < width; ++x) {
++            d[4*x] = s[4*x+2]; d[4*x+1] = s[4*x+1];
++            d[4*x+2] = s[4*x]; d[4*x+3] = 255;
++        }
++    }
++    return true;
++}
++}  // namespace ranchu::simpledrm

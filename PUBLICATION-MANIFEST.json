@@ -83,9 +83,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 5442,
-      "sha256": "548333ffa97e73ddf078949a4ac336057168fc232ac76e1d5754f6facde653af",
-      "git_blob_sha1": "d20c5c9f8f8b698fb37c536072e2fe312d8d962b",
+      "bytes": 6050,
+      "sha256": "be8b52ad4964136a372c18d63b3c2423a50d375b9ba97e9f897593d48dc76035",
+      "git_blob_sha1": "d203540b4bf2b8e563ad3c64213b7460e47d2e70",
       "mode": "100644"
     },
     {
@@ -373,6 +373,167 @@
       "bytes": 29654,
       "sha256": "0b028af0fb40577d31333aeb1cc5e9d2e60d6f41c04f0eebaaf0e90be9d61b62",
       "git_blob_sha1": "c36bc5c6bb91b8fbbe51b1bf7514b4dd1e41b645",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/README.md",
+      "bytes": 3314,
+      "sha256": "8603b0b8ff4ca10841584b3ac1c55f680c910d431b36e3739f8b9ed0650bb0bb",
+      "git_blob_sha1": "cf789202e6b2dedd68d573dc761532b4b2c4e9c5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/graphics/patches/0001-ranchu-simpledrm-android14-r2.patch",
+      "bytes": 12428,
+      "sha256": "2cf3a4c6fe727e656bddf289c6c2b24e965753af91b2ff11cb80ea006276a45a",
+      "git_blob_sha1": "d091f9799e74b405618c2b5c634f0dfa5a9f8d95",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/graphics/patches/0002-ranchu-simpledrm-copy-prewarm.patch",
+      "bytes": 16289,
+      "sha256": "55ab28e4fcd0d86c31e4d77350a55507780f0ee851f24cecdb27bf532ad8bc18",
+      "git_blob_sha1": "07953a945d43edf23692b15798654b3f4c4b3833",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/graphics/patches/0003-ranchu-bounded-phase-traces-guest-prewarm.patch",
+      "bytes": 34000,
+      "sha256": "c32384392010fa2c00d52c08acb56012be4d70ef4757bfd3b2f219a10acd30f8",
+      "git_blob_sha1": "e79383be7fd443c881803b3f1eaf6adf262a449a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/graphics/patches/0004-ranchu-guest-defer-mapper-until-drm-master.patch",
+      "bytes": 4145,
+      "sha256": "d1337399490f0e11b2eff51033582eec20989f0a19204eb8b436f2f7667718cf",
+      "git_blob_sha1": "ac9e68d32ca16bff25dc7b815e269cc9f07fda76",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/graphics/patches/0007-owned-xrgb-scanout-palette.patch",
+      "bytes": 32524,
+      "sha256": "e5c014421f3f040222b2369273f7c3e57fa603a23a3a9e0eff4f0517bfb436be",
+      "git_blob_sha1": "8d894c8ff99fc5b67e78fe10d4d483dda5b5f9f6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/graphics/patches/minigbm-android14-simpledrm.patch",
+      "bytes": 1055,
+      "sha256": "02cb430d5abcd4943bf7e610d37528145d84a7350437a1a547fca3acee6fe775",
+      "git_blob_sha1": "459ab21211ba34c9e9334c5d39909180f7671ce8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/motorola-bootanimation-media-01/verify_scanout.py",
+      "bytes": 9607,
+      "sha256": "6e973f702c23126bba109212ce4abbaa2a93f8550be11146c2965c230d623250",
+      "git_blob_sha1": "51807f5f2e0206b4981da6e2616322ae056db77e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/bootstrap.h",
+      "bytes": 15280,
+      "sha256": "cb43bacd282fad029a243598e5f010ac93b864eee9183d6b506c40aa1276530b",
+      "git_blob_sha1": "b202697b9a98d652135705174c148738befb0338",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/layout.h",
+      "bytes": 4054,
+      "sha256": "ba16afeadac5bfbf810ab7cc5aafdb227deda4e911a7e2f0086dac58305c506b",
+      "git_blob_sha1": "e93977e70fdc8587d5e9f3aeda01e86e6cd9b2ea",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/ram14/guest_ram14.c",
+      "bytes": 25318,
+      "sha256": "2be30cac02f8b1687478f1c7bc93ee44973d4fef7fb10b3154806bff426045fa",
+      "git_blob_sha1": "47656c168e0aaa3d11049eb641b9f7e8394a9a93",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/ram14/namespace_root.h",
+      "bytes": 516,
+      "sha256": "ed0af62c65b9307c8902bdb84c87c9277c776b6115a3e95bd72abac18d970d24",
+      "git_blob_sha1": "e5e1e337c4aadd170436c2b660ecf3e5254fe492",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/ram14/test_namespace_root.c",
+      "bytes": 1973,
+      "sha256": "88db528d7433e446b2ac985d313da1a2e4f7c9d8a8fbc12284f5397629aa7d57",
+      "git_blob_sha1": "b3d34c6f3b22675d9cdd74dce6a3923eb21205ca",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/ram14/verify_nested_rgb.py",
+      "bytes": 3702,
+      "sha256": "f7e68e0a44371720e22ec000fce2649274c48f0bb9661dd7c47662046db16bba",
+      "git_blob_sha1": "f81f36fd009817ef6fd5b791850f2cd12ed6e837",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/smoke14/guest.c",
+      "bytes": 8967,
+      "sha256": "140f5477a8fceeabcb7a3de0b0d8d5d873136883bb4b949c951fd269d6a02307",
+      "git_blob_sha1": "3845b5b0c14b42e4c954498f11aae4ef34180132",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/supervisor.h",
+      "bytes": 3523,
+      "sha256": "0dfe54e32519c4c57623d218cef9004ba7829136ce63a5756d6fb63f2e192990",
+      "git_blob_sha1": "914efd6f2286e7fd5a62014a0747d54d5b06c105",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/transition/transition.c",
+      "bytes": 14569,
+      "sha256": "5f19843fa876a0e809e10191784e2e48aee6f36d268fe2ccbad7ef596e49a3e6",
+      "git_blob_sha1": "dd0b18cd7d0314ee6a7d06c59fb12a298a0fb5c2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/handoff/transition/transition.h",
+      "bytes": 982,
+      "sha256": "0eed4ad5fcee79eea2fca0255d7dc3ac75e3c9ada6e118173f7ff8dd109276e8",
+      "git_blob_sha1": "531edb5036f0fdf5f5916ada7f03a767a0db52d1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/ram_volumes.h",
+      "bytes": 17459,
+      "sha256": "59e4126e1abd4674ca40f2f32438c230255f105c3fd2b2183cbbd2aee5083bbd",
+      "git_blob_sha1": "4b8e446f7feabf2a2e90cf780152c6c5dbbf2182",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/sha256.h",
+      "bytes": 2872,
+      "sha256": "45ebc2b6496e6f563a77e6c0c6ba383c803020052a2ef7185ccfa08300a1e5b8",
+      "git_blob_sha1": "e55377449525195bfa27208a06305254afd44bc4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/recovery-volume-bundle-01/volumes.py",
+      "bytes": 3018,
+      "sha256": "119d502ed33b49655ba43b9f42e3ed4095b30d90470166f7c2bde35220081f8d",
+      "git_blob_sha1": "14d4287e6fb58367cbb788d498f1af0d19529c3a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/simpledrm-vm-panel-01/generate_palette_frame_hashes.py",
+      "bytes": 3111,
+      "sha256": "bc49f6a0faf030f378ccb601b9c9cb07950bc1b952653a269cbdbe14323cbce5",
+      "git_blob_sha1": "d5be0f40d289b47e248062a25f34b8c15eacdf84",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-05/simpledrm-vm-panel-01/verify_animation.py",
+      "bytes": 5164,
+      "sha256": "9e373ba42d57ab45b4124b59dd8d1ffd626b3179f8bf278f8cf14f03effe644d",
+      "git_blob_sha1": "53975ff9892ed6d1a46026236222adb8d7b12443",
       "mode": "100644"
     },
     {
@@ -734,9 +895,16 @@
     },
     {
       "path": "docs/progress.md",
-      "bytes": 4596,
-      "sha256": "5f5ff02a5cd41c89375c1dc3059841f646462b18a2e97c05a5a3131fec251db4",
-      "git_blob_sha1": "b19271ab6eebb268d6178f00e1a928a7ae20d658",
+      "bytes": 4731,
+      "sha256": "e110e54a02bb85f8771d133831d69c68cf9bf93912eaa8d24b8a063e4da11fbd",
+      "git_blob_sha1": "d721fd21b989aa3cf49611ccce44da501b6aaf92",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/recovery-bootanimation-2026-12-05.md",
+      "bytes": 3234,
+      "sha256": "758771441fd7accdfe6ab814c69942d85c61a86e9da1d72fb59586cbf0bcd671",
+      "git_blob_sha1": "dc8f190de977b6973fecdf64e6a1d1f1ac56eecd",
       "mode": "100644"
     },
     {
@@ -748,9 +916,9 @@
     },
     {
       "path": "docs/roadmap.md",
-      "bytes": 1612,
-      "sha256": "358d355758e77287f2b4a26fdbc59e1604b1bf5fbc4b4c985d115163ac38ac15",
-      "git_blob_sha1": "e734a52c771500a33075cff5aa4b699bc6b92c71",
+      "bytes": 1802,
+      "sha256": "242e27657636a9ec454833569eddaca0e6c5647f76bdeb2d2a6a0303e53718fe",
+      "git_blob_sha1": "d6fa5a2c0903a2887b0a57773777f18eeba62b0a",
       "mode": "100644"
     },
     {
@@ -849,6 +1017,20 @@
       "bytes": 38,
       "sha256": "1e50b4c1efee9e303c5ad61af3062b6ee3f30d57452774f0300b4b1b6167c2dc",
       "git_blob_sha1": "c189ce739c1e2d66d486b507df60d1f86a2f1afd",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/configs/cph2205-kernel13-virtio-from12.fragment",
+      "bytes": 220,
+      "sha256": "1a79f69ab6c13094a24c8f0b3919be4ce6b85526229324fc8842a2a2b406457c",
+      "git_blob_sha1": "24a85f4b01647ff8c837fdf597d7b8107bbbc540",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/configs/cph2205-kernel14-ram-from12.fragment",
+      "bytes": 142,
+      "sha256": "cb0c1603ea191e9d8ddc08092b92179b656449ceeb58862f3c4aaef29890598e",
+      "git_blob_sha1": "75dbe277afb1f941ef4e3b95f14576733624c2d8",
       "mode": "100644"
     },
     {
@@ -1006,6 +1188,13 @@
       "mode": "100644"
     },
     {
+      "path": "proof/verified-milestones-2026-12-05.json",
+      "bytes": 8600,
+      "sha256": "9bdc37beb12314fbfd25855fb540e0813b2247dfc28f4d6e3e951d1af5bd4909",
+      "git_blob_sha1": "7220bde643cf5cbb36b3f4ccd6d9af5485c1f539",
+      "mode": "100644"
+    },
+    {
       "path": "proof/verified-milestones.json",
       "bytes": 2220,
       "sha256": "8300fbc8556af267681152b7b1c72c591a2f26ce22a7d8f48a69054ae2a8e844",
@@ -1048,5 +1237,5 @@
       "mode": "100644"
     }
   ],
-  "latest_progress_date": "2026-12-04"
+  "latest_progress_date": "2026-12-05"
 }

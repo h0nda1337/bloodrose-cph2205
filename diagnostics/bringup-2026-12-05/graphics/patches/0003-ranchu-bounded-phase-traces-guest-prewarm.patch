@@ -1,0 +1,688 @@
+diff --git a/system/hwc3/BloodRoseTrace.h b/system/hwc3/BloodRoseTrace.h
+new file mode 100644
+index 0000000..43ab62c
+--- /dev/null
++++ b/system/hwc3/BloodRoseTrace.h
+@@ -0,0 +1,30 @@
++// SPDX-License-Identifier: Apache-2.0
++#pragma once
++#include <atomic>
++#include <cerrno>
++#include <log/log.h>
++namespace bloodrose::diagnostic {
++inline unsigned FirstThree(std::atomic<unsigned>& count) {
++    unsigned value = count.load(std::memory_order_relaxed);
++    while (value < 3 && !count.compare_exchange_weak(value, value + 1,
++           std::memory_order_relaxed, std::memory_order_relaxed)) {}
++    return value < 3 ? value + 1 : 0;
++}
++inline bool TakeLine() {
++    static std::atomic<unsigned> count{0};
++    unsigned value = count.load(std::memory_order_relaxed);
++    while (value < 192 && !count.compare_exchange_weak(value, value + 1,
++           std::memory_order_relaxed, std::memory_order_relaxed)) {}
++    return value < 192;
++}
++}
++#define BRHWC_TRACE_CALL() \
++    static std::atomic<unsigned> brTraceCount{0}; \
++    const unsigned brTraceCall = ::bloodrose::diagnostic::FirstThree(brTraceCount)
++#define BRHWC_TRACE(format, ...) do { \
++    if (brTraceCall && ::bloodrose::diagnostic::TakeLine()) { \
++        const int brSavedErrno = errno; \
++        ALOGI("BRHWC call=%u " format, brTraceCall, ##__VA_ARGS__); \
++        errno = brSavedErrno; \
++    } \
++} while (0)
+diff --git a/system/hwc3/ClientFrameComposer.cpp b/system/hwc3/ClientFrameComposer.cpp
+index 85ba90f..b3183d4 100644
+--- a/system/hwc3/ClientFrameComposer.cpp
++++ b/system/hwc3/ClientFrameComposer.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "BloodRoseTrace.h"
+ #include "ClientFrameComposer.h"
+ 
+ #include <android-base/parseint.h>
+@@ -83,6 +84,8 @@ HWC3::Error ClientFrameComposer::onDisplayDestroy(Display* display) {
+ }
+ 
+ HWC3::Error ClientFrameComposer::onDisplayClientTargetSet(Display* display) {
++  BRHWC_TRACE_CALL();
++  BRHWC_TRACE("phase=client.accept.enter");
+   const auto displayId = display->getId();
+   DEBUG_LOG("%s display:%" PRIu64, __FUNCTION__, displayId);
+ 
+@@ -95,8 +98,10 @@ HWC3::Error ClientFrameComposer::onDisplayClientTargetSet(Display* display) {
+ 
+   DisplayInfo& displayInfo = it->second;
+ 
++  BRHWC_TRACE("phase=client.accept.create.begin");
+   auto [drmBufferCreateError, drmBuffer] =
+     mDrmClient.create(display->getClientTarget().getBuffer());
++  BRHWC_TRACE("phase=client.accept.create.end rc=%d errno=%d", int(drmBufferCreateError), drmBufferCreateError == HWC3::Error::None ? 0 : errno);
+   if (drmBufferCreateError != HWC3::Error::None) {
+     ALOGE("%s: display:%" PRIu64 " failed to create client target drm buffer",
+           __FUNCTION__, displayId);
+@@ -135,6 +140,8 @@ HWC3::Error ClientFrameComposer::presentDisplay(
+     Display* display, ::android::base::unique_fd* outDisplayFence,
+     std::unordered_map<int64_t,
+                        ::android::base::unique_fd>* /*outLayerFences*/) {
++  BRHWC_TRACE_CALL();
++  BRHWC_TRACE("phase=client.present.enter");
+   const auto displayId = display->getId();
+   DEBUG_LOG("%s display:%" PRIu64, __FUNCTION__, displayId);
+ 
+@@ -147,6 +154,7 @@ HWC3::Error ClientFrameComposer::presentDisplay(
+ 
+   DisplayInfo& displayInfo = displayInfoIt->second;
+   if (!displayInfo.clientTargetDrmBuffer) {
++    BRHWC_TRACE("phase=client.present.no_target");
+     ALOGW("%s: display:%" PRIu64 " no client target set, nothing to present.",
+           __FUNCTION__, displayId);
+     return HWC3::Error::None;
+@@ -154,8 +162,10 @@ HWC3::Error ClientFrameComposer::presentDisplay(
+ 
+   ::android::base::unique_fd fence = display->getClientTarget().getFence();
+ 
++  BRHWC_TRACE("phase=client.present.flush.begin");
+   auto [flushError, flushCompleteFence] = mDrmClient.flushToDisplay(
+         displayId, displayInfo.clientTargetDrmBuffer, fence);
++  BRHWC_TRACE("phase=client.present.flush.end rc=%d errno=%d", int(flushError), flushError == HWC3::Error::None ? 0 : errno);
+   if (flushError != HWC3::Error::None) {
+     ALOGE("%s: display:%" PRIu64 " failed to flush drm buffer" PRIu64,
+           __FUNCTION__, displayId);
+diff --git a/system/hwc3/ComposerClient.cpp b/system/hwc3/ComposerClient.cpp
+index ad23406..b4beb3b 100644
+--- a/system/hwc3/ComposerClient.cpp
++++ b/system/hwc3/ComposerClient.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "BloodRoseTrace.h"
+ #include "ComposerClient.h"
+ 
+ #include <aidlcommonsupport/NativeHandle.h>
+@@ -234,6 +235,8 @@ ndk::ScopedAStatus ComposerClient::destroyVirtualDisplay(
+ ndk::ScopedAStatus ComposerClient::executeCommands(
+     const std::vector<DisplayCommand>& commands,
+     std::vector<CommandResultPayload>* commandResultPayloads) {
++  BRHWC_TRACE_CALL();
++  BRHWC_TRACE("phase=commands.enter count=%zu", commands.size());
+   DEBUG_LOG("%s", __FUNCTION__);
+ 
+   std::unique_lock<std::mutex> lock(mStateMutex);
+@@ -891,22 +894,28 @@ void ComposerClient::executeDisplayCommandSetBrightness(
+ 
+ void ComposerClient::executeDisplayCommandSetClientTarget(
+     Display* display, const ClientTarget& clientTarget) {
++  BRHWC_TRACE_CALL();
+   DEBUG_LOG("%s", __FUNCTION__);
+ 
++  BRHWC_TRACE("phase=client_target.enter");
+   // Owned by mResources.
+   buffer_handle_t importedBuffer = nullptr;
+ 
+   auto releaser = mResources->createReleaser(/*isBuffer=*/true);
++  BRHWC_TRACE("phase=client_target.import.begin");
+   auto error = mResources->getDisplayClientTarget(
+       display->getId(), clientTarget.buffer, &importedBuffer, releaser.get());
++  BRHWC_TRACE("phase=client_target.import.end rc=%d errno=%d", int(error), error == HWC3::Error::None ? 0 : errno);
+   if (error != HWC3::Error::None) {
+     LOG_DISPLAY_COMMAND_ERROR(display, error);
+     mCommandResults->addError(error);
+     return;
+   }
+ 
++  BRHWC_TRACE("phase=client_target.dispatch.begin");
+   error = display->setClientTarget(importedBuffer, clientTarget.buffer.fence,
+                                    clientTarget.dataspace, clientTarget.damage);
++  BRHWC_TRACE("phase=client_target.dispatch.end rc=%d", int(error));
+   if (error != HWC3::Error::None) {
+     LOG_DISPLAY_COMMAND_ERROR(display, error);
+     mCommandResults->addError(error);
+@@ -1040,22 +1049,28 @@ void ComposerClient::executeLayerCommandSetLayerCursorPosition(
+ void ComposerClient::executeLayerCommandSetLayerBuffer(Display* display,
+                                                        Layer* layer,
+                                                        const Buffer& buffer) {
++  BRHWC_TRACE_CALL();
+   DEBUG_LOG("%s", __FUNCTION__);
+ 
++  BRHWC_TRACE("phase=layer_buffer.enter");
+   // Owned by mResources.
+   buffer_handle_t importedBuffer = nullptr;
+ 
+   auto releaser = mResources->createReleaser(/*isBuffer=*/true);
++  BRHWC_TRACE("phase=layer_buffer.import.begin");
+   auto error =
+       mResources->getLayerBuffer(display->getId(), layer->getId(), buffer,
+                                  &importedBuffer, releaser.get());
++  BRHWC_TRACE("phase=layer_buffer.import.end rc=%d errno=%d", int(error), error == HWC3::Error::None ? 0 : errno);
+   if (error != HWC3::Error::None) {
+     LOG_LAYER_COMMAND_ERROR(display, layer, error);
+     mCommandResults->addError(error);
+     return;
+   }
+ 
++  BRHWC_TRACE("phase=layer_buffer.set.begin");
+   error = layer->setBuffer(importedBuffer, buffer.fence);
++  BRHWC_TRACE("phase=layer_buffer.set.end rc=%d", int(error));
+   if (error != HWC3::Error::None) {
+     LOG_LAYER_COMMAND_ERROR(display, layer, error);
+     mCommandResults->addError(error);
+diff --git a/system/hwc3/Device.cpp b/system/hwc3/Device.cpp
+index bee513a..aa100bd 100644
+--- a/system/hwc3/Device.cpp
++++ b/system/hwc3/Device.cpp
+@@ -90,7 +90,7 @@ HWC3::Error savePersistentKeyValues(const Json::Value& dictionary) {
+ 
+ }  // namespace
+ 
+-HWC3::Error Device::prewarmClientComposer() {
++HWC3::Error Device::prewarmComposer() {
+   FrameComposer* prewarmed = nullptr;
+   const auto error = Device::getInstance().getComposer(&prewarmed);
+   return error == HWC3::Error::None && prewarmed ? HWC3::Error::None : HWC3::Error::NoResources;
+diff --git a/system/hwc3/Device.h b/system/hwc3/Device.h
+index bb41a03..a8086a9 100644
+--- a/system/hwc3/Device.h
++++ b/system/hwc3/Device.h
+@@ -36,7 +36,7 @@ class Device : public ::android::Singleton<Device> {
+ 
+   HWC3::Error getComposer(FrameComposer** outComposer);
+ 
+-  static HWC3::Error prewarmClientComposer();
++  static HWC3::Error prewarmComposer();
+ 
+   HWC3::Error getPersistentKeyValue(const std::string& key,
+                                     const std::string& defaultVal,
+diff --git a/system/hwc3/Display.cpp b/system/hwc3/Display.cpp
+index 40f0382..5e40ade 100644
+--- a/system/hwc3/Display.cpp
++++ b/system/hwc3/Display.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "BloodRoseTrace.h"
+ #include "Display.h"
+ 
+ #include <android-base/parseint.h>
+@@ -763,13 +764,18 @@ HWC3::Error Display::setClientTarget(
+     buffer_handle_t buffer, const ndk::ScopedFileDescriptor& fence,
+     common::Dataspace /*dataspace*/,
+     const std::vector<common::Rect>& /*damage*/) {
++  BRHWC_TRACE_CALL();
+   DEBUG_LOG("%s: display:%" PRId64, __FUNCTION__, mId);
+ 
+   std::unique_lock<std::recursive_mutex> lock(mStateMutex);
+ 
++  BRHWC_TRACE("phase=display.client_target.set.begin");
+   mClientTarget.set(buffer, fence);
++  BRHWC_TRACE("phase=display.client_target.set.end");
+ 
+-  mComposer->onDisplayClientTargetSet(this);
++  BRHWC_TRACE("phase=display.client_target.callback.begin");
++  const auto brCallbackResult = mComposer->onDisplayClientTargetSet(this);
++  BRHWC_TRACE("phase=display.client_target.callback.end rc=%d masked_as_success=1", int(brCallbackResult));
+   return HWC3::Error::None;
+ }
+ 
+diff --git a/system/hwc3/DrmAtomicRequest.cpp b/system/hwc3/DrmAtomicRequest.cpp
+index 63e5c10..e9f8347 100644
+--- a/system/hwc3/DrmAtomicRequest.cpp
++++ b/system/hwc3/DrmAtomicRequest.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "BloodRoseTrace.h"
+ #include "DrmAtomicRequest.h"
+ 
+ namespace aidl::android::hardware::graphics::composer3::impl {
+@@ -44,9 +45,12 @@ bool DrmAtomicRequest::Set(uint32_t objectId, const DrmProperty& prop, uint64_t
+ }
+ 
+ bool DrmAtomicRequest::Commit(::android::base::borrowed_fd drmFd) {
++  BRHWC_TRACE_CALL();
+     constexpr const uint32_t kCommitFlags = DRM_MODE_ATOMIC_ALLOW_MODESET;
+ 
++    BRHWC_TRACE("phase=atomic.ioctl.begin");
+     int ret = drmModeAtomicCommit(drmFd.get(), mRequest, kCommitFlags, 0);
++    BRHWC_TRACE("phase=atomic.ioctl.end rc=%d errno=%d", ret, ret ? errno : 0);
+     if (ret) {
+         ALOGE("%s:%d: atomic commit failed: %s\n", __FUNCTION__, __LINE__, strerror(errno));
+         return false;
+diff --git a/system/hwc3/DrmBuffer.cpp b/system/hwc3/DrmBuffer.cpp
+index b9db0b0..85bd324 100644
+--- a/system/hwc3/DrmBuffer.cpp
++++ b/system/hwc3/DrmBuffer.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "BloodRoseTrace.h"
+ #include "DrmBuffer.h"
+ 
+ #include "DrmClient.h"
+@@ -28,19 +29,28 @@ DrmBuffer::DrmBuffer(DrmClient& DrmClient) : mDrmClient(DrmClient) {}
+ DrmBuffer::~DrmBuffer() { mDrmClient.destroyDrmFramebuffer(this); }
+ 
+ bool DrmBuffer::copySimpleDrmClientTarget() {
++  BRHWC_TRACE_CALL();
++    BRHWC_TRACE("phase=copy.pixels.enter owned=%d", mSimpleDrmCopy ? 1 : 0);
+     if (!mSimpleDrmCopy) return true;
+     dma_buf_sync sync = {};
+     sync.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ;
+-    if (ioctl(mCopySourceFd.get(), DMA_BUF_IOCTL_SYNC, &sync) != 0) {
++    BRHWC_TRACE("phase=copy.sync_start.begin");
++    const int brSyncStartRc = ioctl(mCopySourceFd.get(), DMA_BUF_IOCTL_SYNC, &sync);
++    BRHWC_TRACE("phase=copy.sync_start.end rc=%d errno=%d", brSyncStartRc, brSyncStartRc ? errno : 0);
++    if (brSyncStartRc != 0) {
+         ALOGE("simpledrm source CPU-read sync failed: %s", strerror(errno));
+         return false;
+     }
++    BRHWC_TRACE("phase=copy.pixels.begin width=%u height=%u pitch=%u", mWidth, mHeight, mCopySourcePitch);
+     const bool copied = ::ranchu::simpledrm::AbgrToXrgb(
+         static_cast<const uint8_t*>(mCopySourceMap), mCopySourceBytes, mCopySourcePitch,
+         mCopySourceOffset, static_cast<uint8_t*>(mCopyDestinationMap), mCopyDestinationBytes,
+         mPlanePitches[0], mWidth, mHeight);
++    BRHWC_TRACE("phase=copy.pixels.end rc=%d", copied ? 0 : -1);
+     sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
++    BRHWC_TRACE("phase=copy.sync_end.begin");
+     const bool ended = ioctl(mCopySourceFd.get(), DMA_BUF_IOCTL_SYNC, &sync) == 0;
++    BRHWC_TRACE("phase=copy.sync_end.end rc=%d errno=%d", ended ? 0 : -1, ended ? 0 : errno);
+     if (!copied || !ended) ALOGE("simpledrm client copy or CPU-read sync end failed");
+     return copied && ended;
+ }
+diff --git a/system/hwc3/DrmClient.cpp b/system/hwc3/DrmClient.cpp
+index 7284687..7fb3572 100644
+--- a/system/hwc3/DrmClient.cpp
++++ b/system/hwc3/DrmClient.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "BloodRoseTrace.h"
+ #include "DrmClient.h"
+ 
+ #include <cros_gralloc_handle.h>
+@@ -271,8 +272,11 @@ bool DrmClient::loadDrmDisplays(bool simpleDrm) {
+ 
+ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::create(
+     const native_handle_t* handle) {
++  BRHWC_TRACE_CALL();
++    BRHWC_TRACE("phase=drm.create.enter");
+     cros_gralloc_handle* crosHandle = (cros_gralloc_handle*)handle;
+     if (crosHandle == nullptr) {
++        BRHWC_TRACE("phase=drm.create.reject_null");
+         ALOGE("%s: invalid cros_gralloc_handle", __FUNCTION__);
+         return std::make_tuple(HWC3::Error::NoResources, nullptr);
+     }
+@@ -283,15 +287,20 @@ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::create(
+             handle->numFds > DRV_MAX_FDS || handle->numInts < 0 ||
+             sizeof(native_handle_t) + (uint64_t(handle->numFds) + uint64_t(handle->numInts)) * sizeof(int) != sizeof(cros_gralloc_handle) ||
+             crosHandle->magic != 0xABCDDCBA) {  // cros_gralloc_helpers.h: cros_gralloc_magic
++            BRHWC_TRACE("phase=drm.create.reject_handle");
+             return std::make_tuple(HWC3::Error::NoResources, nullptr);
+         }
++        BRHWC_TRACE("phase=drm.create.layout format=%08x width=%u height=%u pitch=%u", crosHandle->format, crosHandle->width, crosHandle->height, crosHandle->strides[0]);
+         if (crosHandle->format == DRM_FORMAT_ABGR8888 || crosHandle->format == DRM_FORMAT_XBGR8888) {
++            BRHWC_TRACE("phase=drm.create.copy_path");
+             return createSimpleDrmCopy(handle);
+         }
+     }
+ 
+     DrmPrimeBufferHandle primeHandle = 0;
++    BRHWC_TRACE("phase=drm.create.prime.begin");
+     int ret = drmPrimeFDToHandle(mFd.get(), crosHandle->fds[0], &primeHandle);
++    BRHWC_TRACE("phase=drm.create.prime.end rc=%d errno=%d", ret, ret ? errno : 0);
+     if (ret) {
+         ALOGE("%s: drmPrimeFDToHandle failed: %s (errno %d)", __FUNCTION__, strerror(errno), errno);
+         return std::make_tuple(HWC3::Error::NoResources, nullptr);
+@@ -309,9 +318,11 @@ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::create(
+     buffer->mPlaneOffsets[0] = crosHandle->offsets[0];
+ 
+     uint32_t framebuffer = 0;
++    BRHWC_TRACE("phase=drm.create.addfb.begin format=%08x width=%u height=%u pitch=%u", buffer->mDrmFormat, buffer->mWidth, buffer->mHeight, buffer->mPlanePitches[0]);
+     ret = drmModeAddFB2(mFd.get(), buffer->mWidth, buffer->mHeight, buffer->mDrmFormat,
+                         buffer->mPlaneHandles, buffer->mPlanePitches, buffer->mPlaneOffsets,
+                         &framebuffer, 0);
++    BRHWC_TRACE("phase=drm.create.addfb.end rc=%d errno=%d", ret, ret ? errno : 0);
+     if (ret) {
+         ALOGE("%s: drmModeAddFB2 failed: %s (errno %d)", __FUNCTION__, strerror(errno), errno);
+         return std::make_tuple(HWC3::Error::NoResources, nullptr);
+@@ -324,12 +335,15 @@ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::create(
+ 
+ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::createSimpleDrmCopy(
+     const native_handle_t* handle) {
++  BRHWC_TRACE_CALL();
+     const auto* cros = reinterpret_cast<const cros_gralloc_handle*>(handle);
++    BRHWC_TRACE("phase=copy.create.enter format=%08x width=%u height=%u pitch=%u", cros->format, cros->width, cros->height, cros->strides[0]);
+     uint64_t needed = 0;
+     if (cros->num_planes != 1 || cros->tiling != 0 || cros->format_modifier != DRM_FORMAT_MOD_LINEAR ||
+         cros->fds[0] < 0 || !::ranchu::simpledrm::CheckedSpan(cros->width, cros->height,
+         cros->strides[0], cros->offsets[0], &needed) || needed > cros->total_size ||
+         needed - cros->offsets[0] > cros->sizes[0]) {
++        BRHWC_TRACE("phase=copy.create.reject_layout");
+         ALOGE("simpledrm requires a bounded linear single-plane ABGR/XBGR client target");
+         return std::make_tuple(HWC3::Error::NoResources, nullptr);
+     }
+@@ -340,37 +354,55 @@ std::tuple<HWC3::Error, std::shared_ptr<DrmBuffer>> DrmClient::createSimpleDrmCo
+     buffer->mDrmFormat = DRM_FORMAT_XRGB8888;
+     buffer->mCopySourcePitch = cros->strides[0];
+     buffer->mCopySourceOffset = cros->offsets[0];
++    BRHWC_TRACE("phase=copy.dup.begin");
+     buffer->mCopySourceFd.reset(fcntl(cros->fds[0], F_DUPFD_CLOEXEC, 0));
++    BRHWC_TRACE("phase=copy.dup.end rc=%d errno=%d", buffer->mCopySourceFd.ok() ? 0 : -1, buffer->mCopySourceFd.ok() ? 0 : errno);
+     if (!buffer->mCopySourceFd.ok()) return std::make_tuple(HWC3::Error::NoResources, nullptr);
+     // DMA-BUF llseek(SEEK_END) reports the allocation size, independently of handle metadata.
++    BRHWC_TRACE("phase=copy.size.begin");
+     const off_t sourceSize = lseek(buffer->mCopySourceFd.get(), 0, SEEK_END);
+-    if (sourceSize <= 0 || uint64_t(sourceSize) < needed) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    BRHWC_TRACE("phase=copy.size.end bytes=%lld needed=%llu errno=%d", static_cast<long long>(sourceSize), static_cast<unsigned long long>(needed), sourceSize < 0 ? errno : 0);
++    if (sourceSize <= 0 || uint64_t(sourceSize) < needed) { BRHWC_TRACE("phase=copy.reject_size"); return std::make_tuple(HWC3::Error::NoResources, nullptr); }
+     buffer->mCopySourceBytes = needed;
++    BRHWC_TRACE("phase=copy.src_mmap.begin");
+     void* mapped = mmap(nullptr, needed, PROT_READ, MAP_SHARED, buffer->mCopySourceFd.get(), 0);
++    BRHWC_TRACE("phase=copy.src_mmap.end rc=%d errno=%d", mapped == MAP_FAILED ? -1 : 0, mapped == MAP_FAILED ? errno : 0);
+     if (mapped == MAP_FAILED) return std::make_tuple(HWC3::Error::NoResources, nullptr);
+     buffer->mCopySourceMap = mapped;
+     drm_mode_create_dumb create = {};
+     create.width = cros->width; create.height = cros->height; create.bpp = 32;
+-    if (drmIoctl(mFd.get(), DRM_IOCTL_MODE_CREATE_DUMB, &create) != 0) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    BRHWC_TRACE("phase=copy.dumb.begin");
++    const int brCreateRc = drmIoctl(mFd.get(), DRM_IOCTL_MODE_CREATE_DUMB, &create);
++    BRHWC_TRACE("phase=copy.dumb.end rc=%d errno=%d pitch=%u bytes=%llu", brCreateRc, brCreateRc ? errno : 0, create.pitch, static_cast<unsigned long long>(create.size));
++    if (brCreateRc != 0) return std::make_tuple(HWC3::Error::NoResources, nullptr);
+     buffer->mPlaneHandles[0] = create.handle;
+     buffer->mPlanePitches[0] = create.pitch;
+     uint64_t destinationSpan = 0;
+     if (!create.handle || create.size > ::ranchu::simpledrm::kMaxCopyBytes ||
+         !::ranchu::simpledrm::CheckedSpan(create.width, create.height, create.pitch, 0, &destinationSpan) ||
+-        destinationSpan > create.size) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++        destinationSpan > create.size) { BRHWC_TRACE("phase=copy.reject_destination_layout"); return std::make_tuple(HWC3::Error::NoResources, nullptr); }
+     drm_mode_map_dumb map = {};
+     map.handle = create.handle;
+-    if (drmIoctl(mFd.get(), DRM_IOCTL_MODE_MAP_DUMB, &map) != 0) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    BRHWC_TRACE("phase=copy.map_dumb.begin");
++    const int brMapRc = drmIoctl(mFd.get(), DRM_IOCTL_MODE_MAP_DUMB, &map);
++    BRHWC_TRACE("phase=copy.map_dumb.end rc=%d errno=%d", brMapRc, brMapRc ? errno : 0);
++    if (brMapRc != 0) return std::make_tuple(HWC3::Error::NoResources, nullptr);
++    BRHWC_TRACE("phase=copy.dst_mmap.begin");
+     mapped = mmap(nullptr, create.size, PROT_READ | PROT_WRITE, MAP_SHARED, mFd.get(), map.offset);
++    BRHWC_TRACE("phase=copy.dst_mmap.end rc=%d errno=%d", mapped == MAP_FAILED ? -1 : 0, mapped == MAP_FAILED ? errno : 0);
+     if (mapped == MAP_FAILED) return std::make_tuple(HWC3::Error::NoResources, nullptr);
+     buffer->mCopyDestinationMap = mapped;
+     buffer->mCopyDestinationBytes = create.size;
+     uint32_t framebuffer = 0;
+-    if (drmModeAddFB2(mFd.get(), cros->width, cros->height, DRM_FORMAT_XRGB8888,
+-        buffer->mPlaneHandles, buffer->mPlanePitches, buffer->mPlaneOffsets, &framebuffer, 0) != 0) {
++    BRHWC_TRACE("phase=copy.addfb.begin format=%08x width=%u height=%u pitch=%u", DRM_FORMAT_XRGB8888, cros->width, cros->height, buffer->mPlanePitches[0]);
++    const int brAddfbRc = drmModeAddFB2(mFd.get(), cros->width, cros->height, DRM_FORMAT_XRGB8888,
++        buffer->mPlaneHandles, buffer->mPlanePitches, buffer->mPlaneOffsets, &framebuffer, 0);
++    BRHWC_TRACE("phase=copy.addfb.end rc=%d errno=%d", brAddfbRc, brAddfbRc ? errno : 0);
++    if (brAddfbRc != 0) {
+         return std::make_tuple(HWC3::Error::NoResources, nullptr);
+     }
+     buffer->mDrmFramebuffer = framebuffer;
++    BRHWC_TRACE("phase=copy.create.ready");
+     return std::make_tuple(HWC3::Error::None, buffer);
+ }
+ 
+diff --git a/system/hwc3/DrmDisplay.cpp b/system/hwc3/DrmDisplay.cpp
+index 1f5a07a..ba70d06 100644
+--- a/system/hwc3/DrmDisplay.cpp
++++ b/system/hwc3/DrmDisplay.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "BloodRoseTrace.h"
+ #include "DrmDisplay.h"
+ 
+ #include <sync/sync.h>
+@@ -75,6 +76,8 @@ std::unique_ptr<DrmDisplay> DrmDisplay::create(uint32_t id, std::unique_ptr<DrmC
+ std::tuple<HWC3::Error, ::android::base::unique_fd> DrmDisplay::flush(
+     ::android::base::borrowed_fd drmFd, ::android::base::borrowed_fd inSyncFd,
+     const std::shared_ptr<DrmBuffer>& buffer) {
++  BRHWC_TRACE_CALL();
++    BRHWC_TRACE("phase=display.flush.enter width=%u height=%u pitch=%u format=%08x", buffer->mWidth, buffer->mHeight, buffer->mPlanePitches[0], buffer->mDrmFormat);
+     std::unique_ptr<DrmAtomicRequest> request = DrmAtomicRequest::create();
+     if (!request) {
+         ALOGE("%s: failed to create atomic request.", __FUNCTION__);
+@@ -89,7 +92,10 @@ std::tuple<HWC3::Error, ::android::base::unique_fd> DrmDisplay::flush(
+             return std::make_tuple(HWC3::Error::NoResources, ::android::base::unique_fd());
+         }
+         constexpr int kFenceTimeoutMs = 3000;
+-        if (inSyncFd.get() >= 0 && sync_wait(inSyncFd.get(), kFenceTimeoutMs) != 0) {
++        BRHWC_TRACE("phase=display.fence.begin present=%d", inSyncFd.get() >= 0 ? 1 : 0);
++        const int brWaitRc = inSyncFd.get() >= 0 ? sync_wait(inSyncFd.get(), kFenceTimeoutMs) : 0;
++        BRHWC_TRACE("phase=display.fence.end rc=%d errno=%d", brWaitRc, brWaitRc ? errno : 0);
++        if (brWaitRc != 0) {
+             ALOGE("%s: client target fence wait failed: %s", __FUNCTION__, strerror(errno));
+             return std::make_tuple(HWC3::Error::NoResources, ::android::base::unique_fd());
+         }
+@@ -120,7 +126,15 @@ std::tuple<HWC3::Error, ::android::base::unique_fd> DrmDisplay::flush(
+ 
+     // Commit() is blocking. On simpledrm it completes the framebuffer copy
+     // before returning; no output fence or hardware vblank is required.
+-    if (!okay || !request->Commit(drmFd)) {
++    bool brCommitted = false;
++    if (okay) {
++        BRHWC_TRACE("phase=display.commit.begin");
++        brCommitted = request->Commit(drmFd);
++        BRHWC_TRACE("phase=display.commit.end rc=%d errno=%d", brCommitted ? 0 : -1, brCommitted ? 0 : errno);
++    } else {
++        BRHWC_TRACE("phase=display.commit.reject_properties");
++    }
++    if (!okay || !brCommitted) {
+         ALOGE("%s: failed to flush to display.", __FUNCTION__);
+         return std::make_tuple(HWC3::Error::NoResources, ::android::base::unique_fd());
+     }
+diff --git a/system/hwc3/GuestFrameComposer.cpp b/system/hwc3/GuestFrameComposer.cpp
+index b4eef6a..30efd0f 100644
+--- a/system/hwc3/GuestFrameComposer.cpp
++++ b/system/hwc3/GuestFrameComposer.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "BloodRoseTrace.h"
+ #include "GuestFrameComposer.h"
+ 
+ #include <android-base/parseint.h>
+@@ -433,9 +434,12 @@ std::optional<BufferSpec> GetBufferSpec(GrallocBuffer& buffer,
+ }  // namespace
+ 
+ HWC3::Error GuestFrameComposer::init() {
++  BRHWC_TRACE_CALL();
+   DEBUG_LOG("%s", __FUNCTION__);
+ 
++  BRHWC_TRACE("phase=guest.init.drm.begin");
+   HWC3::Error error = mDrmClient.init();
++  BRHWC_TRACE("phase=guest.init.drm.end rc=%d", int(error));
+   if (error != HWC3::Error::None) {
+     ALOGE("%s: failed to initialize DrmClient", __FUNCTION__);
+     return error;
+@@ -455,6 +459,8 @@ HWC3::Error GuestFrameComposer::unregisterOnHotplugCallback() {
+ }
+ 
+ HWC3::Error GuestFrameComposer::onDisplayCreate(Display* display) {
++  BRHWC_TRACE_CALL();
++  BRHWC_TRACE("phase=guest.display_create.enter");
+   int64_t displayId = display->getId();
+   int32_t displayConfigId;
+   int32_t displayWidth;
+@@ -493,6 +499,7 @@ HWC3::Error GuestFrameComposer::onDisplayCreate(Display* display) {
+   uint32_t bufferStride;
+   buffer_handle_t bufferHandle;
+ 
++  BRHWC_TRACE("phase=guest.allocate.begin width=%d height=%d droid_format=%d", displayWidth, displayHeight, int(::android::PIXEL_FORMAT_RGBA_8888));
+   auto status = ::android::GraphicBufferAllocator::get().allocate(
+       displayWidth,                       //
+       displayHeight,                      //
+@@ -504,6 +511,7 @@ HWC3::Error GuestFrameComposer::onDisplayCreate(Display* display) {
+       &bufferHandle,                                       //
+       &bufferStride,                                       //
+       "RanchuHwc");
++  BRHWC_TRACE("phase=guest.allocate.end rc=%d errno=%d", int(status), status == ::android::OK ? 0 : errno);
+   if (status != ::android::OK) {
+     ALOGE("%s: failed to allocate composition buffer for display:%" PRIu64,
+           __FUNCTION__, displayId);
+@@ -512,7 +520,9 @@ HWC3::Error GuestFrameComposer::onDisplayCreate(Display* display) {
+ 
+   displayInfo.compositionResultBuffer = bufferHandle;
+ 
++  BRHWC_TRACE("phase=guest.drm_create.begin");
+   auto [drmBufferCreateError, drmBuffer] = mDrmClient.create(bufferHandle);
++  BRHWC_TRACE("phase=guest.drm_create.end rc=%d errno=%d", int(drmBufferCreateError), drmBufferCreateError == HWC3::Error::None ? 0 : errno);
+   if (drmBufferCreateError != HWC3::Error::None) {
+     ALOGE("%s: failed to create drm buffer for display:%" PRIu64, __FUNCTION__,
+           displayId);
+@@ -521,14 +531,17 @@ HWC3::Error GuestFrameComposer::onDisplayCreate(Display* display) {
+   displayInfo.compositionResultDrmBuffer = std::move(drmBuffer);
+ 
+   if (displayId == 0) {
++    BRHWC_TRACE("phase=guest.initial_flush.begin");
+     auto [flushError, flushSyncFd] = mDrmClient.flushToDisplay(
+         displayId, displayInfo.compositionResultDrmBuffer, -1);
++    BRHWC_TRACE("phase=guest.initial_flush.end rc=%d errno=%d", int(flushError), flushError == HWC3::Error::None ? 0 : errno);
+     if (flushError != HWC3::Error::None) {
+       ALOGW(
+           "%s: Initial display flush failed. HWComposer assuming that we are "
+           "running in QEMU without a display and disabling presenting.",
+           __FUNCTION__);
+       mPresentDisabled = true;
++      BRHWC_TRACE("phase=guest.present.disabled_initial_flush");
+     }
+   }
+ 
+@@ -713,6 +726,8 @@ HWC3::Error GuestFrameComposer::presentDisplay(
+     Display* display, ::android::base::unique_fd* outDisplayFence,
+     std::unordered_map<int64_t,
+                        ::android::base::unique_fd>* /*outLayerFences*/) {
++  BRHWC_TRACE_CALL();
++  BRHWC_TRACE("phase=guest.present.enter disabled=%d", mPresentDisabled ? 1 : 0);
+   const auto displayId = display->getId();
+   DEBUG_LOG("%s display:%" PRIu64, __FUNCTION__, displayId);
+ 
+@@ -740,8 +755,10 @@ HWC3::Error GuestFrameComposer::presentDisplay(
+     return HWC3::Error::NoResources;
+   }
+ 
++  BRHWC_TRACE("phase=guest.destination.import.begin");
+   std::optional<GrallocBuffer> compositionResultBufferOpt =
+       mGralloc.Import(displayInfo.compositionResultBuffer);
++  BRHWC_TRACE("phase=guest.destination.import.end rc=%d errno=%d", compositionResultBufferOpt ? 0 : -1, compositionResultBufferOpt ? 0 : errno);
+   if (!compositionResultBufferOpt) {
+     ALOGE("%s: display:%" PRIu64 " failed to import buffer", __FUNCTION__,
+           displayId);
+@@ -772,8 +789,10 @@ HWC3::Error GuestFrameComposer::presentDisplay(
+     return HWC3::Error::NoResources;
+   }
+ 
++  BRHWC_TRACE("phase=guest.destination.lock.begin");
+   std::optional<GrallocBufferView> compositionResultBufferViewOpt =
+       compositionResultBufferOpt->Lock();
++  BRHWC_TRACE("phase=guest.destination.lock.end rc=%d errno=%d", compositionResultBufferViewOpt ? 0 : -1, compositionResultBufferViewOpt ? 0 : errno);
+   if (!compositionResultBufferViewOpt) {
+     ALOGE("%s: display:%" PRIu64 " failed to get buffer view", __FUNCTION__,
+           displayId);
+@@ -886,8 +905,10 @@ HWC3::Error GuestFrameComposer::presentDisplay(
+   DEBUG_LOG("%s display:%" PRIu64 " flushing drm buffer", __FUNCTION__,
+             displayId);
+ 
++  BRHWC_TRACE("phase=guest.present.flush.begin");
+   auto [error, fence] = mDrmClient.flushToDisplay(
+       displayId, displayInfo.compositionResultDrmBuffer, -1);
++  BRHWC_TRACE("phase=guest.present.flush.end rc=%d errno=%d", int(error), error == HWC3::Error::None ? 0 : errno);
+   if (error != HWC3::Error::None) {
+     ALOGE("%s: display:%" PRIu64 " failed to flush drm buffer" PRIu64,
+           __FUNCTION__, displayId);
+@@ -941,6 +962,7 @@ HWC3::Error GuestFrameComposer::composeLayerInto(
+     std::uint32_t dstBufferHeight,       //
+     std::uint32_t dstBufferStrideBytes,  //
+     std::uint32_t dstBufferBytesPerPixel) {
++  BRHWC_TRACE_CALL();
+   ATRACE_CALL();
+ 
+   libyuv::RotationMode rotation =
+@@ -956,14 +978,21 @@ HWC3::Error GuestFrameComposer::composeLayerInto(
+ 
+   const auto srcLayerCompositionType = srcLayer->getCompositionType();
+   if (srcLayerCompositionType == Composition::DEVICE) {
+-    srcBufferOpt = mGralloc.Import(srcLayer->waitAndGetBuffer());
++    BRHWC_TRACE("phase=guest.layer.fence.begin");
++    const auto brSourceHandle = srcLayer->waitAndGetBuffer();
++    BRHWC_TRACE("phase=guest.layer.fence.end");
++    BRHWC_TRACE("phase=guest.layer.import.begin");
++    srcBufferOpt = mGralloc.Import(brSourceHandle);
++    BRHWC_TRACE("phase=guest.layer.import.end rc=%d errno=%d", srcBufferOpt ? 0 : -1, srcBufferOpt ? 0 : errno);
+     if (!srcBufferOpt) {
+       ALOGE("%s: failed to import layer buffer.", __FUNCTION__);
+       return HWC3::Error::NoResources;
+     }
+     GrallocBuffer& srcBuffer = *srcBufferOpt;
+ 
++    BRHWC_TRACE("phase=guest.layer.lock.begin");
+     srcBufferViewOpt = srcBuffer.Lock();
++    BRHWC_TRACE("phase=guest.layer.lock.end rc=%d errno=%d", srcBufferViewOpt ? 0 : -1, srcBufferViewOpt ? 0 : errno);
+     if (!srcBufferViewOpt) {
+       ALOGE("%s: failed to lock import layer buffer.", __FUNCTION__);
+       return HWC3::Error::NoResources;
+diff --git a/system/hwc3/Main.cpp b/system/hwc3/Main.cpp
+index 5bb012b..823704b 100644
+--- a/system/hwc3/Main.cpp
++++ b/system/hwc3/Main.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "Composer.h"
+ #include "Device.h"
++#include <android-base/properties.h>
+ #include <signal.h>
+ #include <unistd.h>
+ 
+@@ -38,8 +39,15 @@ int main(int /*argc*/, char** /*argv*/) {
+ 
+   // Explicit existing client+DRM mode only: claim/init DRM before publishing Binder.
+   // The VM starts allocator only after this registration; createClient reuses Device.
+-  if (aidl::android::hardware::graphics::composer3::impl::IsInClientCompositionMode() &&
+-      aidl::android::hardware::graphics::composer3::impl::IsInDrmDisplayFinderMode()) {
++  const bool brGuestMode = ::android::base::GetProperty("ro.vendor.hwcomposer.mode", "") == "guest";
++  const bool brPastel = ::android::base::GetProperty("ro.hardware.vulkan", "") == "pastel";
++  const bool brDrmFinder = aidl::android::hardware::graphics::composer3::impl::IsInDrmDisplayFinderMode();
++  if (brGuestMode && brDrmFinder && !brPastel) {
++    ALOGE("explicit guest+drm prewarm requires the existing pastel guest-composer selector");
++    return EXIT_FAILURE;
++  }
++  if ((aidl::android::hardware::graphics::composer3::impl::IsInClientCompositionMode() ||
++       (brGuestMode && brPastel)) && brDrmFinder) {
+     struct sigaction action {};
+     action.sa_handler = SIG_DFL;
+     sigemptyset(&action.sa_mask);
+@@ -48,17 +56,17 @@ int main(int /*argc*/, char** /*argv*/) {
+     sigaddset(&unblocked, SIGALRM);
+     if (sigaction(SIGALRM, &action, nullptr) != 0 ||
+         sigprocmask(SIG_UNBLOCK, &unblocked, nullptr) != 0) {
+-      ALOGE("client DRM prewarm deadline setup failed");
++      ALOGE("graphics DRM prewarm deadline setup failed");
+       return EXIT_FAILURE;
+     }
+     alarm(10);
+-    auto error = aidl::android::hardware::graphics::composer3::impl::Device::prewarmClientComposer();
++    auto error = aidl::android::hardware::graphics::composer3::impl::Device::prewarmComposer();
+     alarm(0);
+     if (error != aidl::android::hardware::graphics::composer3::impl::HWC3::Error::None) {
+-      ALOGE("client DRM prewarm failed; service will not be published");
++      ALOGE("graphics DRM prewarm failed; service will not be published");
+       return EXIT_FAILURE;
+     }
+-    ALOGI("client DRM prewarm initialized before Binder registration");
++    ALOGI("graphics DRM prewarm initialized before Binder registration");
+   }
+ 
+   auto composer = ndk::SharedRefBase::make<Composer>();

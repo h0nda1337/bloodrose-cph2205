@@ -1,0 +1,310 @@
+diff --git a/system/hwc3/DrmClient.cpp b/system/hwc3/DrmClient.cpp
+--- a/system/hwc3/DrmClient.cpp
++++ b/system/hwc3/DrmClient.cpp
+@@ -17,12 +17,52 @@
+ #include "DrmClient.h"
+ 
+ #include <cros_gralloc_handle.h>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <sys/sysmacros.h>
++
++#include <cstring>
+ 
+ using ::android::base::guest::AutoReadLock;
+ using ::android::base::guest::AutoWriteLock;
+ using ::android::base::guest::ReadWriteLock;
+ 
+ namespace aidl::android::hardware::graphics::composer3::impl {
++namespace {
++
++bool IsDrmDriver(int fd, const char* name) {
++    drmVersionPtr version = drmGetVersion(fd);
++    if (!version) {
++        return false;
++    }
++    const bool matches = version->name && std::strcmp(version->name, name) == 0;
++    drmFreeVersion(version);
++    return matches;
++}
++
++::android::base::unique_fd OpenSingleSimpleDrmCard() {
++    constexpr unsigned int kDrmMajor = 226;
++    constexpr unsigned int kPrimaryCardCount = 64;
++    ::android::base::unique_fd selected;
++    for (unsigned int card = 0; card < kPrimaryCardCount; ++card) {
++        const std::string path = "/dev/dri/card" + std::to_string(card);
++        ::android::base::unique_fd fd(open(path.c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW));
++        struct stat info {};
++        if (!fd.ok() || fstat(fd.get(), &info) != 0 || !S_ISCHR(info.st_mode) ||
++            major(info.st_rdev) != kDrmMajor || minor(info.st_rdev) != card ||
++            !IsDrmDriver(fd.get(), "simpledrm")) {
++            continue;
++        }
++        if (selected.ok()) {
++            ALOGE("More than one simpledrm primary device is present");
++            return {};
++        }
++        selected = std::move(fd);
++    }
++    return selected;
++}
++
++}  // namespace
+ 
+ DrmClient::~DrmClient() {
+     if (mFd > 0) {
+@@ -34,9 +74,14 @@
+     DEBUG_LOG("%s", __FUNCTION__);
+ 
+     mFd = ::android::base::unique_fd(open("/dev/dri/card0", O_RDWR | O_CLOEXEC));
+-    if (mFd < 0) {
+-        ALOGE("%s: failed to open drm device: %s", __FUNCTION__, strerror(errno));
+-        return HWC3::Error::NoResources;
++    const bool simpleDrm = !mFd.ok() || !IsDrmDriver(mFd.get(), "virtio_gpu");
++    if (simpleDrm) {
++        mFd.reset();
++        mFd = OpenSingleSimpleDrmCard();
++        if (!mFd.ok()) {
++            ALOGE("%s: no unique simpledrm primary device", __FUNCTION__);
++            return HWC3::Error::NoResources;
++        }
+     }
+ 
+     int ret = drmSetClientCap(mFd.get(), DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+@@ -60,7 +105,7 @@
+ 
+     {
+         AutoWriteLock lock(mDisplaysMutex);
+-        bool success = loadDrmDisplays();
++        bool success = loadDrmDisplays(simpleDrm);
+         if (success) {
+             DEBUG_LOG("%s: Successfully initialized DRM backend", __FUNCTION__);
+         } else {
+@@ -69,11 +114,13 @@
+         }
+     }
+ 
+-    mDrmEventListener = DrmEventListener::create(mFd, [this]() { handleHotplug(); });
+-    if (!mDrmEventListener) {
+-        ALOGE("%s: Failed to initialize DRM event listener", __FUNCTION__);
+-    } else {
+-        DEBUG_LOG("%s: Successfully initialized DRM event listener", __FUNCTION__);
++    if (!simpleDrm) {
++        mDrmEventListener = DrmEventListener::create(mFd, [this]() { handleHotplug(); });
++        if (!mDrmEventListener) {
++            ALOGE("%s: Failed to initialize DRM event listener", __FUNCTION__);
++        } else {
++            DEBUG_LOG("%s: Successfully initialized DRM event listener", __FUNCTION__);
++        }
+     }
+ 
+     DEBUG_LOG("%s: Successfully initialized.", __FUNCTION__);
+@@ -115,14 +162,19 @@
+     return HWC3::Error::None;
+ }
+ 
+-bool DrmClient::loadDrmDisplays() {
++bool DrmClient::loadDrmDisplays(bool simpleDrm) {
+     DEBUG_LOG("%s", __FUNCTION__);
+ 
+     std::vector<std::unique_ptr<DrmCrtc>> crtcs;
+     std::vector<std::unique_ptr<DrmConnector>> connectors;
+     std::vector<std::unique_ptr<DrmPlane>> planes;
+ 
+-    drmModePlaneResPtr drmPlaneResources = drmModeGetPlaneResources(mFd.get());
++    std::unique_ptr<drmModePlaneRes, decltype(&drmModeFreePlaneResources)> drmPlaneResources(
++        drmModeGetPlaneResources(mFd.get()), drmModeFreePlaneResources);
++    if (!drmPlaneResources) {
++        ALOGE("%s: failed to read DRM plane resources", __FUNCTION__);
++        return false;
++    }
+     for (uint32_t i = 0; i < drmPlaneResources->count_planes; ++i) {
+         const uint32_t planeId = drmPlaneResources->planes[i];
+ 
+@@ -134,9 +186,13 @@
+ 
+         planes.emplace_back(std::move(crtc));
+     }
+-    drmModeFreePlaneResources(drmPlaneResources);
+-
+-    drmModeRes* drmResources = drmModeGetResources(mFd.get());
++
++    std::unique_ptr<drmModeRes, decltype(&drmModeFreeResources)> drmResources(
++        drmModeGetResources(mFd.get()), drmModeFreeResources);
++    if (!drmResources) {
++        ALOGE("%s: failed to read DRM display resources", __FUNCTION__);
++        return false;
++    }
+     for (uint32_t crtcIndex = 0; crtcIndex < drmResources->count_crtcs; crtcIndex++) {
+         const uint32_t crtcId = drmResources->crtcs[crtcIndex];
+ 
+@@ -161,7 +217,14 @@
+         connectors.emplace_back(std::move(connector));
+     }
+ 
+-    drmModeFreeResources(drmResources);
++    if (simpleDrm &&
++        (crtcs.size() != 1 || connectors.size() != 1 || planes.size() != 1 ||
++         !connectors.front()->isConnected() || connectors.front()->getWidth() == 0 ||
++         connectors.front()->getHeight() == 0 || !planes.front()->isPrimary())) {
++        ALOGE("%s: expected one connected simpledrm display with a mode and primary plane",
++              __FUNCTION__);
++        return false;
++    }
+ 
+     if (crtcs.size() != connectors.size()) {
+         ALOGE("%s: Failed assumption mCrtcs.size():%zu equals mConnectors.size():%zu", __FUNCTION__,
+@@ -189,7 +252,8 @@
+         planes.erase(planeIt);
+ 
+         auto display =
+-            DrmDisplay::create(i, std::move(connector), std::move(crtc), std::move(plane), mFd);
++            DrmDisplay::create(i, std::move(connector), std::move(crtc), std::move(plane), mFd,
++                               simpleDrm);
+         if (!display) {
+             return false;
+         }
+diff --git a/system/hwc3/DrmClient.h b/system/hwc3/DrmClient.h
+--- a/system/hwc3/DrmClient.h
++++ b/system/hwc3/DrmClient.h
+@@ -93,7 +93,7 @@
+     // Grant visibility for handleHotplug to DrmEventListener.
+     bool handleHotplug();
+ 
+-    bool loadDrmDisplays();
++    bool loadDrmDisplays(bool simpleDrm);
+ 
+     // Drm device.
+     ::android::base::unique_fd mFd;
+diff --git a/system/hwc3/DrmConnector.cpp b/system/hwc3/DrmConnector.cpp
+--- a/system/hwc3/DrmConnector.cpp
++++ b/system/hwc3/DrmConnector.cpp
+@@ -83,7 +83,8 @@
+     mHeightMillimeters = 0;
+ 
+     const uint64_t edidBlobId = mEdidProp.getValue();
+-    if (edidBlobId == -1) {
++    // The KMS EDID property can exist with no blob attached.
++    if (edidBlobId == 0 || edidBlobId == -1) {
+         ALOGW("%s: display:%" PRIu32 " does not have EDID.", __FUNCTION__, mId);
+         return true;
+     }
+diff --git a/system/hwc3/DrmDisplay.cpp b/system/hwc3/DrmDisplay.cpp
+--- a/system/hwc3/DrmDisplay.cpp
++++ b/system/hwc3/DrmDisplay.cpp
+@@ -16,6 +16,8 @@
+ 
+ #include "DrmDisplay.h"
+ 
++#include <sync/sync.h>
++
+ #include "DrmAtomicRequest.h"
+ 
+ namespace aidl::android::hardware::graphics::composer3::impl {
+@@ -31,7 +33,8 @@
+ std::unique_ptr<DrmDisplay> DrmDisplay::create(uint32_t id, std::unique_ptr<DrmConnector> connector,
+                                                std::unique_ptr<DrmCrtc> crtc,
+                                                std::unique_ptr<DrmPlane> plane,
+-                                               ::android::base::borrowed_fd drmFd) {
++                                               ::android::base::borrowed_fd drmFd,
++                                               bool simpleDrm) {
+     if (!crtc) {
+         ALOGE("%s: invalid crtc.", __FUNCTION__);
+         return nullptr;
+@@ -45,7 +48,8 @@
+         return nullptr;
+     }
+ 
+-    if (connector->isConnected()) {
++    // Activate simpledrm with the first client framebuffer in the same commit.
++    if (!simpleDrm && connector->isConnected()) {
+         auto request = DrmAtomicRequest::create();
+         if (!request) {
+             ALOGE("%s: failed to create atomic request.", __FUNCTION__);
+@@ -65,7 +69,7 @@
+     }
+ 
+     return std::unique_ptr<DrmDisplay>(
+-        new DrmDisplay(id, std::move(connector), std::move(crtc), std::move(plane)));
++        new DrmDisplay(id, std::move(connector), std::move(crtc), std::move(plane), simpleDrm));
+ }
+ 
+ std::tuple<HWC3::Error, ::android::base::unique_fd> DrmDisplay::flush(
+@@ -78,12 +82,29 @@
+     }
+ 
+     int flushFenceFd = -1;
+-
+     bool okay = true;
+-    okay &=
+-        request->Set(mCrtc->getId(), mCrtc->getOutFenceProperty(), addressAsUint(&flushFenceFd));
++    if (mSimpleDrm) {
++        if (buffer->mWidth != mConnector->getWidth() || buffer->mHeight != mConnector->getHeight()) {
++            ALOGE("%s: simpledrm requires a client buffer matching the mode", __FUNCTION__);
++            return std::make_tuple(HWC3::Error::NoResources, ::android::base::unique_fd());
++        }
++        constexpr int kFenceTimeoutMs = 3000;
++        if (inSyncFd.get() >= 0 && sync_wait(inSyncFd.get(), kFenceTimeoutMs) != 0) {
++            ALOGE("%s: client target fence wait failed: %s", __FUNCTION__, strerror(errno));
++            return std::make_tuple(HWC3::Error::NoResources, ::android::base::unique_fd());
++        }
++        if (!mPreviousBuffer) {
++            okay &= request->Set(mConnector->getId(), mConnector->getCrtcProperty(), mCrtc->getId());
++            okay &= request->Set(mCrtc->getId(), mCrtc->getModeProperty(),
++                                 mConnector->getDefaultMode()->getBlobId());
++            okay &= request->Set(mCrtc->getId(), mCrtc->getActiveProperty(), 1);
++        }
++    } else {
++        okay &= request->Set(mCrtc->getId(), mCrtc->getOutFenceProperty(),
++                             addressAsUint(&flushFenceFd));
++        okay &= request->Set(mPlane->getId(), mPlane->getInFenceProperty(), inSyncFd.get());
++    }
+     okay &= request->Set(mPlane->getId(), mPlane->getCrtcProperty(), mCrtc->getId());
+-    okay &= request->Set(mPlane->getId(), mPlane->getInFenceProperty(), inSyncFd.get());
+     okay &= request->Set(mPlane->getId(), mPlane->getFbProperty(), *buffer->mDrmFramebuffer);
+     okay &= request->Set(mPlane->getId(), mPlane->getCrtcXProperty(), 0);
+     okay &= request->Set(mPlane->getId(), mPlane->getCrtcYProperty(), 0);
+@@ -94,8 +115,9 @@
+     okay &= request->Set(mPlane->getId(), mPlane->getSrcWProperty(), buffer->mWidth << 16);
+     okay &= request->Set(mPlane->getId(), mPlane->getSrcHProperty(), buffer->mHeight << 16);
+ 
+-    okay &= request->Commit(drmFd);
+-    if (!okay) {
++    // Commit() is blocking. On simpledrm it completes the framebuffer copy
++    // before returning; no output fence or hardware vblank is required.
++    if (!okay || !request->Commit(drmFd)) {
+         ALOGE("%s: failed to flush to display.", __FUNCTION__);
+         return std::make_tuple(HWC3::Error::NoResources, ::android::base::unique_fd());
+     }
+diff --git a/system/hwc3/DrmDisplay.h b/system/hwc3/DrmDisplay.h
+--- a/system/hwc3/DrmDisplay.h
++++ b/system/hwc3/DrmDisplay.h
+@@ -45,7 +45,7 @@
+     static std::unique_ptr<DrmDisplay> create(uint32_t id, std::unique_ptr<DrmConnector> connector,
+                                               std::unique_ptr<DrmCrtc> crtc,
+                                               std::unique_ptr<DrmPlane> plane,
+-                                              ::android::base::borrowed_fd drmFd);
++                                              ::android::base::borrowed_fd drmFd, bool simpleDrm);
+ 
+     uint32_t getId() const { return mId; }
+ 
+@@ -69,8 +69,9 @@
+ 
+    private:
+     DrmDisplay(uint32_t id, std::unique_ptr<DrmConnector> connector, std::unique_ptr<DrmCrtc> crtc,
+-               std::unique_ptr<DrmPlane> plane)
++               std::unique_ptr<DrmPlane> plane, bool simpleDrm)
+         : mId(id),
++          mSimpleDrm(simpleDrm),
+           mConnector(std::move(connector)),
+           mCrtc(std::move(crtc)),
+           mPlane(std::move(plane)) {}
+@@ -80,6 +81,7 @@
+     bool onDisconnect(::android::base::borrowed_fd drmFd);
+ 
+     const uint32_t mId;
++    const bool mSimpleDrm;
+     std::unique_ptr<DrmConnector> mConnector;
+     std::unique_ptr<DrmCrtc> mCrtc;
+     std::unique_ptr<DrmPlane> mPlane;
