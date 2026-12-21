@@ -8,3 +8,7 @@
 Los comentarios SPDX y los avisos de terceros no se eliminan ni se sustituyen por una declaración de autoría exclusiva. No se incluyen compiladores ni redistribuciones del NDK, firmware, componentes de vendor o bibliotecas de fabricantes.
 
 Los informes públicos son resúmenes de investigación. Una prueba simulada, la resolución estática de símbolos, una compilación o una comparación VINTF parcial no demuestran funcionamiento físico del componente.
+
+## Entrega del 21 de diciembre
+
+Los parches de PowerVR parten del árbol de OPPO indicado arriba, en la carpeta de GPU MediaTek, versión 1.13@5776728. Los cambios de Android para el compositor se basan en [AOSP goldfish-opengl](https://android.googlesource.com/device/generic/goldfish-opengl/+/18fceee4b92d0d5d11f6127eb97f20fdb09f20be), bajo Apache 2.0. El archivo GuestFrameComposer.cpp contiene cambios de BloodRose para el reproductor y la composición. Las fuentes nuevas del kernel y sus cambios se rigen por sus licencias de origen. Se conservan los avisos de sus autores.

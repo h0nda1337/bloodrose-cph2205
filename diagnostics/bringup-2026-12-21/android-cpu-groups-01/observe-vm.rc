@@ -1,0 +1,23 @@
+# This block is for ram14 QEMU only. Keep the production recovery free of observers.
+on property:init.svc.bootanim=running && property:ro.boot.hardware=bloodrose_virt
+    start br-vm-group-check
+    start br-vm-animation-cost
+
+service br-vm-group-check /system/bin/sh -c "sleep 3; echo BRCPU_BEGIN; echo BRCPU_BOOT; /system/bin/pidof bootanimation; echo BRCPU_TOP; /system/bin/cat /dev/cpuctl/top-app/cgroup.procs; echo BRCPU_SF; /system/bin/pidof surfaceflinger; echo BRCPU_FOREGROUND; /system/bin/cat /dev/cpuctl/foreground/cgroup.procs; echo BRCPU_ONLINE; /system/bin/cat /sys/devices/system/cpu/online; echo BRCPU_END"
+    user shell
+    group shell
+    seclabel u:r:shell:s0
+    console console
+    disabled
+    oneshot
+    timeout_period 20
+
+service br-vm-animation-cost /system/bin/sh -c "exec /system/bin/logcat -b main -v threadtime -s BootAnimation:V"
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    console console
+    disabled
+    oneshot
+    timeout_period 280
+

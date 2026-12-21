@@ -1,0 +1,5 @@
+<resources>
+    <color name="sud_system_primary_text">#F2E6DF</color>
+    <color name="sud_system_secondary_text">#C3AAA0</color>
+    <color name="sud_system_tertiary_text_inactive">#C3AAA0</color>
+</resources>

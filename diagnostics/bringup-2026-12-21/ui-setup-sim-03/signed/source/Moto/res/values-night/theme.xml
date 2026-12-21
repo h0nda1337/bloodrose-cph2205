@@ -1,0 +1,14 @@
+<resources>
+    <color name="sud_dynamic_color_accent_glif_v3">#E97839</color>
+    <color name="sud_system_accent_icon_text_button">#E97839</color>
+    <color name="sud_system_background_surface">#030100</color>
+    <color name="sud_system_button_surface">#E97839</color>
+    <color name="sud_system_button_text">#030100</color>
+    <color name="sud_system_dividing_line">#371509</color>
+    <color name="sud_system_fallback_accent">#E97839</color>
+    <color name="sud_system_hyperlink_text">#E97839</color>
+    <color name="sud_system_primary_text">#F2E6DF</color>
+    <color name="sud_system_secondary_text">#C3AAA0</color>
+    <color name="sud_system_surface">#150903</color>
+    <color name="sud_system_tertiary_text_inactive">#C3AAA0</color>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <attr name="lottie_autoPlay" format="boolean"/>
+    <attr name="lottie_loop" format="boolean"/>
+    <item type="id" name="cancel"/>
+</resources>

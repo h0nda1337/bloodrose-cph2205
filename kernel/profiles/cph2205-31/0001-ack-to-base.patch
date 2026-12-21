@@ -1,0 +1,4601 @@
+diff --git a/arch/arm64/kernel/traps.c b/arch/arm64/kernel/traps.c
+index dd83f62fe494d301589b7289c530d11714ccf9af..839c836a64a6436195e6abb66af6a028842c97bf 100644
+--- a/arch/arm64/kernel/traps.c
++++ b/arch/arm64/kernel/traps.c
+@@ -1148,7 +1148,12 @@ static struct break_hook kasan_break_hook = {
+ #ifdef CONFIG_UBSAN_TRAP
+ static int ubsan_handler(struct pt_regs *regs, unsigned long esr)
+ {
+-	die(report_ubsan_failure(regs, esr & UBSAN_BRK_MASK), regs, esr);
++	const char *reason = report_ubsan_failure(regs, esr & UBSAN_BRK_MASK);
++	char location[128];
++
++	scnprintf(location, sizeof(location), "UBSAN at %pS: %s",
++		  (void *)instruction_pointer(regs), reason);
++	die(location, regs, esr);
+ 	return DBG_HOOK_HANDLED;
+ }
+ 
+diff --git a/drivers/char/hw_random/Kconfig b/drivers/char/hw_random/Kconfig
+index 8de74dcfa18cf53bf9ad623264bd3d3d83669fe4..d8711464f5a90504655931a0d1a2cad55bfbe3f8 100644
+--- a/drivers/char/hw_random/Kconfig
++++ b/drivers/char/hw_random/Kconfig
+@@ -451,6 +451,20 @@ config HW_RANDOM_MTK
+ 
+ 	  If unsure, say Y.
+ 
++config HW_RANDOM_MT67XX
++	tristate "MediaTek MT67xx secure Random Number Generator support"
++	depends on ARM64 && ARCH_MEDIATEK && OF && HAVE_ARM_SMCCC
++	default n
++	help
++	  Port of the official OPPO MT6779 secure-only RNG driver, matched
++	  against the saved CPH2205 stock kernel. It uses the vendor SiP
++	  GET_RND service and retains its entropy-quality estimate of 900.
++	  The vendor API does not define a separate return-status field.
++	  A registered driver automatically feeds the kernel entropy pool.
++
++	  To compile as a module, choose M. The module is mt67xx-rng.
++	  Enable explicitly for the audited recovery laboratory.
++
+ config HW_RANDOM_S390
+ 	tristate "S390 True Random Number Generator support"
+ 	depends on S390
+diff --git a/drivers/char/hw_random/Makefile b/drivers/char/hw_random/Makefile
+index 32549a1186dc57a26250d117a70820b328af62ac..b5ef87549c276286be8b91610363a912ddb5233a 100644
+--- a/drivers/char/hw_random/Makefile
++++ b/drivers/char/hw_random/Makefile
+@@ -39,6 +39,7 @@ obj-$(CONFIG_HW_RANDOM_PIC32) += pic32-rng.o
+ obj-$(CONFIG_HW_RANDOM_MESON) += meson-rng.o
+ obj-$(CONFIG_HW_RANDOM_CAVIUM) += cavium-rng.o cavium-rng-vf.o
+ obj-$(CONFIG_HW_RANDOM_MTK)	+= mtk-rng.o
++obj-$(CONFIG_HW_RANDOM_MT67XX) += mt67xx-rng.o
+ obj-$(CONFIG_HW_RANDOM_S390) += s390-trng.o
+ obj-$(CONFIG_HW_RANDOM_KEYSTONE) += ks-sa-rng.o
+ obj-$(CONFIG_HW_RANDOM_OPTEE) += optee-rng.o
+diff --git a/drivers/char/hw_random/mt67xx-rng.c b/drivers/char/hw_random/mt67xx-rng.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..2bdef656390eb2375eaea5fc852a1f1b81c473ed
+--- /dev/null
++++ b/drivers/char/hw_random/mt67xx-rng.c
+@@ -0,0 +1,112 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Copyright (C) 2019 MediaTek Inc.
++ */
++
++/*
++ * ACK6.6 local port derived from the official OPPO MT6779 source:
++ * oppo-source/android_kernel_oppo_mt6779
++ * commit 235dfa346382bc864a73f37d2753cd491a072570, same path as this file.
++ * ABI and quality 900 policy match the saved CPH2205 stock kernel binary.
++ * Vendor GET_RND treats a0..a3 as data; no separate error status is defined.
++ */
++
++#include <linux/module.h>
++#include <linux/platform_device.h>
++#include <linux/hw_random.h>
++#include <linux/of.h>
++#include <linux/arm-smccc.h>
++#include <linux/soc/mediatek/mtk_sip_svc.h>
++
++#define PFX			KBUILD_MODNAME ": "
++#define MT67XX_RNG_MAGIC	0x74726e67
++#define SMC_RET_NUM		4
++
++struct mt67xx_rng_priv {
++	struct hwrng rng;
++};
++
++
++static void __rng_sec_read(uint32_t *val)
++{
++	struct arm_smccc_res res;
++
++	arm_smccc_smc(MTK_SIP_KERNEL_GET_RND,
++		      MT67XX_RNG_MAGIC, 0, 0, 0, 0, 0, 0, &res);
++
++	val[0] = res.a0;
++	val[1] = res.a1;
++	val[2] = res.a2;
++	val[3] = res.a3;
++}
++
++static int mt67xx_rng_read(struct hwrng *rng, void *buf, size_t max, bool wait)
++{
++	int i, retval = 0;
++	uint32_t val[4] = {0};
++	size_t get_rnd_size = sizeof(u32) * SMC_RET_NUM;
++
++	if (!buf) {
++		pr_err("%s, buf is NULL\n", __func__);
++		return -EFAULT;
++	}
++
++	while (max >= get_rnd_size) {
++		__rng_sec_read(val);
++
++		for (i = 0; i < SMC_RET_NUM; i++) {
++			*(u32 *)buf = val[i];
++			buf += sizeof(u32);
++		}
++
++		retval += get_rnd_size;
++		max -= get_rnd_size;
++	}
++
++	return retval;
++}
++
++static int mt67xx_rng_probe(struct platform_device *pdev)
++{
++	int ret;
++	struct mt67xx_rng_priv *priv;
++
++	pr_info(PFX "driver registered\n");
++	priv = devm_kzalloc(&pdev->dev, sizeof(*priv), GFP_KERNEL);
++	if (!priv)
++		return -ENOMEM;
++
++	priv->rng.name = KBUILD_MODNAME;
++	priv->rng.read = mt67xx_rng_read;
++	priv->rng.priv = (unsigned long)&pdev->dev;
++	priv->rng.quality = 900;
++
++	ret = devm_hwrng_register(&pdev->dev, &priv->rng);
++	if (ret) {
++		dev_err(&pdev->dev, "failed to register rng device: %d\n", ret);
++		return ret;
++	}
++
++	return 0;
++}
++
++static const struct of_device_id mt67xx_rng_match[] = {
++	{ .compatible = "mediatek,mt67xx-rng", },
++	{}
++};
++MODULE_DEVICE_TABLE(of, mt67xx_rng_match);
++
++static struct platform_driver mt67xx_rng_driver = {
++	.probe = mt67xx_rng_probe,
++	.driver = {
++		.name = KBUILD_MODNAME,
++		.owner = THIS_MODULE,
++		.of_match_table = mt67xx_rng_match,
++	},
++};
++
++module_platform_driver(mt67xx_rng_driver);
++
++MODULE_DESCRIPTION("Mediatek MT67XX Random Number Generator Driver");
++MODULE_AUTHOR("Neal Liu <neal.liu@mediatek.com>");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/clk/mediatek/clk-mt6779.c b/drivers/clk/mediatek/clk-mt6779.c
+index ffedb1fe3c672de2413ecdcd5cb5579a6b7df302..e4ce3dece3c5f2bba73686cea36fc5016f8dc942 100644
+--- a/drivers/clk/mediatek/clk-mt6779.c
++++ b/drivers/clk/mediatek/clk-mt6779.c
+@@ -22,7 +22,7 @@ static const struct mtk_fixed_clk top_fixed_clks[] = {
+ };
+ 
+ static const struct mtk_fixed_factor top_divs[] = {
+-	FACTOR(CLK_TOP_CLK13M, "clk13m", "clk26m", 1, 2),
++	FACTOR(CLK_TOP_CLK13M, "mt6779_top_clk13m", "clk26m", 1, 2),
+ 	FACTOR(CLK_TOP_F26M_CK_D2, "csw_f26m_ck_d2", "clk26m", 1, 2),
+ 	FACTOR(CLK_TOP_MAINPLL_CK, "mainpll_ck", "mainpll", 1, 1),
+ 	FACTOR(CLK_TOP_MAINPLL_D2, "mainpll_d2", "mainpll_ck", 1, 2),
+@@ -1295,6 +1295,7 @@ static int clk_mt6779_probe(struct platform_device *pdev)
+ static const struct mtk_clk_desc infra_desc = {
+ 	.clks = infra_clks,
+ 	.num_clks = ARRAY_SIZE(infra_clks),
++	.num_clk_ids = CLK_INFRA_NR_CLK,
+ };
+ 
+ static const struct of_device_id of_match_clk_mt6779_infra[] = {
+diff --git a/drivers/clk/mediatek/clk-mtk.c b/drivers/clk/mediatek/clk-mtk.c
+index ba1d1c495bc2bf9ad96f8d86dec34007c60b96a7..d2ff8685b38b57977e49c6c488a89d1cab28b2f1 100644
+--- a/drivers/clk/mediatek/clk-mtk.c
++++ b/drivers/clk/mediatek/clk-mtk.c
+@@ -511,6 +511,7 @@ static int __mtk_clk_simple_probe(struct platform_device *pdev,
+ 	num_clks = mcd->num_clks + mcd->num_composite_clks;
+ 	num_clks += mcd->num_fixed_clks + mcd->num_factor_clks;
+ 	num_clks += mcd->num_mux_clks + mcd->num_divider_clks;
++	num_clks = max_t(unsigned int, num_clks, mcd->num_clk_ids);
+ 
+ 	clk_data = mtk_alloc_clk_data(num_clks);
+ 	if (!clk_data) {
+diff --git a/drivers/clk/mediatek/clk-mtk.h b/drivers/clk/mediatek/clk-mtk.h
+index c17fe1c2d732da1e7baf1d274cc6242f4d2e1a5e..7e48515bc2bb55ba69bce5b4a8d961463af64189 100644
+--- a/drivers/clk/mediatek/clk-mtk.h
++++ b/drivers/clk/mediatek/clk-mtk.h
+@@ -239,6 +239,9 @@ struct mtk_clk_desc {
+ 	unsigned int mfg_clk_idx;
+ 
+ 	bool need_runtime_pm;
++
++	/* Minimum onecell capacity for a sparse clock ID space. */
++	unsigned int num_clk_ids;
+ };
+ 
+ int mtk_clk_pdev_probe(struct platform_device *pdev);
+diff --git a/drivers/i2c/busses/i2c-mt65xx.c b/drivers/i2c/busses/i2c-mt65xx.c
+index 1a9b5a068ef1b2e45c6d3e4d995563969a7561d4..0191adef3cb01d23006529d0ee712c80b43d9139 100644
+--- a/drivers/i2c/busses/i2c-mt65xx.c
++++ b/drivers/i2c/busses/i2c-mt65xx.c
+@@ -17,6 +17,8 @@
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
+ #include <linux/kernel.h>
++#include <linux/list.h>
++#include <linux/mutex.h>
+ #include <linux/mm.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+@@ -163,6 +165,9 @@ enum I2C_REGS_OFFSET {
+ 	OFFSET_STA_STO_AC_TIMING,
+ 	OFFSET_HS_STA_STO_AC_TIMING,
+ 	OFFSET_SDA_TIMING,
++	OFFSET_HW_TIMEOUT,
++	OFFSET_HFIFO_DATA,
++	OFFSET_DMA_FSM_DEBUG,
+ };
+ 
+ static const u16 mt_i2c_regs_v1[] = {
+@@ -268,6 +273,7 @@ struct mtk_i2c_compatible {
+ 	unsigned char ltiming_adjust: 1;
+ 	unsigned char apdma_sync: 1;
+ 	unsigned char max_dma_support;
++	bool native_mt6779;
+ };
+ 
+ struct mtk_i2c_ac_timing {
+@@ -283,6 +289,8 @@ struct mtk_i2c_ac_timing {
+ 	u16 sda_timing;
+ };
+ 
++struct mt6779_i2c_native;
++
+ struct mtk_i2c {
+ 	struct i2c_adapter adap;	/* i2c host adapter */
+ 	struct device *dev;
+@@ -307,6 +315,7 @@ struct mtk_i2c {
+ 	bool ignore_restart_irq;
+ 	struct mtk_i2c_ac_timing ac_timing;
+ 	const struct mtk_i2c_compatible *dev_comp;
++	struct mt6779_i2c_native *mt6779;
+ };
+ 
+ /**
+@@ -521,7 +530,64 @@ static const struct mtk_i2c_compatible mt8192_compat = {
+ 	.max_dma_support = 36,
+ };
+ 
++/* Native V2 contract from OPPO MT6779; no MT8183 fallback. */
++#define MT6779_I2C_REG_UNSUPPORTED 0xffff
++static const u16 mt6779_i2c_regs[] = {
++	[OFFSET_DATA_PORT] = 0x0,
++	[OFFSET_SLAVE_ADDR] = 0x04,
++	[OFFSET_INTR_MASK] = 0x08,
++	[OFFSET_INTR_STAT] = 0x0c,
++	[OFFSET_CONTROL] = 0x10,
++	[OFFSET_TRANSFER_LEN] = 0x14,
++	[OFFSET_TRANSAC_LEN] = 0x18,
++	[OFFSET_DELAY_LEN] = 0x1c,
++	[OFFSET_TIMING] = 0x20,
++	[OFFSET_START] = 0x24,
++	[OFFSET_EXT_CONF] = 0x28,
++	[OFFSET_FIFO_STAT] = 0xf4,
++	[OFFSET_FIFO_THRESH] = 0xf8,
++	[OFFSET_FIFO_ADDR_CLR] = 0x38,
++	[OFFSET_IO_CONFIG] = 0x34,
++	[OFFSET_RSV_DEBUG] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_HS] = 0x30,
++	[OFFSET_SOFTRESET] = 0x50,
++	[OFFSET_DCM_EN] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_MULTI_DMA] = 0xf8c,
++	[OFFSET_PATH_DIR] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_DEBUGSTAT] = 0xe4,
++	[OFFSET_DEBUGCTRL] = 0xe8,
++	[OFFSET_TRANSFER_LEN_AUX] = 0x44,
++	[OFFSET_CLOCK_DIV] = 0x48,
++	[OFFSET_LTIMING] = 0x2c,
++	[OFFSET_SCL_HIGH_LOW_RATIO] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_HS_SCL_HIGH_LOW_RATIO] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_SCL_MIS_COMP_POINT] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_STA_STO_AC_TIMING] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_HS_STA_STO_AC_TIMING] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_SDA_TIMING] = MT6779_I2C_REG_UNSUPPORTED,
++	[OFFSET_HW_TIMEOUT] = 0x4c,
++	[OFFSET_HFIFO_DATA] = 0x70,
++	[OFFSET_DMA_FSM_DEBUG] = 0xec,
++};
++
++static const struct i2c_adapter_quirks mt6779_i2c_quirks = {
++	.flags = I2C_AQ_COMB_WRITE_THEN_READ | I2C_AQ_NO_ZERO_LEN,
++	.max_num_msgs = 1,
++	.max_write_len = 4096,
++	.max_read_len = 4096,
++	.max_comb_1st_msg_len = 4096,
++	.max_comb_2nd_msg_len = 4096,
++};
++
++static const struct mtk_i2c_compatible mt6779_compat = {
++	.quirks = &mt6779_i2c_quirks,
++	.regs = mt6779_i2c_regs,
++	.max_dma_support = 36,
++	.native_mt6779 = true,
++};
++
+ static const struct of_device_id mtk_i2c_of_match[] = {
++	{ .compatible = "mediatek,mt6779-i2c", .data = &mt6779_compat },
+ 	{ .compatible = "mediatek,mt2712-i2c", .data = &mt2712_compat },
+ 	{ .compatible = "mediatek,mt6577-i2c", .data = &mt6577_compat },
+ 	{ .compatible = "mediatek,mt6589-i2c", .data = &mt6589_compat },
+@@ -540,21 +606,532 @@ MODULE_DEVICE_TABLE(of, mtk_i2c_of_match);
+ 
+ static u16 mtk_i2c_readw(struct mtk_i2c *i2c, enum I2C_REGS_OFFSET reg)
+ {
++	if (i2c->dev_comp->native_mt6779 &&
++	    WARN_ON_ONCE(i2c->dev_comp->regs[reg] == MT6779_I2C_REG_UNSUPPORTED))
++		return 0;
+ 	return readw(i2c->base + i2c->dev_comp->regs[reg]);
+ }
+ 
+ static void mtk_i2c_writew(struct mtk_i2c *i2c, u16 val,
+ 			   enum I2C_REGS_OFFSET reg)
+ {
++	if (i2c->dev_comp->native_mt6779 &&
++	    WARN_ON_ONCE(i2c->dev_comp->regs[reg] == MT6779_I2C_REG_UNSUPPORTED))
++		return;
+ 	writew(val, i2c->base + i2c->dev_comp->regs[reg]);
+ }
+ 
+-static void mtk_i2c_init_hw(struct mtk_i2c *i2c)
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Copyright (c) 2019 MediaTek Inc.
++ * MT6779 arithmetic adapted from the official OPPO i2c-mtk.c/.h at
++ * 235dfa346382bc864a73f37d2753cd491a072570. No MMIO in these helpers.
++ */
++struct mt6779_i2c_timing {
++	u16 timing;
++	u16 ltiming;
++	u16 hs;
++	u16 clock_div;
++	u16 timeout;
++	u16 ext;
++};
++
++static int mt6779_i2c_calculate_speed(unsigned int source, unsigned int speed,
++				     unsigned int *step, unsigned int *sample)
++{
++	unsigned int khz, hclk, min_div, max_step, best, count;
++	unsigned int sample_div = 8, step_div, i;
++
++	if (speed < 1000 || speed > 3400000 || source < 1000)
++		return -EINVAL;
++	khz = speed / 1000;
++	hclk = source / 1000;
++	max_step = speed > 400000 ? 8 : 64;
++	step_div = max_step;
++	best = 8 * max_step;
++	min_div = DIV_ROUND_UP(hclk >> 1, khz);
++	if (!min_div)
++		return -EINVAL;
++	for (i = 1; i <= 8; i++) {
++		count = DIV_ROUND_UP(min_div, i);
++		if (!count || count > max_step)
++			continue;
++		if (count * i < best) {
++			best = count * i;
++			sample_div = i;
++			step_div = count;
++			if (best == min_div)
++				break;
++		}
++	}
++	if (hclk / (2 * sample_div * step_div) > khz)
++		return -EOPNOTSUPP;
++	/* MT6779 stock cnt_constraint=1: sample zero keeps step unmodified. */
++	if (--sample_div)
++		step_div--;
++	*step = step_div;
++	*sample = sample_div;
++	return 0;
++}
++
++static int mt6779_i2c_calculate_timing(unsigned int parent, unsigned int divider,
++				      unsigned int speed, bool hs_only,
++				      struct mt6779_i2c_timing *result)
++{
++	unsigned int source, step, sample, low_step, low_sample, duty = 50;
++	unsigned int low_cycles;
++	int ret;
++
++	if (!result || !divider || divider > 8 || speed < 1000 || speed > 3400000)
++		return -EINVAL;
++	source = parent / divider;
++	if (source < 1000)
++		return -EINVAL;
++	memset(result, 0, sizeof(*result));
++	if (speed > 1000000 && !hs_only) {
++		ret = mt6779_i2c_calculate_speed(source, 400000, &low_step, &low_sample);
++		if (ret)
++			return ret;
++		ret = mt6779_i2c_calculate_speed(source, speed, &step, &sample);
++		if (ret)
++			return ret;
++		result->hs = 0x0004 | 0x0001 | 0x0080 |
++			((sample & 7) << 12) | (((step - 1) & 7) << 8);
++		result->timing = ((low_sample & 7) << 8) | (low_step & 0x3f);
++		result->ltiming = 0x8000 | (low_sample << 6) | low_step |
++			((sample & 7) << 12) | (((step + 1) & 7) << 9);
++	} else {
++		if (speed > 100000 && speed <= 400000)
++			duty = 45;
++		ret = mt6779_i2c_calculate_speed(source, speed * 50 / duty,
++						&step, &sample);
++		if (ret)
++			return ret;
++		ret = mt6779_i2c_calculate_speed(source, speed * 50 / (100 - duty),
++						&low_step, &low_sample);
++		if (ret)
++			return ret;
++		result->timing = ((sample & 7) << 8) | (step & 0x3f);
++		result->ltiming = ((low_sample & 7) << 6) | (low_step & 0x3f);
++	}
++	result->clock_div = ((divider - 1) << 8) | (divider - 1);
++	low_cycles = ((result->ltiming & 0x3f) + 1) *
++		(((result->ltiming >> 6) & 7) + 1);
++	result->timeout = DIV_ROUND_UP((source / 1000) * 2, low_cycles) & 0xffff;
++	result->ext = speed <= 100000 ? 0x8001 : (speed > 1000000 ? 0x0a0f : 0x1801);
++	return 0;
++}
++
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* MediaTek MT6779 transport state; no register access in this declaration. */
++#define MT6779_I2C_BUFFER_SIZE 4096
++#define MT6779_I2C_FIFO_SIZE 8
++#define MT6779_I2C_TIMEOUT BIT(5)
++#define MT6779_I2C_BUS_ERR BIT(8)
++#define MT6779_I2C_IBI BIT(7)
++#define MT6779_I2C_DMAERR BIT(6)
++#define MT6779_I2C_ALL_IRQS GENMASK(8, 0)
++#define MT6779_I2C_ERRORS (I2C_ARB_LOST | I2C_HS_NACKERR | I2C_ACKERR | \
++			    MT6779_I2C_TIMEOUT | MT6779_I2C_BUS_ERR | MT6779_I2C_IBI | MT6779_I2C_DMAERR)
++
++/* Never devm-allocate this object/buffer: a failed stop must survive remove. */
++struct mt6779_i2c_buffer {
++	struct list_head quarantine;
++	struct device *dev;
++	void *cpu;
++	dma_addr_t address;
++	bool quarantined;
++};
++
++struct mt6779_i2c_native {
++	struct mt6779_i2c_timing timing;
++	struct mt6779_i2c_buffer *buffer;
++	bool fatal;
++	bool hs_only;
++	bool irq_requested;
++	bool irq_disabled;
++	int irq;
++};
++
++static LIST_HEAD(mt6779_i2c_quarantine_list);
++static DEFINE_MUTEX(mt6779_i2c_quarantine_lock);
++
++/* Diagnostic-only: report CCF observations; never set or enable a clock.
++ * clk_get_parent() in this ACK returns a borrowed cached-parent handle.
++ * Eight levels bound the walk, including all declared MT6779 I2C parents.
++ */
++static void mt6779_i2c_trace_clock_chain(struct mtk_i2c *i2c, struct clk *clock)
++{
++	struct clk *parent;
++	unsigned int depth;
++
++	for (depth = 0; depth < 8 && !IS_ERR_OR_NULL(clock); depth++) {
++		parent = clk_get_parent(clock);
++		if (IS_ERR(parent)) {
++			dev_info(i2c->dev,
++				 "mt6779-clk phase=probe depth=%u name=%pC parent_errno=%ld\n",
++				 depth, clock, PTR_ERR(parent));
++			return;
++		}
++		dev_info(i2c->dev,
++			 "mt6779-clk phase=probe depth=%u name=%pC rate_hz=%lu cached_parent=%pC\n",
++			 depth, clock, clk_get_rate(clock), parent);
++		if (parent == clock)
++			return;
++		clock = parent;
++	}
++	if (!IS_ERR_OR_NULL(clock))
++		dev_info(i2c->dev, "mt6779-clk phase=probe depth_limit=8\n");
++}
++
++static void mt6779_i2c_trace_timing(struct mtk_i2c *i2c, const char *phase,
++				    unsigned long parent_rate, int ret)
++{
++	unsigned int calc_parent = parent_rate;
++	unsigned int divider = i2c->clk_src_div;
++
++	dev_info(i2c->dev,
++		 "mt6779-timing phase=%s parent_rate_hz=%lu calc_parent_hz=%u source_hz=%u speed_hz=%u divider=%u hs_only=%u ret=%d\n",
++		 phase, parent_rate, calc_parent, divider ? calc_parent / divider : 0,
++		 i2c->speed_hz, divider, i2c->mt6779->hs_only, ret);
++}
++
++static bool mt6779_i2c_is_quarantined(struct device *dev)
++{
++	struct mt6779_i2c_buffer *entry;
++	bool found = false;
++
++	mutex_lock(&mt6779_i2c_quarantine_lock);
++	list_for_each_entry(entry, &mt6779_i2c_quarantine_list, quarantine)
++		if (entry->dev == dev) {
++			found = true;
++			break;
++		}
++	mutex_unlock(&mt6779_i2c_quarantine_lock);
++	return found;
++}
++
++static void mt6779_i2c_disable_irq(struct mtk_i2c *i2c)
++{
++	if (!i2c->mt6779->irq_requested)
++		return;
++	if (!i2c->mt6779->irq_disabled) {
++		disable_irq_nosync(i2c->mt6779->irq);
++		i2c->mt6779->irq_disabled = true;
++	}
++	synchronize_irq(i2c->mt6779->irq);
++}
++
++static void mt6779_i2c_quarantine(struct mtk_i2c *i2c)
++{
++	struct mt6779_i2c_buffer *buffer = i2c->mt6779->buffer;
++
++	i2c->mt6779->fatal = true;
++	mt6779_i2c_disable_irq(i2c);
++	if (!buffer)
++		return;
++	mutex_lock(&mt6779_i2c_quarantine_lock);
++	if (!buffer->quarantined) {
++		buffer->quarantined = true;
++		list_add_tail(&buffer->quarantine, &mt6779_i2c_quarantine_list);
++		dev_crit(i2c->dev, "MT6779 stop unproved; fatal quarantine until reboot (coherent buffer=%d)\n",
++			 !!buffer->cpu);
++	}
++	mutex_unlock(&mt6779_i2c_quarantine_lock);
++}
++
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* MT6779 V2 sequencing derived from OPPO235dfa346382bc864a73f37d2753cd491a072570. */
++static int mt6779_i2c_dma_idle(struct mtk_i2c *i2c)
++{
++	u32 enabled;
++
++	return readl_poll_timeout(i2c->pdmabase + OFFSET_EN, enabled,
++				 !enabled, 1, 1000);
++}
++
++static int mt6779_i2c_reset_stop(struct mtk_i2c *i2c)
++{
++	u16 pending;
++
++	mtk_i2c_writew(i2c, 0, OFFSET_INTR_MASK);
++	pending = mtk_i2c_readw(i2c, OFFSET_INTR_STAT);
++	mtk_i2c_writew(i2c, pending & MT6779_I2C_ALL_IRQS, OFFSET_INTR_STAT);
++	mtk_i2c_writew(i2c, I2C_SOFT_RST, OFFSET_SOFTRESET);
++	/* Stock uses a warm reset, without the MT8192 side-band handshake. */
++	writel(I2C_DMA_WARM_RST, i2c->pdmabase + OFFSET_RST);
++	udelay(5);
++	return mt6779_i2c_dma_idle(i2c);
++}
++
++static void mt6779_i2c_program_timing(struct mtk_i2c *i2c)
++{
++	const struct mt6779_i2c_timing *timing = &i2c->mt6779->timing;
++
++	mtk_i2c_writew(i2c, timing->timing | 1, OFFSET_TIMING);
++	mtk_i2c_writew(i2c, timing->ltiming, OFFSET_LTIMING);
++	mtk_i2c_writew(i2c, timing->hs, OFFSET_HS);
++	mtk_i2c_writew(i2c, timing->clock_div, OFFSET_CLOCK_DIV);
++	mtk_i2c_writew(i2c, timing->timeout, OFFSET_HW_TIMEOUT);
++	mtk_i2c_writew(i2c, timing->ext, OFFSET_EXT_CONF);
++}
++
++static int mt6779_i2c_initialize(struct mtk_i2c *i2c)
++{
++	int ret = mt6779_i2c_reset_stop(i2c);
++
++	if (ret)
++		return ret;
++	mtk_i2c_writew(i2c, i2c->use_push_pull ? I2C_IO_CONFIG_PUSH_PULL :
++		       I2C_IO_CONFIG_OPEN_DRAIN, OFFSET_IO_CONFIG);
++	mt6779_i2c_program_timing(i2c);
++	/* Stock DELAY_LEN is10, not the generic ACK value2. */
++	mtk_i2c_writew(i2c, 10, OFFSET_DELAY_LEN);
++	return 0;
++}
++
++static int mt6779_i2c_prepare_buffer(struct mtk_i2c *i2c)
++{
++	struct mt6779_i2c_buffer *buffer;
++
++	buffer = kzalloc(sizeof(*buffer), GFP_KERNEL);
++	if (!buffer)
++		return -ENOMEM;
++	buffer->dev = get_device(i2c->dev);
++	INIT_LIST_HEAD(&buffer->quarantine);
++	i2c->mt6779->buffer = buffer;
++	return 0;
++}
++
++static int mt6779_i2c_allocate_buffer(struct mtk_i2c *i2c)
++{
++	struct mt6779_i2c_buffer *buffer = i2c->mt6779->buffer;
++
++	if (!buffer || buffer->quarantined)
++		return -EIO;
++	buffer->cpu = dma_alloc_coherent(buffer->dev, MT6779_I2C_BUFFER_SIZE,
++					 &buffer->address, GFP_KERNEL);
++	if (!buffer->cpu)
++		return -ENOMEM;
++	return 0;
++}
++
++/* Clocks must be enabled. Never free a quarantined or unproved-idle buffer. */
++static void mt6779_i2c_release_buffer(struct mtk_i2c *i2c)
++{
++	struct mt6779_i2c_buffer *buffer = i2c->mt6779->buffer;
++	int stopped;
++
++	if (!buffer)
++		return;
++	stopped = mt6779_i2c_reset_stop(i2c);
++	mt6779_i2c_disable_irq(i2c);
++	if (stopped) {
++		mt6779_i2c_quarantine(i2c);
++		return;
++	}
++	if (buffer->quarantined)
++		return; /* A prior fatal stop stays quarantined until reboot. */
++	if (buffer->cpu)
++		dma_free_coherent(buffer->dev, MT6779_I2C_BUFFER_SIZE,
++				  buffer->cpu, buffer->address);
++	put_device(buffer->dev);
++	kfree(buffer);
++	i2c->mt6779->buffer = NULL;
++}
++
++static void mt6779_i2c_cleanup(struct mtk_i2c *i2c)
++{
++	if (!i2c->mt6779->buffer)
++		return;
++	if (i2c->mt6779->buffer->quarantined) {
++		mt6779_i2c_disable_irq(i2c);
++		return;
++	}
++	if (clk_bulk_enable(I2C_MT65XX_CLK_MAX, i2c->clocks)) {
++		/* MMIO is not safe without clocks; disable the CPU IRQ and retain. */
++		mt6779_i2c_quarantine(i2c);
++		return;
++	}
++	mt6779_i2c_release_buffer(i2c);
++	clk_bulk_disable(I2C_MT65XX_CLK_MAX, i2c->clocks);
++}
++
++static irqreturn_t mt6779_i2c_irq(struct mtk_i2c *i2c)
++{
++	u16 pending = mtk_i2c_readw(i2c, OFFSET_INTR_STAT) & MT6779_I2C_ALL_IRQS;
++
++	if (!pending)
++		return IRQ_NONE;
++	mtk_i2c_writew(i2c, 0, OFFSET_INTR_MASK);
++	mtk_i2c_writew(i2c, MT6779_I2C_ALL_IRQS, OFFSET_INTR_STAT);
++	i2c->irq_stat |= pending;
++	complete(&i2c->msg_complete);
++	return IRQ_HANDLED;
++}
++
++static int mt6779_i2c_do_transfer(struct mtk_i2c *i2c,
++				  struct i2c_msg *messages, int count)
++{
++	struct mt6779_i2c_native *native = i2c->mt6779;
++	struct mt6779_i2c_buffer *buffer = native->buffer;
++	struct mt6779_i2c_timing timing;
++	unsigned long parent_rate;
++	struct i2c_msg *tx = NULL, *rx = NULL;
++	unsigned int tx_len = 0, rx_len = 0, i;
++	u16 control, address, irq_mask;
++	bool dma;
++	int ret, message;
++	unsigned long completed;
++
++	if (native->fatal || !buffer)
++		return -EIO;
++	if (count < 1 || count > 2)
++		return -EOPNOTSUPP;
++	for (message = 0; message < count; message++)
++		if (!messages[message].buf || !messages[message].len ||
++		    messages[message].len > MT6779_I2C_BUFFER_SIZE ||
++		    messages[message].addr > 0x7f ||
++		    (messages[message].flags & ~(I2C_M_RD | I2C_M_DMA_SAFE)))
++			return -EOPNOTSUPP;
++	if (count == 2) {
++		if ((messages[0].flags & I2C_M_RD) ||
++		    !(messages[1].flags & I2C_M_RD) ||
++		    messages[0].addr != messages[1].addr)
++			return -EOPNOTSUPP;
++		tx = &messages[0];
++		rx = &messages[1];
++	} else if (messages[0].flags & I2C_M_RD) {
++		rx = &messages[0];
++	} else {
++		tx = &messages[0];
++	}
++	if (tx)
++		tx_len = tx->len;
++	if (rx)
++		rx_len = rx->len;
++	/* The stock driver recalculates after acquiring clocks on every transfer. */
++	parent_rate = clk_get_rate(i2c->clocks[I2C_MT65XX_CLK_MAIN].clk);
++	ret = mt6779_i2c_calculate_timing(parent_rate, i2c->clk_src_div,
++		i2c->speed_hz, native->hs_only, &timing);
++	mt6779_i2c_trace_timing(i2c, "transfer", parent_rate, ret);
++	if (ret)
++		return ret;
++	native->timing = timing;
++	dma = tx_len > MT6779_I2C_FIFO_SIZE || rx_len > MT6779_I2C_FIFO_SIZE;
++	/* A previous operation must be idle even when the next one uses FIFO. */
++	ret = mt6779_i2c_dma_idle(i2c);
++	if (ret)
++		goto abort;
++	reinit_completion(&i2c->msg_complete);
++	i2c->irq_stat = 0;
++	control = I2C_CONTROL_ACKERR_DET_EN;
++	if (i2c->speed_hz <= 400000)
++		control |= I2C_CONTROL_CLK_EXT_EN;
++	if (i2c->speed_hz > 400000 || count == 2)
++		control |= I2C_CONTROL_RS;
++	if (count == 2)
++		control |= I2C_CONTROL_DIR_CHANGE;
++	if (dma)
++		control |= I2C_CONTROL_DMA_EN | I2C_CONTROL_DMAACK_EN | I2C_CONTROL_ASYNC_MODE;
++	mtk_i2c_writew(i2c, control, OFFSET_CONTROL);
++	mt6779_i2c_program_timing(i2c);
++	mtk_i2c_writew(i2c, i2c->use_push_pull ? I2C_IO_CONFIG_PUSH_PULL :
++		       I2C_IO_CONFIG_OPEN_DRAIN, OFFSET_IO_CONFIG);
++	mtk_i2c_writew(i2c, 10, OFFSET_DELAY_LEN);
++	address = i2c_8bit_addr_from_msg(&messages[0]);
++	mtk_i2c_writew(i2c, address, OFFSET_SLAVE_ADDR);
++	mtk_i2c_writew(i2c, MT6779_I2C_ALL_IRQS, OFFSET_INTR_STAT);
++	mtk_i2c_writew(i2c, I2C_FIFO_ADDR_CLR, OFFSET_FIFO_ADDR_CLR);
++	/* Same optional I3C master-code FIFO preparation as the stock V2 path. */
++	if ((mtk_i2c_readw(i2c, OFFSET_DMA_FSM_DEBUG) & BIT(15)) &&
++	    i2c->speed_hz > 1000000 && !native->hs_only) {
++		mtk_i2c_writew(i2c, BIT(1), OFFSET_FIFO_ADDR_CLR);
++		mtk_i2c_writew(i2c, 0x8208, OFFSET_HFIFO_DATA);
++	}
++	mtk_i2c_writew(i2c, tx ? tx_len : rx_len, OFFSET_TRANSFER_LEN);
++	if (count == 2)
++		mtk_i2c_writew(i2c, rx_len, OFFSET_TRANSFER_LEN_AUX);
++	mtk_i2c_writew(i2c, count, OFFSET_TRANSAC_LEN);
++	if (dma) {
++		if (tx)
++			memcpy(buffer->cpu, tx->buf, tx_len);
++		writel(0, i2c->pdmabase + OFFSET_INT_FLAG);
++		writel(tx ? I2C_DMA_CON_TX : I2C_DMA_CON_RX, i2c->pdmabase + OFFSET_CON);
++		if (tx) {
++			writel(lower_32_bits(buffer->address), i2c->pdmabase + OFFSET_TX_MEM_ADDR);
++			writel(upper_32_bits(buffer->address), i2c->pdmabase + OFFSET_TX_4G_MODE);
++			writel(tx_len, i2c->pdmabase + OFFSET_TX_LEN);
++		}
++		if (rx) {
++			writel(lower_32_bits(buffer->address), i2c->pdmabase + OFFSET_RX_MEM_ADDR);
++			writel(upper_32_bits(buffer->address), i2c->pdmabase + OFFSET_RX_4G_MODE);
++			writel(rx_len, i2c->pdmabase + OFFSET_RX_LEN);
++		}
++		dma_wmb();
++		writel(I2C_DMA_START_EN, i2c->pdmabase + OFFSET_EN);
++	} else if (tx) {
++		for (i = 0; i < tx_len; i++)
++			writeb(tx->buf[i], i2c->base + i2c->dev_comp->regs[OFFSET_DATA_PORT]);
++	}
++	irq_mask = I2C_TRANSAC_COMP | MT6779_I2C_ERRORS;
++	/* Vendor enables BUS_ERR/TIMEOUT but not IBI/DMAERR in normal I2C mode. */
++	irq_mask &= ~(MT6779_I2C_IBI | MT6779_I2C_DMAERR);
++	mtk_i2c_writew(i2c, irq_mask, OFFSET_INTR_MASK);
++	mb();
++	mtk_i2c_writew(i2c, I2C_TRANSAC_START, OFFSET_START);
++	completed = wait_for_completion_timeout(&i2c->msg_complete, i2c->adap.timeout);
++	mtk_i2c_writew(i2c, 0, OFFSET_INTR_MASK);
++	synchronize_irq(native->irq);
++	if (!completed) {
++		ret = -ETIMEDOUT;
++		goto abort;
++	}
++	if (i2c->irq_stat & MT6779_I2C_ERRORS) {
++		ret = i2c->irq_stat & MT6779_I2C_TIMEOUT ? -ETIMEDOUT :
++			(i2c->irq_stat & I2C_ARB_LOST ? -EAGAIN : -EREMOTEIO);
++		goto abort;
++	}
++	if (!(i2c->irq_stat & I2C_TRANSAC_COMP)) {
++		ret = -EIO;
++		goto abort;
++	}
++	ret = mt6779_i2c_dma_idle(i2c);
++	if (ret)
++		goto abort;
++	if (rx) {
++		if (dma) {
++			dma_rmb();
++			memcpy(rx->buf, buffer->cpu, rx_len);
++		} else {
++			for (i = 0; i < rx_len; i++)
++				rx->buf[i] = readb(i2c->base + i2c->dev_comp->regs[OFFSET_DATA_PORT]);
++		}
++	}
++	return count;
++
++abort:
++	if (mt6779_i2c_initialize(i2c)) {
++		synchronize_irq(native->irq);
++		mt6779_i2c_quarantine(i2c);
++		return -EIO;
++	}
++	synchronize_irq(native->irq);
++	return ret;
++}
++
++
++static int mtk_i2c_init_hw(struct mtk_i2c *i2c)
+ {
+ 	u16 control_reg;
+ 	u16 intr_stat_reg;
+ 	u16 ext_conf_val;
+ 
++	if (i2c->dev_comp->native_mt6779)
++		return mt6779_i2c_initialize(i2c);
++
+ 	mtk_i2c_writew(i2c, I2C_CHN_CLR_FLAG, OFFSET_START);
+ 	intr_stat_reg = mtk_i2c_readw(i2c, OFFSET_INTR_STAT);
+ 	mtk_i2c_writew(i2c, intr_stat_reg, OFFSET_INTR_STAT);
+@@ -636,6 +1213,7 @@ static void mtk_i2c_init_hw(struct mtk_i2c *i2c)
+ 
+ 	mtk_i2c_writew(i2c, control_reg, OFFSET_CONTROL);
+ 	mtk_i2c_writew(i2c, I2C_DELAY_LEN, OFFSET_DELAY_LEN);
++	return 0;
+ }
+ 
+ static const struct i2c_spec_values *mtk_i2c_get_spec(unsigned int speed)
+@@ -880,6 +1458,9 @@ static int mtk_i2c_set_speed(struct mtk_i2c *i2c, unsigned int parent_clk)
+ 	unsigned int max_clk_div;
+ 	int ret;
+ 
++	if (i2c->dev_comp->native_mt6779)
++		return mt6779_i2c_calculate_timing(parent_clk, i2c->clk_src_div,
++			 i2c->speed_hz, i2c->mt6779->hs_only, &i2c->mt6779->timing);
+ 	target_speed = i2c->speed_hz;
+ 	parent_clk /= i2c->clk_src_div;
+ 
+@@ -1245,10 +1826,16 @@ static int mtk_i2c_transfer(struct i2c_adapter *adap,
+ 	int left_num = num;
+ 	struct mtk_i2c *i2c = i2c_get_adapdata(adap);
+ 
++	if (i2c->dev_comp->native_mt6779 && i2c->mt6779->fatal)
++		return -EIO;
+ 	ret = clk_bulk_enable(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ 	if (ret)
+ 		return ret;
+ 
++	if (i2c->dev_comp->native_mt6779) {
++		ret = mt6779_i2c_do_transfer(i2c, msgs, num);
++		goto err_exit;
++	}
+ 	i2c->auto_restart = i2c->dev_comp->auto_restart;
+ 
+ 	/* checking if we can skip restart and optimize using WRRD mode */
+@@ -1312,6 +1899,9 @@ static irqreturn_t mtk_i2c_irq(int irqno, void *dev_id)
+ 	if (i2c->auto_restart)
+ 		restart_flag = I2C_RS_TRANSFER;
+ 
++	if (i2c->dev_comp->native_mt6779)
++		return mt6779_i2c_irq(i2c);
++
+ 	intr_stat = mtk_i2c_readw(i2c, OFFSET_INTR_STAT);
+ 	mtk_i2c_writew(i2c, intr_stat, OFFSET_INTR_STAT);
+ 
+@@ -1368,6 +1958,11 @@ static int mtk_i2c_parse_dt(struct device_node *np, struct mtk_i2c *i2c)
+ 	i2c->use_push_pull =
+ 		of_property_read_bool(np, "mediatek,use-push-pull");
+ 
++	if (i2c->dev_comp->native_mt6779) {
++		if (i2c->clk_src_div > 8 || i2c->speed_hz < 1000 || i2c->speed_hz > 3400000)
++			return -EINVAL;
++		i2c->mt6779->hs_only = of_property_read_bool(np, "mediatek,hs_only");
++	}
+ 	i2c_parse_fw_timings(i2c->dev, &i2c->timing_info, true);
+ 
+ 	return 0;
+@@ -1378,16 +1973,18 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 	int ret = 0;
+ 	struct mtk_i2c *i2c;
+ 	int i, irq, speed_clk;
++	unsigned long parent_rate;
++	struct resource *control_resource, *dma_resource;
+ 
+ 	i2c = devm_kzalloc(&pdev->dev, sizeof(*i2c), GFP_KERNEL);
+ 	if (!i2c)
+ 		return -ENOMEM;
+ 
+-	i2c->base = devm_platform_get_and_ioremap_resource(pdev, 0, NULL);
++	i2c->base = devm_platform_get_and_ioremap_resource(pdev, 0, &control_resource);
+ 	if (IS_ERR(i2c->base))
+ 		return PTR_ERR(i2c->base);
+ 
+-	i2c->pdmabase = devm_platform_get_and_ioremap_resource(pdev, 1, NULL);
++	i2c->pdmabase = devm_platform_get_and_ioremap_resource(pdev, 1, &dma_resource);
+ 	if (IS_ERR(i2c->pdmabase))
+ 		return PTR_ERR(i2c->pdmabase);
+ 
+@@ -1400,12 +1997,25 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 	i2c->dev_comp = of_device_get_match_data(&pdev->dev);
+ 	i2c->adap.dev.of_node = pdev->dev.of_node;
+ 	i2c->dev = &pdev->dev;
++	if (i2c->dev_comp->native_mt6779) {
++		if (resource_size(control_resource) < 0x1000 || resource_size(dma_resource) < 0x80)
++			return -EINVAL;
++		if (IS_MODULE(CONFIG_I2C_MT65XX))
++			return dev_err_probe(&pdev->dev, -EOPNOTSUPP,
++				"MT6779 initial transport requires builtin quarantine lifetime\n");
++		if (mt6779_i2c_is_quarantined(&pdev->dev))
++			return -EIO;
++		i2c->mt6779 = devm_kzalloc(&pdev->dev, sizeof(*i2c->mt6779), GFP_KERNEL);
++		if (!i2c->mt6779)
++			return -ENOMEM;
++		i2c->mt6779->irq = irq;
++	}
+ 	i2c->adap.dev.parent = &pdev->dev;
+ 	i2c->adap.owner = THIS_MODULE;
+ 	i2c->adap.algo = &mtk_i2c_algorithm;
+ 	i2c->adap.quirks = i2c->dev_comp->quirks;
+ 	i2c->adap.timeout = 2 * HZ;
+-	i2c->adap.retries = 1;
++	i2c->adap.retries = i2c->dev_comp->native_mt6779 ? 0 : 1;
+ 	i2c->adap.bus_regulator = devm_regulator_get_optional(&pdev->dev, "vbus");
+ 	if (IS_ERR(i2c->adap.bus_regulator)) {
+ 		if (PTR_ERR(i2c->adap.bus_regulator) == -ENODEV)
+@@ -1454,16 +2064,25 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 		speed_clk = I2C_MT65XX_CLK_MAIN;
+ 	}
+ 
+-	strscpy(i2c->adap.name, I2C_DRV_NAME, sizeof(i2c->adap.name));
++	strscpy(i2c->adap.name, i2c->dev_comp->native_mt6779 ? "i2c-mt6779" :
++		I2C_DRV_NAME, sizeof(i2c->adap.name));
+ 
+-	ret = mtk_i2c_set_speed(i2c, clk_get_rate(i2c->clocks[speed_clk].clk));
++	parent_rate = clk_get_rate(i2c->clocks[speed_clk].clk);
++	ret = mtk_i2c_set_speed(i2c, parent_rate);
++	if (i2c->dev_comp->native_mt6779) {
++		mt6779_i2c_trace_timing(i2c, "probe", parent_rate, ret);
++		mt6779_i2c_trace_clock_chain(i2c, i2c->clocks[speed_clk].clk);
++	}
+ 	if (ret) {
+ 		dev_err(&pdev->dev, "Failed to set the speed.\n");
+ 		return -EINVAL;
+ 	}
+ 
+ 	if (i2c->dev_comp->max_dma_support > 32) {
+-		ret = dma_set_mask(&pdev->dev,
++		if (i2c->dev_comp->native_mt6779)
++			ret = dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(36));
++		else
++			ret = dma_set_mask(&pdev->dev,
+ 				DMA_BIT_MASK(i2c->dev_comp->max_dma_support));
+ 		if (ret) {
+ 			dev_err(&pdev->dev, "dma_set_mask return error.\n");
+@@ -1476,8 +2095,19 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 		dev_err(&pdev->dev, "clock enable failed!\n");
+ 		return ret;
+ 	}
+-	mtk_i2c_init_hw(i2c);
++	ret = 0;
++	if (i2c->dev_comp->native_mt6779)
++		ret = mt6779_i2c_prepare_buffer(i2c);
++	if (!ret) {
++		ret = mtk_i2c_init_hw(i2c);
++		if (ret && i2c->dev_comp->native_mt6779)
++			mt6779_i2c_quarantine(i2c);
++	}
++	if (!ret && i2c->dev_comp->native_mt6779)
++		ret = mt6779_i2c_allocate_buffer(i2c);
+ 	clk_bulk_disable(I2C_MT65XX_CLK_MAX, i2c->clocks);
++	if (ret)
++		goto err_bulk_unprepare;
+ 
+ 	ret = devm_request_irq(&pdev->dev, irq, mtk_i2c_irq,
+ 			       IRQF_NO_SUSPEND | IRQF_TRIGGER_NONE,
+@@ -1488,6 +2118,9 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 		goto err_bulk_unprepare;
+ 	}
+ 
++	if (i2c->dev_comp->native_mt6779)
++		i2c->mt6779->irq_requested = true;
++
+ 	i2c_set_adapdata(&i2c->adap, i2c);
+ 	ret = i2c_add_adapter(&i2c->adap);
+ 	if (ret)
+@@ -1498,6 +2131,8 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 	return 0;
+ 
+ err_bulk_unprepare:
++	if (i2c->dev_comp->native_mt6779)
++		mt6779_i2c_cleanup(i2c);
+ 	clk_bulk_unprepare(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ 
+ 	return ret;
+@@ -1508,6 +2143,8 @@ static void mtk_i2c_remove(struct platform_device *pdev)
+ 	struct mtk_i2c *i2c = platform_get_drvdata(pdev);
+ 
+ 	i2c_del_adapter(&i2c->adap);
++	if (i2c->dev_comp->native_mt6779)
++		mt6779_i2c_cleanup(i2c);
+ 
+ 	clk_bulk_unprepare(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ }
+@@ -1527,16 +2164,24 @@ static int mtk_i2c_resume_noirq(struct device *dev)
+ 	int ret;
+ 	struct mtk_i2c *i2c = dev_get_drvdata(dev);
+ 
++	if (i2c->dev_comp->native_mt6779 && i2c->mt6779->fatal)
++		return -EIO;
+ 	ret = clk_bulk_prepare_enable(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ 	if (ret) {
+ 		dev_err(dev, "clock enable failed!\n");
+ 		return ret;
+ 	}
+ 
+-	mtk_i2c_init_hw(i2c);
++	ret = mtk_i2c_init_hw(i2c);
++	if (ret && i2c->dev_comp->native_mt6779)
++		mt6779_i2c_quarantine(i2c);
+ 
+ 	clk_bulk_disable(I2C_MT65XX_CLK_MAX, i2c->clocks);
+ 
++	if (ret) {
++		clk_bulk_unprepare(I2C_MT65XX_CLK_MAX, i2c->clocks);
++		return ret;
++	}
+ 	i2c_mark_adapter_resumed(&i2c->adap);
+ 
+ 	return 0;
+diff --git a/drivers/mfd/mt6360-core.c b/drivers/mfd/mt6360-core.c
+index 2685efa5c9e2d374a885a066c49f89acd0eca67c..ef5a3569eb5037f78e77bd5b7057534d4b990cb4 100644
+--- a/drivers/mfd/mt6360-core.c
++++ b/drivers/mfd/mt6360-core.c
+@@ -11,6 +11,8 @@
+ #include <linux/interrupt.h>
+ #include <linux/kernel.h>
+ #include <linux/mfd/core.h>
++#include <linux/mfd/mt6360-observe.h>
++#include <linux/of.h>
+ #include <linux/module.h>
+ #include <linux/regmap.h>
+ #include <linux/slab.h>
+@@ -30,6 +32,9 @@ struct mt6360_ddata {
+ 	struct regmap_irq_chip_data *irq_data;
+ 	unsigned int chip_rev;
+ 	u8 crc8_tbl[CRC8_TABLE_SIZE];
++	bool observe_only;
++	atomic_t observe_reads;
++	atomic_t observe_denied_writes;
+ };
+ 
+ #define MT6360_TCPC_SLAVEID		0x4E
+@@ -410,6 +415,10 @@ static int mt6360_regmap_read(void *context, const void *reg, size_t reg_size,
+ 	u8 crc;
+ 	int ret;
+ 
++	if (ddata->observe_only &&
++	    !bloodrose_mt6360_read_allowed(bank, reg_addr, val_size))
++		return -EPERM;
++
+ 	if (bank >= MT6360_SLAVE_MAX)
+ 		return -EINVAL;
+ 
+@@ -430,6 +439,9 @@ static int mt6360_regmap_read(void *context, const void *reg, size_t reg_size,
+ 	buf[0] = I2C_ADDR_XLATE_8BIT(i2c->addr, I2C_SMBUS_READ);
+ 	buf[1] = reg_addr;
+ 
++	if (ddata->observe_only)
++		atomic_inc(&ddata->observe_reads);
++
+ 	ret = i2c_smbus_read_i2c_block_data(i2c, reg_addr, read_size,
+ 					    buf + MT6360_CRC_PREDATA_OFFSET);
+ 	if (ret < 0)
+@@ -465,6 +477,11 @@ static int mt6360_regmap_write(void *context, const void *val, size_t val_size)
+ 	int write_size = val_size - MT6360_REGMAP_REG_BYTE_SIZE;
+ 	int ret;
+ 
++	if (ddata->observe_only) {
++		atomic_inc(&ddata->observe_denied_writes);
++		return -EPERM;
++	}
++
+ 	if (bank >= MT6360_SLAVE_MAX)
+ 		return -EINVAL;
+ 
+@@ -531,6 +548,87 @@ static const struct regmap_config mt6360_regmap_config = {
+ 	.readable_reg		= mt6360_is_readwrite_reg,
+ };
+ 
++/* Private opt-in laboratory path: no IRQ setup, no register VALUE writes.
++ * A later active implementation must translate the real GPIO descriptor with
++ * gpiod_to_irq() and request FALLING|ONESHOT before enabling IRQ demux policy.
++ * Never substitute hardware GPIO offset 3 directly for a Linux IRQ number.
++ */
++static ssize_t policy_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct mt6360_ddata *ddata = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf,
++		"profile=%s\nphase=observe-only\nirq_policy=none\n"
++		"register_value_writes=blocked\nread_allowlist=300:1,204:4,209:1,20b:1,20f:1\n"
++		"read_transactions=%d\ndenied_writes=%d\n",
++		BLOODROSE_MT6360_PROFILE, atomic_read(&ddata->observe_reads),
++		atomic_read(&ddata->observe_denied_writes));
++}
++static DEVICE_ATTR_RO(policy);
++
++static struct attribute *mt6360_observe_attrs[] = { &dev_attr_policy.attr, NULL };
++static const struct attribute_group mt6360_observe_group = {
++	.name = "bloodrose_observe", .attrs = mt6360_observe_attrs,
++};
++
++static int mt6360_observe_probe(struct i2c_client *client, struct mt6360_ddata *ddata)
++{
++	struct bloodrose_mt6360_snapshot sample = {};
++	struct mfd_cell child = { .name = BLOODROSE_MT6360_CHILD,
++		.platform_data = &sample, .pdata_size = sizeof(sample) };
++	unsigned int value;
++	int ret;
++
++	if (!IS_ENABLED(CONFIG_BLOODROSE_MT6360_OBSERVE) ||
++	    !of_machine_is_compatible("mediatek,MT6779") ||
++	    !of_property_read_bool(client->dev.of_node, BLOODROSE_MT6360_PROPERTY) ||
++	    client->addr != MT6360_PMU_SLAVEID)
++		return -ENODEV;
++	atomic_set(&ddata->observe_reads, 0);
++	atomic_set(&ddata->observe_denied_writes, 0);
++	ddata->i2c[MT6360_SLAVE_PMU] = client;
++	ddata->i2c[MT6360_SLAVE_LDO] = devm_i2c_new_dummy_device(&client->dev,
++					client->adapter, MT6360_LDO_SLAVEID);
++	if (IS_ERR(ddata->i2c[MT6360_SLAVE_LDO]))
++		return PTR_ERR(ddata->i2c[MT6360_SLAVE_LDO]);
++	crc8_populate_msb(ddata->crc8_tbl, MT6360_CRC8_POLYNOMIAL);
++	ddata->regmap = devm_regmap_init(ddata->dev, &mt6360_regmap_bus, ddata,
++					&mt6360_regmap_config);
++	if (IS_ERR(ddata->regmap))
++		return PTR_ERR(ddata->regmap);
++	ret = regmap_read(ddata->regmap, MT6360_PMU_DEV_INFO, &value);
++	if (ret)
++		return ret;
++	if (value != 0x53)
++		return -ENODEV;
++	sample.pmu_id = value;
++	ret = regmap_bulk_read(ddata->regmap, 0x204, sample.ldo_04_07, 4);
++	if (ret)
++		return ret;
++	ret = regmap_read(ddata->regmap, 0x209, &value);
++	if (ret)
++		return ret;
++	sample.ldo_09 = value;
++	ret = regmap_read(ddata->regmap, 0x20b, &value);
++	if (ret)
++		return ret;
++	sample.ldo_0b = value;
++	ret = regmap_read(ddata->regmap, 0x20f, &value);
++	if (ret)
++		return ret;
++	sample.ldo_0f = value;
++	ret = devm_device_add_group(&client->dev, &mt6360_observe_group);
++	if (ret)
++		return ret;
++	/* No IRQ resources/domain; only this private child, never generic 8 rails. */
++	ret = devm_mfd_add_devices(&client->dev, PLATFORM_DEVID_AUTO, &child, 1,
++				 NULL, 0, NULL);
++	if (!ret)
++		dev_info(&client->dev, "%s pmu=53 phase=observe-only irq=none\n",
++			 BLOODROSE_MT6360_PROFILE);
++	return ret;
++}
++
+ static int mt6360_probe(struct i2c_client *client)
+ {
+ 	struct mt6360_ddata *ddata;
+@@ -542,6 +640,14 @@ static int mt6360_probe(struct i2c_client *client)
+ 
+ 	ddata->dev = &client->dev;
+ 	i2c_set_clientdata(client, ddata);
++	ddata->observe_only = of_device_is_compatible(client->dev.of_node,
++						       BLOODROSE_MT6360_COMPAT);
++	/* Lab builds on this board must never fall back to IRQ-writing normal probe. */
++	if (IS_ENABLED(CONFIG_BLOODROSE_MT6360_OBSERVE) &&
++	    of_machine_is_compatible("mediatek,MT6779") && !ddata->observe_only)
++		return -ENODEV;
++	if (ddata->observe_only)
++		return mt6360_observe_probe(client, ddata);
+ 
+ 	for (i = 0; i < MT6360_SLAVE_MAX - 1; i++) {
+ 		ddata->i2c[i] = devm_i2c_new_dummy_device(&client->dev,
+@@ -592,6 +698,9 @@ static int __maybe_unused mt6360_suspend(struct device *dev)
+ {
+ 	struct i2c_client *i2c = to_i2c_client(dev);
+ 
++	if (((struct mt6360_ddata *)i2c_get_clientdata(i2c))->observe_only)
++		return 0;
++
+ 	if (device_may_wakeup(dev))
+ 		enable_irq_wake(i2c->irq);
+ 
+@@ -603,6 +712,9 @@ static int __maybe_unused mt6360_resume(struct device *dev)
+ 
+ 	struct i2c_client *i2c = to_i2c_client(dev);
+ 
++	if (((struct mt6360_ddata *)i2c_get_clientdata(i2c))->observe_only)
++		return 0;
++
+ 	if (device_may_wakeup(dev))
+ 		disable_irq_wake(i2c->irq);
+ 
+@@ -613,6 +725,9 @@ static SIMPLE_DEV_PM_OPS(mt6360_pm_ops, mt6360_suspend, mt6360_resume);
+ 
+ static const struct of_device_id __maybe_unused mt6360_of_id[] = {
+ 	{ .compatible = "mediatek,mt6360", },
++#if IS_ENABLED(CONFIG_BLOODROSE_MT6360_OBSERVE)
++	{ .compatible = BLOODROSE_MT6360_COMPAT, },
++#endif
+ 	{},
+ };
+ MODULE_DEVICE_TABLE(of, mt6360_of_id);
+diff --git a/drivers/mmc/host/mtk-sd.c b/drivers/mmc/host/mtk-sd.c
+index 02f3748e46c144ab561bf76030601c4d456c9dd2..d55e4449f884663552fd177ab029c31c7ce6b469 100644
+--- a/drivers/mmc/host/mtk-sd.c
++++ b/drivers/mmc/host/mtk-sd.c
+@@ -14,6 +14,10 @@
+ #include <linux/irq.h>
+ #include <linux/of.h>
+ #include <linux/of_gpio.h>
++#include <linux/overflow.h>
++#include <linux/mutex.h>
++#include <linux/scatterlist.h>
++#include <linux/wait.h>
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm.h>
+@@ -372,6 +376,48 @@ struct msdc_dma {
+ 	dma_addr_t bd_addr;	/* the physical address of bd array */
+ };
+ 
++/* Recovery-port ownership is deliberately restricted to the static MSDC1. */
++#define MSDC_SAFE_BYTES (512 * 1024)
++#define MSDC_SAFE_POLL_US 20000
++/* One request has only SBC/CMD/data/STOP phases. Never spin on broken W1C. */
++#define MSDC_SAFE_IRQ_BUDGET 8
++#define MSDC_SAFE_NO_PROGRESS_IRQ_BUDGET 2
++
++struct msdc_host;
++struct msdc_mt6779_safety {
++	struct device *dev;
++	struct msdc_host *host;
++	struct msdc_dma dma;
++	void *bounce;
++	dma_addr_t bounce_dma;
++	u64 dma_mask;
++	u64 *old_dma_mask;
++	u64 old_coherent_mask;
++	spinlock_t actor_lock;
++	struct work_struct complete_work;
++	wait_queue_head_t prepare_wait;
++	struct mmc_request *done_mrq;
++	size_t data_len;
++	unsigned long phase_deadline;
++	unsigned long clocks;
++	int fatal;
++	bool preparing;
++	bool phase_armed;
++	bool dma_live;
++	bool irq_registered;
++	bool irq_cpu_disabled;
++	bool registers_live;
++	bool power_busy;
++	bool power_uncertain;
++	unsigned int no_progress_irqs;
++	bool work_ready;
++	bool shutting_down;
++	bool quarantined;
++};
++
++static DEFINE_MUTEX(msdc_mt6779_owner_lock);
++static struct msdc_mt6779_safety *msdc_mt6779_owner;
++
+ struct msdc_save_para {
+ 	u32 msdc_cfg;
+ 	u32 iocon;
+@@ -432,6 +478,7 @@ struct msdc_host {
+ 	void __iomem *base;		/* host base address */
+ 	void __iomem *top_base;		/* host top register base address */
+ 
++	struct msdc_mt6779_safety *safe;
+ 	struct msdc_dma dma;	/* dma channel */
+ 	u64 dma_mask;
+ 
+@@ -620,6 +667,7 @@ static const struct mtk_mmc_compatible mt8516_compat = {
+ static const struct of_device_id msdc_of_ids[] = {
+ 	{ .compatible = "mediatek,mt2701-mmc", .data = &mt2701_compat},
+ 	{ .compatible = "mediatek,mt2712-mmc", .data = &mt2712_compat},
++	{ .compatible = "bloodrose,cph2205-msdc1", .data = &mt6779_compat},
+ 	{ .compatible = "mediatek,mt6779-mmc", .data = &mt6779_compat},
+ 	{ .compatible = "mediatek,mt6795-mmc", .data = &mt6795_compat},
+ 	{ .compatible = "mediatek,mt7620-mmc", .data = &mt7620_compat},
+@@ -666,19 +714,80 @@ static void sdr_get_field(void __iomem *reg, u32 field, u32 *val)
+ 	*val = ((tv & field) >> (ffs((unsigned int)field) - 1));
+ }
+ 
+-static void msdc_reset_hw(struct msdc_host *host)
++static int msdc_safe_fail(struct msdc_host *host, int error)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++
++	if (!s->fatal)
++		s->fatal = error ? error : -EIO;
++	WRITE_ONCE(s->quarantined, true);
++	mmc_from_priv(host)->actual_clock = 0;
++	return s->fatal;
++}
++
++/* IRQ or terminal-request context, actor_lock held. No synchronous IRQ wait.
++ * A fatal native line is never reenabled; unregister still removes its action.
++ */
++static void msdc_safe_quench_irq(struct msdc_host *host, bool registers_live)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++
++	if (registers_live)
++		writel(0, host->base + MSDC_INTEN);
++	if (!s->irq_cpu_disabled) {
++		s->irq_cpu_disabled = true;
++		disable_irq_nosync(host->irq);
++	}
++	msdc_safe_fail(host, -EIO);
++}
++
++/* Caller owns actor_lock, or the host has not yet been registered. */
++static int msdc_safe_stop(struct msdc_host *host)
+ {
+ 	u32 val;
++	int ret;
+ 
+-	sdr_set_bits(host->base + MSDC_CFG, MSDC_CFG_RST);
+-	readl_poll_timeout_atomic(host->base + MSDC_CFG, val, !(val & MSDC_CFG_RST), 0, 0);
++	if (!host->safe->dma_live)
++		return 0;
++	sdr_set_field(host->base + MSDC_DMA_CTRL, MSDC_DMA_CTRL_STOP, 1);
++	ret = readl_poll_timeout_atomic(host->base + MSDC_DMA_CTRL, val,
++			!(val & MSDC_DMA_CTRL_STOP), 1, MSDC_SAFE_POLL_US);
++	if (ret)
++		return msdc_safe_fail(host, ret);
++	ret = readl_poll_timeout_atomic(host->base + MSDC_DMA_CFG, val,
++			!(val & MSDC_DMA_CFG_STS), 1, MSDC_SAFE_POLL_US);
++	if (ret)
++		return msdc_safe_fail(host, ret);
++	host->safe->dma_live = false;
++	return 0;
++}
+ 
+-	sdr_set_bits(host->base + MSDC_FIFOCS, MSDC_FIFOCS_CLR);
+-	readl_poll_timeout_atomic(host->base + MSDC_FIFOCS, val,
+-				  !(val & MSDC_FIFOCS_CLR), 0, 0);
++static int msdc_reset_hw(struct msdc_host *host)
++{
++	u32 val;
++	int ret;
++	u32 timeout = host->safe ? MSDC_SAFE_POLL_US : 0;
+ 
++	if (host->safe) {
++		if (host->safe->fatal)
++			return host->safe->fatal;
++		ret = msdc_safe_stop(host);
++		if (ret)
++			return ret;
++	}
++	sdr_set_bits(host->base + MSDC_CFG, MSDC_CFG_RST);
++	ret = readl_poll_timeout_atomic(host->base + MSDC_CFG, val,
++			!(val & MSDC_CFG_RST), host->safe ? 1 : 0, timeout);
++	if (ret && host->safe)
++		return msdc_safe_fail(host, ret);
++	sdr_set_bits(host->base + MSDC_FIFOCS, MSDC_FIFOCS_CLR);
++	ret = readl_poll_timeout_atomic(host->base + MSDC_FIFOCS, val,
++			!(val & MSDC_FIFOCS_CLR), host->safe ? 1 : 0, timeout);
++	if (ret && host->safe)
++		return msdc_safe_fail(host, ret);
+ 	val = readl(host->base + MSDC_INT);
+ 	writel(val, host->base + MSDC_INT);
++	return 0;
+ }
+ 
+ static void msdc_cmd_next(struct msdc_host *host,
+@@ -713,6 +822,18 @@ static inline void msdc_dma_setup(struct msdc_host *host, struct msdc_dma *dma,
+ 
+ 	sg = data->sg;
+ 
++	/* One private contiguous BD: the device never receives client SG addresses. */
++	if (host->safe) {
++		bd = dma->bd;
++		bd[0].bd_info &= ~(BDMA_DESC_PTR_H4 | BDMA_DESC_CHECKSUM |
++				   BDMA_DESC_BLKPAD | BDMA_DESC_DWPAD);
++		bd[0].bd_info |= BDMA_DESC_EOL |
++			((upper_32_bits(host->safe->bounce_dma) & 0xf) << 28);
++		bd[0].ptr = lower_32_bits(host->safe->bounce_dma);
++		bd[0].bd_data_len = host->safe->data_len;
++		bd[0].bd_info |= msdc_dma_calcs((u8 *)bd, 16) << 8;
++		goto private_gpd;
++	}
+ 	gpd = dma->gpd;
+ 	bd = dma->bd;
+ 
+@@ -756,6 +877,13 @@ static inline void msdc_dma_setup(struct msdc_host *host, struct msdc_dma *dma,
+ 		bd[j].bd_info |= msdc_dma_calcs((u8 *)(&bd[j]), 16) << 8;
+ 	}
+ 
++	goto setup_registers;
++private_gpd:
++	gpd = dma->gpd;
++	gpd->gpd_info |= GPDMA_DESC_HWO | GPDMA_DESC_BDP;
++	gpd->gpd_info &= ~GPDMA_DESC_CHECKSUM;
++	gpd->gpd_info |= msdc_dma_calcs((u8 *)gpd, 16) << 8;
++setup_registers:
+ 	sdr_set_field(host->base + MSDC_DMA_CFG, MSDC_DMA_CFG_DECSEN, 1);
+ 	dma_ctrl = readl_relaxed(host->base + MSDC_DMA_CTRL);
+ 	dma_ctrl &= ~(MSDC_DMA_CTRL_BRUSTSZ | MSDC_DMA_CTRL_MODE);
+@@ -769,6 +897,8 @@ static inline void msdc_dma_setup(struct msdc_host *host, struct msdc_dma *dma,
+ 
+ static void msdc_prepare_data(struct msdc_host *host, struct mmc_data *data)
+ {
++	if (host->safe)
++		return;
+ 	if (!(data->host_cookie & MSDC_PREPARE_FLAG)) {
+ 		data->host_cookie |= MSDC_PREPARE_FLAG;
+ 		data->sg_count = dma_map_sg(host->dev, data->sg, data->sg_len,
+@@ -778,6 +908,8 @@ static void msdc_prepare_data(struct msdc_host *host, struct mmc_data *data)
+ 
+ static void msdc_unprepare_data(struct msdc_host *host, struct mmc_data *data)
+ {
++	if (host->safe)
++		return;
+ 	if (data->host_cookie & MSDC_ASYNC_FLAG)
+ 		return;
+ 
+@@ -839,8 +971,37 @@ static void msdc_set_busy_timeout(struct msdc_host *host, u64 ns, u64 clks)
+ 		      (u32)(timeout > 8191 ? 8191 : timeout));
+ }
+ 
++enum msdc_safe_clock {
++	SAFE_HCLK = BIT(0), SAFE_BUS = BIT(1), SAFE_SRC = BIT(2),
++	SAFE_SRC_CG = BIT(3), SAFE_CRYPTO = BIT(4), SAFE_BULK = BIT(5),
++};
++
+ static void msdc_gate_clock(struct msdc_host *host)
+ {
++	if (host->safe) {
++		unsigned long *on = &host->safe->clocks;
++		unsigned long flags;
++
++		/* IRQs must observe unavailable MMIO before any physical clock gate. */
++		spin_lock_irqsave(&host->safe->actor_lock, flags);
++		host->safe->registers_live = false;
++		spin_unlock_irqrestore(&host->safe->actor_lock, flags);
++
++		if (*on & SAFE_BULK)
++			clk_bulk_disable_unprepare(MSDC_NR_CLOCKS, host->bulk_clks);
++		if (*on & SAFE_CRYPTO)
++			clk_disable_unprepare(host->crypto_clk);
++		if (*on & SAFE_SRC_CG)
++			clk_disable_unprepare(host->src_clk_cg);
++		if (*on & SAFE_SRC)
++			clk_disable_unprepare(host->src_clk);
++		if (*on & SAFE_BUS)
++			clk_disable_unprepare(host->bus_clk);
++		if (*on & SAFE_HCLK)
++			clk_disable_unprepare(host->h_clk);
++		*on = 0;
++		return;
++	}
+ 	clk_bulk_disable_unprepare(MSDC_NR_CLOCKS, host->bulk_clks);
+ 	clk_disable_unprepare(host->crypto_clk);
+ 	clk_disable_unprepare(host->src_clk_cg);
+@@ -849,11 +1010,56 @@ static void msdc_gate_clock(struct msdc_host *host)
+ 	clk_disable_unprepare(host->h_clk);
+ }
+ 
++static int msdc_safe_ungate_clock(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	struct clk *clks[] = { host->h_clk, host->bus_clk, host->src_clk,
++			     host->src_clk_cg, host->crypto_clk };
++	u32 val;
++	int ret;
++	unsigned int i;
++
++	if (s->fatal)
++		return s->fatal;
++	if (s->clocks)
++		return msdc_safe_fail(host, -EBUSY);
++	for (i = 0; i < ARRAY_SIZE(clks); i++) {
++		ret = clk_prepare_enable(clks[i]);
++		if (ret)
++			goto fail;
++		s->clocks |= BIT(i);
++	}
++	ret = clk_bulk_prepare_enable(MSDC_NR_CLOCKS, host->bulk_clks);
++	if (ret)
++		goto fail;
++	s->clocks |= SAFE_BULK;
++	ret = readl_poll_timeout(host->base + MSDC_CFG, val,
++				(val & MSDC_CFG_CKSTB), 1, MSDC_SAFE_POLL_US);
++	if (!ret) {
++		unsigned long flags;
++
++		spin_lock_irqsave(&s->actor_lock, flags);
++		if (s->fatal)
++			ret = s->fatal;
++		else
++			s->registers_live = true;
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		if (!ret)
++			return 0;
++	}
++fail:
++	msdc_gate_clock(host);
++	return msdc_safe_fail(host, ret);
++}
++
+ static int msdc_ungate_clock(struct msdc_host *host)
+ {
+ 	u32 val;
+ 	int ret;
+ 
++	if (host->safe)
++		return msdc_safe_ungate_clock(host);
++
+ 	clk_prepare_enable(host->h_clk);
+ 	clk_prepare_enable(host->bus_clk);
+ 	clk_prepare_enable(host->src_clk);
+@@ -869,7 +1075,7 @@ static int msdc_ungate_clock(struct msdc_host *host)
+ 				  (val & MSDC_CFG_CKSTB), 1, 20000);
+ }
+ 
+-static void msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
++static int msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
+ {
+ 	struct mmc_host *mmc = mmc_from_priv(host);
+ 	u32 mode;
+@@ -878,13 +1084,16 @@ static void msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
+ 	u32 sclk;
+ 	u32 tune_reg = host->dev_comp->pad_tune_reg;
+ 	u32 val;
++	int ret;
+ 
++	if (host->safe && host->safe->fatal)
++		return host->safe->fatal;
+ 	if (!hz) {
+ 		dev_dbg(host->dev, "set mclk to 0\n");
+ 		host->mclk = 0;
+ 		mmc->actual_clock = 0;
+ 		sdr_clr_bits(host->base + MSDC_CFG, MSDC_CFG_CKPDN);
+-		return;
++		return 0;
+ 	}
+ 
+ 	flags = readl(host->base + MSDC_INTEN);
+@@ -939,6 +1148,8 @@ static void msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
+ 	sdr_clr_bits(host->base + MSDC_CFG, MSDC_CFG_CKPDN);
+ 
+ 	clk_disable_unprepare(host->src_clk_cg);
++	if (host->safe)
++		host->safe->clocks &= ~SAFE_SRC_CG;
+ 	if (host->dev_comp->clk_div_bits == 8)
+ 		sdr_set_field(host->base + MSDC_CFG,
+ 			      MSDC_CFG_CKMOD | MSDC_CFG_CKDIV,
+@@ -948,8 +1159,17 @@ static void msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
+ 			      MSDC_CFG_CKMOD_EXTRA | MSDC_CFG_CKDIV_EXTRA,
+ 			      (mode << 12) | div);
+ 
+-	clk_prepare_enable(host->src_clk_cg);
+-	readl_poll_timeout(host->base + MSDC_CFG, val, (val & MSDC_CFG_CKSTB), 0, 0);
++	ret = clk_prepare_enable(host->src_clk_cg);
++	if (host->safe) {
++		if (ret)
++			return msdc_safe_fail(host, ret);
++		host->safe->clocks |= SAFE_SRC_CG;
++	}
++	ret = readl_poll_timeout(host->base + MSDC_CFG, val,
++			(val & MSDC_CFG_CKSTB), host->safe ? 1 : 0,
++			host->safe ? MSDC_SAFE_POLL_US : 0);
++	if (ret && host->safe)
++		return msdc_safe_fail(host, ret);
+ 	sdr_set_bits(host->base + MSDC_CFG, MSDC_CFG_CKPDN);
+ 	mmc->actual_clock = sclk;
+ 	host->mclk = hz;
+@@ -995,6 +1215,7 @@ static void msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
+ 			      host->hs400_cmd_int_delay);
+ 	dev_dbg(host->dev, "sclk: %d, timing: %d\n", mmc->actual_clock,
+ 		timing);
++	return 0;
+ }
+ 
+ static inline u32 msdc_cmd_find_resp(struct msdc_host *host,
+@@ -1080,6 +1301,16 @@ static inline u32 msdc_cmd_prepare_raw_cmd(struct msdc_host *host,
+ 	return rawcmd;
+ }
+ 
++/* Every native arm is paired with the current phase's absolute deadline. */
++static void msdc_arm_timeout(struct msdc_host *host)
++{
++	if (host->safe) {
++		host->safe->phase_deadline = jiffies + DAT_TIMEOUT;
++		host->safe->phase_armed = true;
++	}
++	mod_delayed_work(system_wq, &host->req_timeout, DAT_TIMEOUT);
++}
++
+ static void msdc_start_data(struct msdc_host *host, struct mmc_command *cmd,
+ 		struct mmc_data *data)
+ {
+@@ -1089,9 +1320,14 @@ static void msdc_start_data(struct msdc_host *host, struct mmc_command *cmd,
+ 	host->data = data;
+ 	read = data->flags & MMC_DATA_READ;
+ 
+-	mod_delayed_work(system_wq, &host->req_timeout, DAT_TIMEOUT);
++	msdc_arm_timeout(host);
+ 	msdc_dma_setup(host, &host->dma, data);
+ 	sdr_set_bits(host->base + MSDC_INTEN, data_ints_mask);
++	if (host->safe) {
++		/* Publish ownership before the device can observe DMA_START. */
++		host->safe->dma_live = true;
++		dma_wmb();
++	}
+ 	sdr_set_field(host->base + MSDC_DMA_CTRL, MSDC_DMA_CTRL_START, 1);
+ 	dev_dbg(host->dev, "DMA start\n");
+ 	dev_dbg(host->dev, "%s: cmd=%d DMA data: %d blocks; read=%d\n",
+@@ -1160,6 +1396,25 @@ static void msdc_request_done(struct msdc_host *host, struct mmc_request *mrq)
+ {
+ 	unsigned long flags;
+ 
++	if (host->safe) {
++		struct msdc_mt6779_safety *s = host->safe;
++
++		/* All native callers hold actor_lock; this is the terminal claim. */
++		if (host->mrq != mrq || s->done_mrq)
++			return;
++		writel(0, host->base + MSDC_INTEN);
++		/* A terminal handler must not leave a persistently enabled device IRQ. */
++		if (readl(host->base + MSDC_INTEN))
++			msdc_safe_quench_irq(host, true);
++		host->mrq = NULL;
++		host->cmd = NULL;
++		host->data = NULL;
++		s->phase_armed = false;
++		s->done_mrq = mrq;
++		queue_work(system_wq, &s->complete_work);
++		return;
++	}
++
+ 	/*
+ 	 * No need check the return value of cancel_delayed_work, as only ONE
+ 	 * path will go here!
+@@ -1293,14 +1548,18 @@ static void msdc_start_command(struct msdc_host *host,
+ 	WARN_ON(host->cmd);
+ 	host->cmd = cmd;
+ 
+-	mod_delayed_work(system_wq, &host->req_timeout, DAT_TIMEOUT);
++	msdc_arm_timeout(host);
+ 	if (!msdc_cmd_is_ready(host, mrq, cmd))
+ 		return;
+ 
+ 	if ((readl(host->base + MSDC_FIFOCS) & MSDC_FIFOCS_TXCNT) >> 16 ||
+ 	    readl(host->base + MSDC_FIFOCS) & MSDC_FIFOCS_RXCNT) {
+ 		dev_err(host->dev, "TX/RX FIFO non-empty before start of IO. Reset\n");
+-		msdc_reset_hw(host);
++		if (msdc_reset_hw(host) && host->safe) {
++			cmd->error = host->safe->fatal;
++			msdc_request_done(host, mrq);
++			return;
++		}
+ 	}
+ 
+ 	cmd->error = 0;
+@@ -1317,6 +1576,15 @@ static void msdc_start_command(struct msdc_host *host,
+ static void msdc_cmd_next(struct msdc_host *host,
+ 		struct mmc_request *mrq, struct mmc_command *cmd)
+ {
++	if (host->safe && (host->safe->fatal || host->safe->shutting_down)) {
++		cmd->error = host->safe->fatal ?: -ESHUTDOWN;
++		if (mrq->data) {
++			mrq->data->error = cmd->error;
++			mrq->data->bytes_xfered = 0;
++		}
++		msdc_request_done(host, mrq);
++		return;
++	}
+ 	if ((cmd->error && !host->hs400_tuning &&
+ 	     !(cmd->error == -EILSEQ &&
+ 	     mmc_op_tuning(cmd->opcode))) ||
+@@ -1330,7 +1598,7 @@ static void msdc_cmd_next(struct msdc_host *host,
+ 		msdc_start_data(host, cmd, cmd->data);
+ }
+ 
+-static void msdc_ops_request(struct mmc_host *mmc, struct mmc_request *mrq)
++static void __msdc_ops_request(struct mmc_host *mmc, struct mmc_request *mrq)
+ {
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 
+@@ -1352,12 +1620,96 @@ static void msdc_ops_request(struct mmc_host *mmc, struct mmc_request *mrq)
+ 		msdc_start_command(host, mrq, mrq->cmd);
+ }
+ 
++static void msdc_safe_mrq_error(struct mmc_request *mrq, int error)
++{
++	mrq->cmd->error = error;
++	if (mrq->data) {
++		mrq->data->error = error;
++		mrq->data->bytes_xfered = 0;
++	}
++}
++
++/* Ownership was reserved before this possibly costly SG walk/copy. No spinlock. */
++static int msdc_safe_prepare(struct msdc_host *host, struct mmc_data *data)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	struct scatterlist *sg;
++	size_t len, total = 0;
++	int i;
++
++	s->data_len = 0;
++	if (!data)
++		return 0;
++	if (!data->blocks || !data->blksz || !data->sg ||
++	    data->sg_len <= 0 || data->sg_len > MAX_BD_NUM ||
++	    check_mul_overflow((size_t)data->blocks, (size_t)data->blksz, &len) ||
++	    len > MSDC_SAFE_BYTES ||
++	    (!!(data->flags & MMC_DATA_READ) == !!(data->flags & MMC_DATA_WRITE)))
++		return -EINVAL;
++	for_each_sg(data->sg, sg, data->sg_len, i)
++		if (check_add_overflow(total, (size_t)sg->length, &total))
++			return -EINVAL;
++	if (total != len)
++		return -EINVAL;
++	if ((data->flags & MMC_DATA_WRITE) &&
++	    sg_copy_to_buffer(data->sg, data->sg_len, s->bounce, len) != len)
++		return -EIO;
++	s->data_len = len;
++	data->bytes_xfered = 0;
++	return 0;
++}
++
++static void msdc_ops_request(struct mmc_host *mmc, struct mmc_request *mrq)
++{
++	struct msdc_host *host = mmc_priv(mmc);
++	struct msdc_mt6779_safety *s = host->safe;
++	unsigned long flags;
++	int ret;
++
++	if (!s) {
++		__msdc_ops_request(mmc, mrq);
++		return;
++	}
++	spin_lock_irqsave(&s->actor_lock, flags);
++	ret = s->fatal ?: (s->shutting_down ? -ESHUTDOWN : 0);
++	if (!ret && (host->mrq || s->done_mrq || s->preparing || s->dma_live ||
++		     s->power_busy || s->power_uncertain))
++		ret = -EBUSY;
++	if (!ret)
++		s->preparing = true;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	if (ret)
++		goto reject;
++
++	/* Previous terminal actors were drained before done_mrq was cleared. */
++	ret = msdc_safe_prepare(host, mrq->data);
++	spin_lock_irqsave(&s->actor_lock, flags);
++	if (!ret)
++		ret = s->fatal ?: (s->shutting_down ? -ESHUTDOWN : 0);
++	if (!ret && (host->mrq || s->done_mrq || s->dma_live ||
++		     s->power_busy || s->power_uncertain))
++		ret = -EBUSY;
++	s->preparing = false;
++	wake_up_all(&s->prepare_wait);
++	if (!ret) {
++		s->no_progress_irqs = 0;
++		__msdc_ops_request(mmc, mrq);
++	}
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	if (!ret)
++		return;
++reject:
++	msdc_safe_mrq_error(mrq, ret);
++	mmc_request_done(mmc, mrq);
++	/* Core completion may synchronously submit a new request. */
++}
++
+ static void msdc_pre_req(struct mmc_host *mmc, struct mmc_request *mrq)
+ {
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 	struct mmc_data *data = mrq->data;
+ 
+-	if (!data)
++	if (!data || host->safe)
+ 		return;
+ 
+ 	msdc_prepare_data(host, data);
+@@ -1370,7 +1722,7 @@ static void msdc_post_req(struct mmc_host *mmc, struct mmc_request *mrq,
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 	struct mmc_data *data = mrq->data;
+ 
+-	if (!data)
++	if (!data || host->safe)
+ 		return;
+ 
+ 	if (data->host_cookie) {
+@@ -1381,6 +1733,11 @@ static void msdc_post_req(struct mmc_host *mmc, struct mmc_request *mrq,
+ 
+ static void msdc_data_xfer_next(struct msdc_host *host, struct mmc_request *mrq)
+ {
++	if (host->safe && (host->safe->fatal || host->safe->shutting_down)) {
++		msdc_safe_mrq_error(mrq, host->safe->fatal ?: -ESHUTDOWN);
++		msdc_request_done(host, mrq);
++		return;
++	}
+ 	if (mmc_op_multi(mrq->cmd->opcode) && mrq->stop && !mrq->stop->error &&
+ 	    !mrq->sbc)
+ 		msdc_start_command(host, mrq, mrq->stop);
+@@ -1388,6 +1745,39 @@ static void msdc_data_xfer_next(struct msdc_host *host, struct mmc_request *mrq)
+ 		msdc_request_done(host, mrq);
+ }
+ 
++static void msdc_safe_data_done(struct msdc_host *host, u32 events,
++			       struct mmc_request *mrq, struct mmc_data *data)
++{
++	u32 errors = events & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR |
++		MSDC_INT_DMA_BDCSERR | MSDC_INT_DMA_GPDCSERR | MSDC_INT_DMA_PROTECT);
++	int ret;
++
++	if (host->data != data || !(errors || (events & MSDC_INT_XFER_COMPL)))
++		return;
++	host->data = NULL;
++	sdr_clr_bits(host->base + MSDC_INTEN, data_ints_mask);
++	ret = msdc_safe_stop(host);
++	data->bytes_xfered = 0;
++	if (ret || errors || (data->stop && data->stop->error)) {
++		host->error |= REQ_DAT_ERR;
++		if (ret)
++			data->error = ret;
++		else if (events & (MSDC_INT_DMA_BDCSERR | MSDC_INT_DMA_GPDCSERR |
++				 MSDC_INT_DMA_PROTECT))
++			data->error = -EIO;
++		else if (events & MSDC_INT_DATTMO)
++			data->error = -ETIMEDOUT;
++		else if (events & MSDC_INT_DATCRCERR)
++			data->error = -EILSEQ;
++		else
++			data->error = data->stop->error;
++	} else {
++		data->error = 0;
++		data->bytes_xfered = host->safe->data_len;
++	}
++	msdc_data_xfer_next(host, mrq);
++}
++
+ static void msdc_data_xfer_done(struct msdc_host *host, u32 events,
+ 				struct mmc_request *mrq, struct mmc_data *data)
+ {
+@@ -1401,6 +1791,10 @@ static void msdc_data_xfer_done(struct msdc_host *host, u32 events,
+ 	u32 val;
+ 	int ret;
+ 
++	if (host->safe) {
++		msdc_safe_data_done(host, events, mrq, data);
++		return;
++	}
+ 	spin_lock_irqsave(&host->lock, flags);
+ 	done = !host->data;
+ 	if (check_data)
+@@ -1476,11 +1870,180 @@ static void msdc_set_buswidth(struct msdc_host *host, u32 width)
+ 	dev_dbg(host->dev, "Bus Width = %d", width);
+ }
+ 
++static int msdc_init_hw(struct msdc_host *host);
++
++/* Native lab power operations never run under actor_lock. The core normally
++ * owns the host, while power_busy also excludes asynchronous request/PM actors.
++ */
++static int msdc_safe_power_begin(struct msdc_host *host, bool off)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	unsigned long flags;
++	int ret = 0;
++
++	ret = pm_runtime_resume_and_get(host->dev);
++	if (ret < 0)
++		return ret;
++	ret = 0;
++	spin_lock_irqsave(&s->actor_lock, flags);
++	if (s->power_uncertain)
++		ret = s->fatal ?: -EIO;
++	else if (!off && (s->fatal || s->shutting_down))
++		ret = s->fatal ?: -ESHUTDOWN;
++	else if (s->power_busy || s->preparing || s->done_mrq || host->mrq || s->dma_live)
++		ret = -EBUSY;
++	else
++		s->power_busy = true;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	if (ret)
++		pm_runtime_put_noidle(host->dev);
++	return ret;
++}
++
++static int msdc_safe_power_end(struct msdc_host *host, int error)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	unsigned long flags;
++
++	spin_lock_irqsave(&s->actor_lock, flags);
++	if (error) {
++		s->power_uncertain = true;
++		msdc_safe_fail(host, error);
++	}
++	s->power_busy = false;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	pm_runtime_mark_last_busy(host->dev);
++	pm_runtime_put_autosuspend(host->dev);
++	return error;
++}
++
++static void msdc_safe_reject_ios(struct msdc_host *host, int error)
++{
++	unsigned long flags;
++
++	/* set_ios has no errno return. A refused transition must also stop later
++	 * requests; it must not clear another actor's power_busy or release its PM.
++	 */
++	spin_lock_irqsave(&host->safe->actor_lock, flags);
++	msdc_safe_fail(host, error);
++	spin_unlock_irqrestore(&host->safe->actor_lock, flags);
++}
++
++static int msdc_safe_power_off(struct mmc_host *mmc)
++{
++	struct msdc_host *host = mmc_priv(mmc);
++	int ret;
++
++	ret = msdc_safe_power_begin(host, true);
++	if (ret)
++		return ret;
++	/* No consumer vote means no authority to switch off an inherited rail. */
++	if (!mmc->regulator_enabled && !host->vqmmc_enabled)
++		return msdc_safe_power_end(host, 0);
++	if (!READ_ONCE(host->safe->registers_live))
++		return msdc_safe_power_end(host, -EBUSY);
++	/* Stop the card clock with readback, even after a non-DMA fatal error.
++	 * No STOP/reset is attempted and uncertain DMA was rejected above.
++	 */
++	sdr_clr_bits(host->base + MSDC_CFG, MSDC_CFG_CKPDN);
++	if (readl(host->base + MSDC_CFG) & MSDC_CFG_CKPDN)
++		return msdc_safe_power_end(host, -EIO);
++	host->mclk = 0;
++	mmc->actual_clock = 0;
++	/* Drop I/O before card power. Never clear a failed consumer vote. */
++	if (host->vqmmc_enabled) {
++		ret = regulator_disable(mmc->supply.vqmmc);
++		if (ret)
++			return msdc_safe_power_end(host, ret);
++		host->vqmmc_enabled = false;
++	}
++	ret = mmc_regulator_set_ocr(mmc, mmc->supply.vmmc, 0);
++	return msdc_safe_power_end(host, ret);
++}
++
++static int msdc_safe_switch_volt(struct mmc_host *mmc, struct mmc_ios *ios)
++{
++	struct msdc_host *host = mmc_priv(mmc);
++	int ret;
++
++	/* This first profile is 3V/400kHz only. Reject 1.8V before any I/O. */
++	if (ios->signal_voltage != MMC_SIGNAL_VOLTAGE_330)
++		return -EINVAL;
++	ret = msdc_safe_power_begin(host, false);
++	if (ret)
++		return ret;
++	if (!mmc->regulator_enabled)
++		return msdc_safe_power_end(host, -EIO);
++	ret = mmc_regulator_set_vqmmc(mmc, ios);
++	if (!ret)
++		ret = pinctrl_select_state(host->pinctrl, host->pins_default);
++	return msdc_safe_power_end(host, ret);
++}
++
++static void msdc_safe_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
++{
++	struct msdc_host *host = mmc_priv(mmc);
++	int ret;
++
++	if (ios->power_mode == MMC_POWER_OFF) {
++		ret = msdc_safe_power_off(mmc);
++		if (ret) {
++			msdc_safe_reject_ios(host, ret);
++			dev_err(host->dev, "Native power off not proven: %d\n", ret);
++		}
++		return;
++	}
++	ret = msdc_safe_power_begin(host, false);
++	if (ret) {
++		msdc_safe_reject_ios(host, ret);
++		return;
++	}
++	if (!READ_ONCE(host->safe->registers_live) || ios->clock > 400000 ||
++	    ios->vdd != 18 || ios->signal_voltage != MMC_SIGNAL_VOLTAGE_330) {
++		ret = -EINVAL;
++		goto end;
++	}
++	if (ios->power_mode == MMC_POWER_UP) {
++		ret = pinctrl_select_state(host->pinctrl, host->pins_default);
++		if (ret)
++			goto end;
++		ret = msdc_init_hw(host);
++		if (ret)
++			goto end;
++		ret = mmc_regulator_set_ocr(mmc, mmc->supply.vmmc, ios->vdd);
++		if (ret)
++			goto end;
++	} else if (ios->power_mode == MMC_POWER_ON) {
++		if (!mmc->regulator_enabled) {
++			ret = -EIO;
++			goto end;
++		}
++		if (!host->vqmmc_enabled) {
++			ret = regulator_enable(mmc->supply.vqmmc);
++			if (ret)
++				goto end;
++			host->vqmmc_enabled = true;
++		}
++	} else {
++		ret = -EINVAL;
++		goto end;
++	}
++	msdc_set_buswidth(host, ios->bus_width);
++	if (host->mclk != ios->clock || host->timing != ios->timing)
++		ret = msdc_set_mclk(host, ios->timing, ios->clock);
++end:
++	msdc_safe_power_end(host, ret);
++	if (ret)
++		dev_err(host->dev, "Native power/ios state uncertain: %d\n", ret);
++}
++
+ static int msdc_ops_switch_volt(struct mmc_host *mmc, struct mmc_ios *ios)
+ {
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 	int ret;
+ 
++	if (host->safe)
++		return msdc_safe_switch_volt(mmc, ios);
+ 	if (!IS_ERR(mmc->supply.vqmmc)) {
+ 		if (ios->signal_voltage != MMC_SIGNAL_VOLTAGE_330 &&
+ 		    ios->signal_voltage != MMC_SIGNAL_VOLTAGE_180) {
+@@ -1513,7 +2076,7 @@ static int msdc_card_busy(struct mmc_host *mmc)
+ 	return !(status & BIT(16));
+ }
+ 
+-static void msdc_request_timeout(struct work_struct *work)
++static void __msdc_request_timeout(struct work_struct *work)
+ {
+ 	struct msdc_host *host = container_of(work, struct msdc_host,
+ 			req_timeout.work);
+@@ -1538,6 +2101,32 @@ static void msdc_request_timeout(struct work_struct *work)
+ 	}
+ }
+ 
++static void msdc_request_timeout(struct work_struct *work)
++{
++	struct msdc_host *host = container_of(work, struct msdc_host, req_timeout.work);
++	struct msdc_mt6779_safety *s = host->safe;
++	unsigned long flags, remaining, now;
++
++	if (!s) {
++		__msdc_request_timeout(work);
++		return;
++	}
++	spin_lock_irqsave(&s->actor_lock, flags);
++	if (!s->phase_armed || !host->mrq)
++		goto out;
++	/* A work item already running for phase A can wait behind phase B. */
++	now = jiffies;
++	if (time_before(now, s->phase_deadline)) {
++		remaining = s->phase_deadline - now;
++		mod_delayed_work(system_wq, &host->req_timeout, remaining);
++		goto out;
++	}
++	s->phase_armed = false;
++	__msdc_request_timeout(work);
++out:
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++}
++
+ static void __msdc_enable_sdio_irq(struct msdc_host *host, int enb)
+ {
+ 	if (enb) {
+@@ -1624,7 +2213,7 @@ static irqreturn_t msdc_cmdq_irq(struct msdc_host *host, u32 intsts)
+ 	return cqhci_irq(mmc, 0, cmd_err, dat_err);
+ }
+ 
+-static irqreturn_t msdc_irq(int irq, void *dev_id)
++static irqreturn_t __msdc_irq(int irq, void *dev_id)
+ {
+ 	struct msdc_host *host = (struct msdc_host *) dev_id;
+ 	struct mmc_host *mmc = mmc_from_priv(host);
+@@ -1669,6 +2258,8 @@ static irqreturn_t msdc_irq(int irq, void *dev_id)
+ 		}
+ 
+ 		if (!mrq) {
++			if (host->safe)
++				break;
+ 			dev_err(host->dev,
+ 				"%s: MRQ=NULL; events=%08X; event_mask=%08X\n",
+ 				__func__, events, event_mask);
+@@ -1687,23 +2278,131 @@ static irqreturn_t msdc_irq(int irq, void *dev_id)
+ 	return IRQ_HANDLED;
+ }
+ 
+-static void msdc_init_hw(struct msdc_host *host)
++static void msdc_safe_irq_fault(struct msdc_host *host, bool registers_live)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	struct mmc_request *mrq = host->mrq;
++
++	msdc_safe_quench_irq(host, registers_live);
++	if (mrq) {
++		msdc_safe_mrq_error(mrq, s->fatal);
++		msdc_request_done(host, mrq);
++	} else if (s->done_mrq) {
++		/* Already claimed terminal work; fail it without a second queue. */
++		msdc_safe_mrq_error(s->done_mrq, s->fatal);
++	}
++	/* No STOP/reset here: unproven DMA retains bounce and every descriptor. */
++}
++
++/* Native SD-only dispatcher; CQE/SDIO/internal-CD are excluded at probe. */
++static irqreturn_t msdc_safe_irq(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	struct mmc_request *previous_mrq = NULL;
++	struct mmc_command *previous_cmd = NULL;
++	struct mmc_data *previous_data = NULL;
++	u32 previous_pending = 0;
++	unsigned int round;
++	bool progressed = false;
++
++	if (s->irq_cpu_disabled)
++		return IRQ_HANDLED;
++	if (s->fatal) {
++		msdc_safe_irq_fault(host, s->registers_live);
++		return IRQ_HANDLED;
++	}
++	/* One late delivery is harmless. Persistent idle IRQs cannot flood CPU.
++	 * Do not access gated registers, even to acknowledge an old delivery.
++	 */
++	if (!host->mrq) {
++		if (++s->no_progress_irqs >= MSDC_SAFE_NO_PROGRESS_IRQ_BUDGET)
++			msdc_safe_irq_fault(host, s->registers_live);
++		return IRQ_HANDLED;
++	}
++	for (round = 0; round < MSDC_SAFE_IRQ_BUDGET; round++) {
++		struct mmc_request *mrq = host->mrq;
++		struct mmc_command *cmd = host->cmd;
++		struct mmc_data *data = host->data;
++		u32 events = readl(host->base + MSDC_INT);
++		u32 mask = readl(host->base + MSDC_INTEN);
++		u32 pending = events & mask;
++
++		if (!pending) {
++			/* Count deliveries across entries, even when W1C briefly clears. */
++			if (!progressed && ++s->no_progress_irqs >= MSDC_SAFE_NO_PROGRESS_IRQ_BUDGET)
++				msdc_safe_irq_fault(host, true);
++			return IRQ_HANDLED;
++		}
++		if (pending & ~(cmd_ints_mask | data_ints_mask))
++			break;
++		if (round && pending == previous_pending && mrq == previous_mrq &&
++		    cmd == previous_cmd && data == previous_data)
++			break;
++		previous_pending = pending;
++		previous_mrq = mrq;
++		previous_cmd = cmd;
++		previous_data = data;
++		writel(pending, host->base + MSDC_INT);
++		if (cmd)
++			msdc_cmd_done(host, pending, mrq, cmd);
++		else if (data)
++			msdc_data_xfer_done(host, pending, mrq, data);
++		else
++			break;
++		if (s->fatal) {
++			msdc_safe_irq_fault(host, true);
++			return IRQ_HANDLED;
++		}
++		if (host->mrq != mrq || host->cmd != cmd || host->data != data) {
++			progressed = true;
++			s->no_progress_irqs = 0;
++		}
++		if (!host->mrq)
++			return IRQ_HANDLED;
++	}
++	msdc_safe_irq_fault(host, true);
++	return IRQ_HANDLED;
++}
++
++static irqreturn_t msdc_irq(int irq, void *dev_id)
++{
++	struct msdc_host *host = dev_id;
++	irqreturn_t ret;
++
++	if (!host->safe)
++		return __msdc_irq(irq, dev_id);
++	spin_lock(&host->safe->actor_lock);
++	ret = msdc_safe_irq(host);
++	spin_unlock(&host->safe->actor_lock);
++	return ret;
++}
++
++static int msdc_init_hw(struct msdc_host *host)
+ {
+ 	u32 val;
+ 	u32 tune_reg = host->dev_comp->pad_tune_reg;
+ 	struct mmc_host *mmc = mmc_from_priv(host);
++	int ret;
+ 
++	if (host->safe && host->safe->fatal)
++		return host->safe->fatal;
+ 	if (host->reset) {
+-		reset_control_assert(host->reset);
++		ret = reset_control_assert(host->reset);
++		if (ret && host->safe)
++			return msdc_safe_fail(host, ret);
+ 		usleep_range(10, 50);
+-		reset_control_deassert(host->reset);
++		ret = reset_control_deassert(host->reset);
++		if (ret && host->safe)
++			return msdc_safe_fail(host, ret);
+ 	}
+ 
+ 	/* Configure to MMC/SD mode, clock free running */
+ 	sdr_set_bits(host->base + MSDC_CFG, MSDC_CFG_MODE | MSDC_CFG_CKPDN);
+ 
+ 	/* Reset */
+-	msdc_reset_hw(host);
++	ret = msdc_reset_hw(host);
++	if (ret && host->safe)
++		return ret;
+ 
+ 	/* Disable and clear all interrupts */
+ 	writel(0, host->base + MSDC_INTEN);
+@@ -1829,6 +2528,7 @@ static void msdc_init_hw(struct msdc_host *host)
+ 		host->saved_tune_para.pad_tune = readl(host->base + tune_reg);
+ 	}
+ 	dev_dbg(host->dev, "init hardware done!");
++	return 0;
+ }
+ 
+ static void msdc_deinit_hw(struct msdc_host *host)
+@@ -1886,16 +2586,24 @@ static void msdc_ops_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 	int ret;
+ 
++	if (host->safe) {
++		msdc_safe_set_ios(mmc, ios);
++		return;
++	}
+ 	msdc_set_buswidth(host, ios->bus_width);
+ 
+ 	/* Suspend/Resume will do power off/on */
+ 	switch (ios->power_mode) {
+ 	case MMC_POWER_UP:
+ 		if (!IS_ERR(mmc->supply.vmmc)) {
+-			msdc_init_hw(host);
++			ret = msdc_init_hw(host);
++			if (ret && host->safe)
++				return;
+ 			ret = mmc_regulator_set_ocr(mmc, mmc->supply.vmmc,
+ 					ios->vdd);
+ 			if (ret) {
++				if (host->safe)
++					msdc_safe_fail(host, ret);
+ 				dev_err(host->dev, "Failed to set vmmc power!\n");
+ 				return;
+ 			}
+@@ -1904,6 +2612,10 @@ static void msdc_ops_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
+ 	case MMC_POWER_ON:
+ 		if (!IS_ERR(mmc->supply.vqmmc) && !host->vqmmc_enabled) {
+ 			ret = regulator_enable(mmc->supply.vqmmc);
++			if (ret && host->safe) {
++				msdc_safe_fail(host, ret);
++				return;
++			}
+ 			if (ret)
+ 				dev_err(host->dev, "Failed to set vqmmc power!\n");
+ 			else
+@@ -1924,7 +2636,8 @@ static void msdc_ops_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
+ 	}
+ 
+ 	if (host->mclk != ios->clock || host->timing != ios->timing)
+-		msdc_set_mclk(host, ios->timing, ios->clock);
++		if (msdc_set_mclk(host, ios->timing, ios->clock) && host->safe)
++			return;
+ }
+ 
+ static u32 test_delay_bit(u32 delay, u32 bit)
+@@ -2617,6 +3330,8 @@ static void msdc_of_property_parse(struct platform_device *pdev,
+ 		host->cqhci = false;
+ }
+ 
++static bool msdc_safe_client(struct platform_device *pdev);
++
+ static int msdc_of_clock_parse(struct platform_device *pdev,
+ 			       struct msdc_host *host)
+ {
+@@ -2631,8 +3346,11 @@ static int msdc_of_clock_parse(struct platform_device *pdev,
+ 		return PTR_ERR(host->h_clk);
+ 
+ 	host->bus_clk = devm_clk_get_optional(&pdev->dev, "bus_clk");
+-	if (IS_ERR(host->bus_clk))
++	if (IS_ERR(host->bus_clk)) {
++		if (msdc_safe_client(pdev))
++			return PTR_ERR(host->bus_clk);
+ 		host->bus_clk = NULL;
++	}
+ 
+ 	/*source clock control gate is optional clock*/
+ 	host->src_clk_cg = devm_clk_get_optional(&pdev->dev, "source_cg");
+@@ -2650,12 +3368,17 @@ static int msdc_of_clock_parse(struct platform_device *pdev,
+ 		host->src_clk_cg = clk_get_parent(host->src_clk);
+ 		if (IS_ERR(host->src_clk_cg))
+ 			return PTR_ERR(host->src_clk_cg);
++		if (!host->src_clk_cg && msdc_safe_client(pdev))
++			return -EINVAL;
+ 	}
+ 
+ 	/* If present, always enable for this clock gate */
+ 	host->sys_clk_cg = devm_clk_get_optional_enabled(&pdev->dev, "sys_cg");
+-	if (IS_ERR(host->sys_clk_cg))
++	if (IS_ERR(host->sys_clk_cg)) {
++		if (msdc_safe_client(pdev))
++			return PTR_ERR(host->sys_clk_cg);
+ 		host->sys_clk_cg = NULL;
++	}
+ 
+ 	host->bulk_clks[0].id = "pclk_cg";
+ 	host->bulk_clks[1].id = "axi_cg";
+@@ -2670,11 +3393,289 @@ static int msdc_of_clock_parse(struct platform_device *pdev,
+ 	return 0;
+ }
+ 
++/* Work owns terminal MRQ until the core callback, which may reenter request. */
++static void msdc_safe_complete(struct work_struct *work)
++{
++	struct msdc_mt6779_safety *s = container_of(work, struct msdc_mt6779_safety,
++						 complete_work);
++	struct msdc_host *host = s->host;
++	struct mmc_request *mrq;
++	struct mmc_data *data;
++	unsigned long flags;
++	size_t len;
++	bool copy;
++
++	cancel_delayed_work_sync(&host->req_timeout);
++	if (s->irq_registered)
++		synchronize_irq(host->irq);
++	spin_lock_irqsave(&s->actor_lock, flags);
++	mrq = s->done_mrq;
++	if (!mrq) {
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		return;
++	}
++	if (s->dma_live && !s->fatal)
++		msdc_safe_stop(host);
++	if (host->error && !s->fatal)
++		msdc_reset_hw(host);
++	if (s->fatal)
++		msdc_safe_mrq_error(mrq, s->fatal);
++	data = mrq->data;
++	if (data && (mrq->cmd->error || data->error ||
++		     (mrq->sbc && mrq->sbc->error) || (mrq->stop && mrq->stop->error)))
++		data->bytes_xfered = 0;
++	len = s->data_len;
++	copy = data && (data->flags & MMC_DATA_READ) && !s->dma_live &&
++		!s->fatal && !mrq->cmd->error && !data->error &&
++		(!mrq->sbc || !mrq->sbc->error) && (!mrq->stop || !mrq->stop->error) &&
++		data->bytes_xfered == len && len;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	if (copy) {
++		dma_rmb();
++		if (sg_copy_from_buffer(data->sg, data->sg_len, s->bounce, len) != len)
++			msdc_safe_mrq_error(mrq, -EIO);
++	}
++	spin_lock_irqsave(&s->actor_lock, flags);
++	s->done_mrq = NULL;
++	s->data_len = 0;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	mmc_request_done(mmc_from_priv(host), mrq);
++	/* Do not touch old MRQ or host phase state after this reentrant callback. */
++}
++
++static bool msdc_safe_empty_bool(struct device_node *node, const char *name)
++{
++	int length;
++
++	return of_find_property(node, name, &length) && !length;
++}
++
++static bool msdc_safe_board(struct device_node *node)
++{
++	const char *first, *second;
++	u32 maximum;
++
++	return of_property_count_strings(node, "compatible") == 2 &&
++		!of_property_read_string_index(node, "compatible", 0, &first) &&
++		!strcmp(first, "bloodrose,cph2205-msdc1") &&
++		!of_property_read_string_index(node, "compatible", 1, &second) &&
++		!strcmp(second, "mediatek,mt6779-mmc") &&
++		msdc_safe_empty_bool(node, "bloodrose,cph2205-sd") &&
++		msdc_safe_empty_bool(node, "no-1-8-v") &&
++		!of_property_read_u32(node, "max-frequency", &maximum) &&
++		maximum && maximum <= 400000;
++}
++
++static int msdc_safe_supply_nodes(struct device_node *host)
++{
++	struct device_node *vmmc = of_parse_phandle(host, "vmmc-supply", 0);
++	struct device_node *vqmmc = of_parse_phandle(host, "vqmmc-supply", 0);
++	struct device_node *c5 = of_get_parent(vmmc), *c3 = of_get_parent(vqmmc);
++	struct device_node *p5 = of_get_parent(c5), *p3 = of_get_parent(c3);
++	u32 minimum, maximum;
++	int ret = -EINVAL;
++
++	if (!vmmc || !vqmmc || vmmc == vqmmc || !c5 || c5 != c3 || !p5 || p5 != p3 ||
++	    !of_device_is_available(vmmc) || !of_device_is_available(vqmmc) ||
++	    !of_device_is_available(p5) || !of_node_name_eq(vmmc, "ldo5") ||
++	    !of_node_name_eq(vqmmc, "ldo3") || !of_node_name_eq(c5, "regulators") ||
++	    of_property_count_strings(p5, "compatible") != 1 ||
++	    !of_device_is_compatible(p5, "bloodrose,cph2205-mt6360-sd-power") ||
++	    !msdc_safe_empty_bool(p5, "bloodrose,sd-power-lab"))
++		goto out;
++	if (of_property_read_u32(vmmc, "regulator-min-microvolt", &minimum) ||
++	    of_property_read_u32(vmmc, "regulator-max-microvolt", &maximum) ||
++	    minimum != 3000000 || maximum != 3000000)
++		goto out;
++	if (of_property_read_u32(vqmmc, "regulator-min-microvolt", &minimum) ||
++	    of_property_read_u32(vqmmc, "regulator-max-microvolt", &maximum) ||
++	    minimum != 1860000 || maximum != 3000000)
++		goto out;
++	ret = 0;
++out:
++	of_node_put(p3);
++	of_node_put(p5);
++	of_node_put(c3);
++	of_node_put(c5);
++	of_node_put(vqmmc);
++	of_node_put(vmmc);
++	return ret;
++}
++
++static int msdc_safe_supplies(struct mmc_host *mmc)
++{
++	int ret;
++
++	/* get_supply treats missing optional regulators as success. This board may
++	 * never proceed with missing/dummy handles or an unsupported target.
++	 */
++	if (IS_ERR_OR_NULL(mmc->supply.vmmc) || IS_ERR_OR_NULL(mmc->supply.vqmmc))
++		return -ENODEV;
++	ret = regulator_is_supported_voltage(mmc->supply.vmmc, 3000000, 3000000);
++	if (ret <= 0)
++		return ret ?: -EINVAL;
++	ret = regulator_is_supported_voltage(mmc->supply.vqmmc, 3000000, 3000000);
++	if (ret <= 0)
++		return ret ?: -EINVAL;
++	mmc->ocr_avail &= MMC_VDD_30_31;
++	if (!mmc->ocr_avail)
++		return -EINVAL;
++	mmc->ocr_avail_sd = mmc->ocr_avail_sd ?
++		mmc->ocr_avail_sd & MMC_VDD_30_31 : mmc->ocr_avail;
++	return mmc->ocr_avail_sd ? 0 : -EINVAL;
++}
++
++static bool msdc_safe_client(struct platform_device *pdev)
++{
++	struct resource *res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++
++	return of_device_is_compatible(pdev->dev.of_node, "bloodrose,cph2205-msdc1") ||
++		(of_device_is_compatible(pdev->dev.of_node, "mediatek,mt6779-mmc") &&
++		 res && res->start == 0x11240000);
++}
++
++static void msdc_safe_drain(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++	unsigned long flags;
++
++	if (!s->work_ready)
++		return;
++	spin_lock_irqsave(&s->actor_lock, flags);
++	s->shutting_down = true;
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	wait_event(s->prepare_wait, !READ_ONCE(s->preparing));
++	spin_lock_irqsave(&s->actor_lock, flags);
++	if (s->registers_live)
++		writel(0, host->base + MSDC_INTEN);
++	if (host->mrq) {
++		msdc_safe_mrq_error(host->mrq, -ESHUTDOWN);
++		msdc_request_done(host, host->mrq);
++	}
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	cancel_delayed_work_sync(&host->req_timeout);
++	if (s->irq_registered)
++		synchronize_irq(host->irq);
++	flush_work(&s->complete_work);
++}
++
++static bool msdc_safe_dma_address(dma_addr_t address, size_t length)
++{
++	return length && address <= DMA_BIT_MASK(36) &&
++		length - 1 <= DMA_BIT_MASK(36) - address;
++}
++
++/* No MMIO/CCF/pinctrl access precedes a fatal-owner/rebind rejection. */
++static int msdc_safe_probe_check(struct platform_device *pdev)
++{
++	struct resource *base, *top;
++	int ret = 0;
++
++	if (!IS_BUILTIN(CONFIG_MMC_MTK) ||
++	    !of_machine_is_compatible("mediatek,MT6779"))
++		return -EOPNOTSUPP;
++	if (!msdc_safe_board(pdev->dev.of_node) ||
++	    msdc_safe_supply_nodes(pdev->dev.of_node))
++		return -EINVAL;
++	base = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	top = platform_get_resource(pdev, IORESOURCE_MEM, 1);
++	if (!base || base->start != 0x11240000 || resource_size(base) != 0x10000 || !top ||
++	    top->start != 0x11e10000 || resource_size(top) != 0x1000)
++		return -EINVAL;
++	mutex_lock(&msdc_mt6779_owner_lock);
++	if (msdc_mt6779_owner)
++		ret = -EBUSY;
++	mutex_unlock(&msdc_mt6779_owner_lock);
++	return ret;
++}
++
++static int msdc_safe_alloc(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s;
++	int ret;
++
++	s = kzalloc(sizeof(*s), GFP_KERNEL);
++	if (!s)
++		return -ENOMEM;
++	mutex_lock(&msdc_mt6779_owner_lock);
++	if (msdc_mt6779_owner) {
++		mutex_unlock(&msdc_mt6779_owner_lock);
++		kfree(s);
++		return -EBUSY;
++	}
++	s->host = host;
++	s->dev = get_device(host->dev);
++	s->old_dma_mask = s->dev->dma_mask;
++	s->old_coherent_mask = s->dev->coherent_dma_mask;
++	s->dev->dma_mask = &s->dma_mask;
++	ret = dma_set_mask_and_coherent(s->dev, DMA_BIT_MASK(36));
++	if (ret)
++		goto fail;
++	s->bounce = dma_alloc_coherent(s->dev, MSDC_SAFE_BYTES,
++				       &s->bounce_dma, GFP_KERNEL);
++	if (!s->bounce) {
++		ret = -ENOMEM;
++		goto fail;
++	}
++	if (!msdc_safe_dma_address(s->bounce_dma, MSDC_SAFE_BYTES)) {
++		dma_free_coherent(s->dev, MSDC_SAFE_BYTES, s->bounce, s->bounce_dma);
++		ret = -EOVERFLOW;
++		goto fail;
++	}
++	spin_lock_init(&s->actor_lock);
++	init_waitqueue_head(&s->prepare_wait);
++	INIT_WORK(&s->complete_work, msdc_safe_complete);
++	msdc_mt6779_owner = s;
++	host->safe = s;
++	mutex_unlock(&msdc_mt6779_owner_lock);
++	return 0;
++fail:
++	s->dev->dma_mask = s->old_dma_mask;
++	s->dev->coherent_dma_mask = s->old_coherent_mask;
++	put_device(s->dev);
++	mutex_unlock(&msdc_mt6779_owner_lock);
++	kfree(s);
++	return ret;
++}
++
++static void msdc_safe_release(struct msdc_host *host)
++{
++	struct msdc_mt6779_safety *s = host->safe;
++
++	/* synchronize_irq alone cannot exclude a handler arriving after it returns. */
++	if (s->irq_registered) {
++		devm_free_irq(s->dev, host->irq, host);
++		s->irq_registered = false;
++	}
++	/* Not devm: every device-reachable allocation survives uncertain DMA. */
++	if (s->quarantined || s->dma_live) {
++		s->quarantined = true;
++		s->host = NULL;
++		dev_err(s->dev, "MSDC1 DMA ownership quarantined until reboot\n");
++		return;
++	}
++	mutex_lock(&msdc_mt6779_owner_lock);
++	if (s->dma.gpd)
++		dma_free_coherent(s->dev, 2 * sizeof(struct mt_gpdma_desc),
++				  s->dma.gpd, s->dma.gpd_addr);
++	if (s->dma.bd)
++		dma_free_coherent(s->dev, MAX_BD_NUM * sizeof(struct mt_bdma_desc),
++				  s->dma.bd, s->dma.bd_addr);
++	dma_free_coherent(s->dev, MSDC_SAFE_BYTES, s->bounce, s->bounce_dma);
++	s->dev->dma_mask = s->old_dma_mask;
++	s->dev->coherent_dma_mask = s->old_coherent_mask;
++	msdc_mt6779_owner = NULL;
++	put_device(s->dev);
++	mutex_unlock(&msdc_mt6779_owner_lock);
++	kfree(s);
++}
++
+ static int msdc_drv_probe(struct platform_device *pdev)
+ {
+ 	struct mmc_host *mmc;
+ 	struct msdc_host *host;
+ 	struct resource *res;
++	bool native;
+ 	int ret;
+ 
+ 	if (!pdev->dev.of_node) {
+@@ -2682,16 +3683,30 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ 		return -EINVAL;
+ 	}
+ 
++	native = msdc_safe_client(pdev);
++	if (native) {
++		ret = msdc_safe_probe_check(pdev);
++		if (ret)
++			return ret;
++	}
++
+ 	/* Allocate MMC host for this device */
+ 	mmc = devm_mmc_alloc_host(&pdev->dev, sizeof(struct msdc_host));
+ 	if (!mmc)
+ 		return -ENOMEM;
+ 
+ 	host = mmc_priv(mmc);
++	host->dev = &pdev->dev;
++	host->dev_comp = of_device_get_match_data(&pdev->dev);
+ 	ret = mmc_of_parse(mmc);
+ 	if (ret)
+ 		return ret;
+ 
++	if (native && ((mmc->caps2 & (MMC_CAP2_NO_MMC | MMC_CAP2_NO_SDIO)) !=
++		      (MMC_CAP2_NO_MMC | MMC_CAP2_NO_SDIO) ||
++		      (mmc->caps & MMC_CAP_NONREMOVABLE) ||
++		      of_property_read_bool(pdev->dev.of_node, "supports-cqe")))
++		return -EINVAL;
+ 	host->base = devm_platform_ioremap_resource(pdev, 0);
+ 	if (IS_ERR(host->base))
+ 		return PTR_ERR(host->base);
+@@ -2699,13 +3714,21 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ 	res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
+ 	if (res) {
+ 		host->top_base = devm_ioremap_resource(&pdev->dev, res);
+-		if (IS_ERR(host->top_base))
++		if (IS_ERR(host->top_base)) {
++			if (native)
++				return PTR_ERR(host->top_base);
+ 			host->top_base = NULL;
++		}
+ 	}
+ 
+ 	ret = mmc_regulator_get_supply(mmc);
+ 	if (ret)
+ 		return ret;
++	if (native) {
++		ret = msdc_safe_supplies(mmc);
++		if (ret)
++			return ret;
++	}
+ 
+ 	ret = msdc_of_clock_parse(pdev, host);
+ 	if (ret)
+@@ -2762,9 +3785,9 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ 
+ 	msdc_of_property_parse(pdev, host);
+ 
+-	host->dev = &pdev->dev;
+-	host->dev_comp = of_device_get_match_data(&pdev->dev);
+ 	host->src_clk_freq = clk_get_rate(host->src_clk);
++	if (native && !host->src_clk_freq)
++		return -EINVAL;
+ 	/* Set host parameters to mmc */
+ 	mmc->ops = &mt_msdc_ops;
+ 	if (host->dev_comp->clk_div_bits == 8)
+@@ -2801,7 +3824,13 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ 		host->dma_mask = DMA_BIT_MASK(36);
+ 	else
+ 		host->dma_mask = DMA_BIT_MASK(32);
+-	mmc_dev(mmc)->dma_mask = &host->dma_mask;
++	if (native) {
++		ret = msdc_safe_alloc(host);
++		if (ret)
++			return ret;
++	} else {
++		mmc_dev(mmc)->dma_mask = &host->dma_mask;
++	}
+ 
+ 	host->timeout_clks = 3 * 1048576;
+ 	host->dma.gpd = dma_alloc_coherent(&pdev->dev,
+@@ -2810,12 +3839,22 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ 	host->dma.bd = dma_alloc_coherent(&pdev->dev,
+ 				MAX_BD_NUM * sizeof(struct mt_bdma_desc),
+ 				&host->dma.bd_addr, GFP_KERNEL);
++	if (host->safe)
++		host->safe->dma = host->dma;
+ 	if (!host->dma.gpd || !host->dma.bd) {
+ 		ret = -ENOMEM;
+ 		goto release_mem;
+ 	}
++	if (host->safe &&
++	    (!msdc_safe_dma_address(host->dma.gpd_addr, 2 * sizeof(struct mt_gpdma_desc)) ||
++	     !msdc_safe_dma_address(host->dma.bd_addr, MAX_BD_NUM * sizeof(struct mt_bdma_desc)))) {
++		ret = -EOVERFLOW;
++		goto release_mem;
++	}
+ 	msdc_init_gpd_bd(host, &host->dma);
+ 	INIT_DELAYED_WORK(&host->req_timeout, msdc_request_timeout);
++	if (host->safe)
++		host->safe->work_ready = true;
+ 	spin_lock_init(&host->lock);
+ 
+ 	platform_set_drvdata(pdev, mmc);
+@@ -2824,7 +3863,16 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ 		dev_err(&pdev->dev, "Cannot ungate clocks!\n");
+ 		goto release_clk;
+ 	}
+-	msdc_init_hw(host);
++	if (host->safe &&
++	    ((readl(host->base + MSDC_DMA_CFG) & MSDC_DMA_CFG_STS) ||
++	     (readl(host->base + MSDC_DMA_CTRL) &
++	      (MSDC_DMA_CTRL_START | MSDC_DMA_CTRL_STOP)))) {
++		ret = msdc_safe_fail(host, -EBUSY);
++		goto release_clk;
++	}
++	ret = msdc_init_hw(host);
++	if (ret && host->safe)
++		goto release_clk;
+ 
+ 	if (mmc->caps2 & MMC_CAP2_CQE) {
+ 		host->cq_host = devm_kzalloc(mmc->parent,
+@@ -2853,6 +3901,8 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		goto release;
+ 
++	if (host->safe)
++		host->safe->irq_registered = true;
+ 	pm_runtime_set_active(host->dev);
+ 	pm_runtime_set_autosuspend_delay(host->dev, MTK_MMC_AUTOSUSPEND_DELAY);
+ 	pm_runtime_use_autosuspend(host->dev);
+@@ -2866,12 +3916,21 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ end:
+ 	pm_runtime_disable(host->dev);
+ release:
++	if (host->safe)
++		msdc_safe_drain(host);
+ 	msdc_deinit_hw(host);
+ release_clk:
+-	msdc_gate_clock(host);
++	if (host->safe)
++		msdc_safe_drain(host);
++	if (!host->safe || !host->safe->dma_live)
++		msdc_gate_clock(host);
+ 	platform_set_drvdata(pdev, NULL);
+ release_mem:
+ 	device_init_wakeup(&pdev->dev, false);
++	if (host->safe) {
++		msdc_safe_release(host);
++		return ret;
++	}
+ 	if (host->dma.gpd)
+ 		dma_free_coherent(&pdev->dev,
+ 			2 * sizeof(struct mt_gpdma_desc),
+@@ -2891,6 +3950,38 @@ static void msdc_drv_remove(struct platform_device *pdev)
+ 	mmc = platform_get_drvdata(pdev);
+ 	host = mmc_priv(mmc);
+ 
++	if (host->safe) {
++		struct msdc_mt6779_safety *s = host->safe;
++		unsigned long flags;
++		int ret;
++
++		spin_lock_irqsave(&s->actor_lock, flags);
++		s->shutting_down = true;
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		wait_event(s->prepare_wait, !READ_ONCE(s->preparing));
++		ret = pm_runtime_resume_and_get(host->dev);
++		mmc_remove_host(mmc);
++		msdc_safe_drain(host);
++		spin_lock_irqsave(&s->actor_lock, flags);
++		if (s->dma_live) {
++			if (ret < 0)
++				msdc_safe_fail(host, ret);
++			else if (!s->fatal)
++				msdc_safe_stop(host);
++		}
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		if (ret >= 0 && !s->quarantined)
++			msdc_deinit_hw(host);
++		if (!s->dma_live)
++			msdc_gate_clock(host);
++		pm_runtime_disable(host->dev);
++		if (ret >= 0)
++			pm_runtime_put_noidle(host->dev);
++		platform_set_drvdata(pdev, NULL);
++		device_init_wakeup(&pdev->dev, false);
++		msdc_safe_release(host);
++		return;
++	}
+ 	pm_runtime_get_sync(host->dev);
+ 
+ 	platform_set_drvdata(pdev, NULL);
+@@ -2971,6 +4062,18 @@ static int __maybe_unused msdc_runtime_suspend(struct device *dev)
+ 	struct mmc_host *mmc = dev_get_drvdata(dev);
+ 	struct msdc_host *host = mmc_priv(mmc);
+ 
++	if (host->safe) {
++		struct msdc_mt6779_safety *s = host->safe;
++		unsigned long flags;
++		int ret;
++
++		spin_lock_irqsave(&s->actor_lock, flags);
++		ret = s->fatal ?: ((host->mrq || s->done_mrq || s->preparing ||
++				    s->dma_live || s->power_busy || s->power_uncertain) ? -EBUSY : 0);
++		spin_unlock_irqrestore(&s->actor_lock, flags);
++		if (ret)
++			return ret;
++	}
+ 	msdc_save_reg(host);
+ 
+ 	if (sdio_irq_claimed(mmc)) {
+@@ -3045,9 +4148,49 @@ static const struct dev_pm_ops msdc_dev_pm_ops = {
+ 	SET_RUNTIME_PM_OPS(msdc_runtime_suspend, msdc_runtime_resume, NULL)
+ };
+ 
++static void msdc_drv_shutdown(struct platform_device *pdev)
++{
++	struct mmc_host *mmc = platform_get_drvdata(pdev);
++	struct msdc_host *host;
++	struct msdc_mt6779_safety *s;
++	unsigned long flags;
++	int ret;
++	bool busy;
++
++	if (!mmc)
++		return;
++	host = mmc_priv(mmc);
++	s = host->safe;
++	if (!s)
++		return;
++	spin_lock_irqsave(&s->actor_lock, flags);
++	s->shutting_down = true;
++	busy = host->mrq || s->done_mrq || s->preparing || s->dma_live || s->power_busy;
++	if (busy)
++		msdc_safe_fail(host, -EBUSY);
++	spin_unlock_irqrestore(&s->actor_lock, flags);
++	if (busy) {
++		dev_err(host->dev, "Shutdown retains uncertain DMA/power ownership\n");
++		return;
++	}
++	ret = pm_runtime_resume_and_get(host->dev);
++	if (ret < 0) {
++		dev_err(host->dev, "Shutdown cannot prove live clocks: %d\n", ret);
++		return;
++	}
++	ret = msdc_safe_power_off(mmc);
++	if (ret)
++		dev_err(host->dev, "Shutdown power off not proven: %d\n", ret);
++	pm_runtime_put_noidle(host->dev);
++	/* No remove/free/reset: device/IOMMU/CCF teardown and warm reset remain
++	 * separate platform gates whenever quiescence could not be demonstrated.
++	 */
++}
++
+ static struct platform_driver mt_msdc_driver = {
+ 	.probe = msdc_drv_probe,
+ 	.remove_new = msdc_drv_remove,
++	.shutdown = msdc_drv_shutdown,
+ 	.driver = {
+ 		.name = "mtk-msdc",
+ 		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
+diff --git a/drivers/pinctrl/mediatek/mtk-eint.c b/drivers/pinctrl/mediatek/mtk-eint.c
+index 27f0a54e12bfe3068d610749be801801887e5601..39a30c09a823ec13c1962ebdea459a323ab43975 100644
+--- a/drivers/pinctrl/mediatek/mtk-eint.c
++++ b/drivers/pinctrl/mediatek/mtk-eint.c
+@@ -352,6 +352,10 @@ static void mtk_eint_irq_handler(struct irq_desc *desc)
+ 			index = eint_num + offset;
+ 			status &= ~BIT(offset);
+ 
++			/* The last bank may contain fewer than 32 valid lines. */
++			if (index >= eint->hw->ap_num)
++				continue;
++
+ 			/*
+ 			 * If we get an interrupt on pin that was only required
+ 			 * for wake (but no real interrupt requested), mask the
+diff --git a/drivers/pinctrl/mediatek/pinctrl-mt6779.c b/drivers/pinctrl/mediatek/pinctrl-mt6779.c
+index 62d4f5ad6737da75e315aa0b58738a2a40a3c357..42d0d3bf6874b503fe930d6eda8dae0a5ce7757f 100644
+--- a/drivers/pinctrl/mediatek/pinctrl-mt6779.c
++++ b/drivers/pinctrl/mediatek/pinctrl-mt6779.c
+@@ -5,6 +5,8 @@
+  *
+  */
+ 
++#include <linux/errno.h>
++#include <linux/io.h>
+ #include <linux/module.h>
+ #include "pinctrl-mtk-mt6779.h"
+ #include "pinctrl-paris.h"
+@@ -734,12 +736,34 @@ static const char * const mt6779_pinctrl_register_base_names[] = {
+ 
+ static const struct mtk_eint_hw mt6779_eint_hw = {
+ 	.port_mask = 7,
+-	.ports     = 6,
++	.ports     = 7,
+ 	.ap_num    = 195,
+ 	.db_cnt    = 13,
+ 	.db_time   = debounce_time_mt2701,
+ };
+ 
++/* Normal MSDC1 pads only; PAD_A routing is outside this candidate. */
++static int mt6779_pinmux_set(struct mtk_pinctrl *hw,
++			     const struct mtk_pin_desc *desc, u8 muxval)
++{
++	void __iomem *reg;
++	unsigned long flags;
++	u32 value;
++
++	if (muxval != 1 || desc->number < 134 || desc->number > 139)
++		return 0;
++
++	reg = hw->base[0] + 0x600;
++	spin_lock_irqsave(&hw->lock, flags);
++	value = readl(reg);
++	writel(value & ~BIT(9), reg);
++	/* Complete and check the selector write before programming MODE. */
++	value = readl(reg);
++	spin_unlock_irqrestore(&hw->lock, flags);
++
++	return value & BIT(9) ? -EIO : 0;
++}
++
+ static const struct mtk_pin_soc mt6779_data = {
+ 	.reg_cal = mt6779_reg_cals,
+ 	.pins = mtk_pins_mt6779,
+@@ -750,6 +774,7 @@ static const struct mtk_pin_soc mt6779_data = {
+ 	.ies_present = true,
+ 	.base_names = mt6779_pinctrl_register_base_names,
+ 	.nbase_names = ARRAY_SIZE(mt6779_pinctrl_register_base_names),
++	.pinmux_set = mt6779_pinmux_set,
+ 	.bias_set_combo = mtk_pinconf_bias_set_combo,
+ 	.bias_get_combo = mtk_pinconf_bias_get_combo,
+ 	.drive_set = mtk_pinconf_drive_set_raw,
+diff --git a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h
+index 23688ca6d04e81c2af67cb15062a0f3726b844fe..13b47a0040fe0e5b925669774e6444efd2ac62f8 100644
+--- a/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h
++++ b/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.h
+@@ -251,6 +251,10 @@ struct mtk_pin_soc {
+ 	const struct mtk_pin_rsel	*pin_rsel;
+ 	unsigned int			npin_rsel;
+ 
++	/* Optional SoC mux prerequisites; generic MODE programming follows. */
++	int (*pinmux_set)(struct mtk_pinctrl *hw,
++			  const struct mtk_pin_desc *desc, u8 muxval);
++
+ 	/* Specific pinconfig operations */
+ 	int (*bias_disable_set)(struct mtk_pinctrl *hw,
+ 				const struct mtk_pin_desc *desc);
+diff --git a/drivers/pinctrl/mediatek/pinctrl-paris.c b/drivers/pinctrl/mediatek/pinctrl-paris.c
+index 9cd7fe3c3e0df16580577ebcabb5b02a583c1005..cdc26e23958a22458fc37df384555b8856a271cb 100644
+--- a/drivers/pinctrl/mediatek/pinctrl-paris.c
++++ b/drivers/pinctrl/mediatek/pinctrl-paris.c
+@@ -751,6 +751,7 @@ static int mtk_pmx_set_mux(struct pinctrl_dev *pctldev,
+ 	struct mtk_pinctrl_group *grp = hw->groups + group;
+ 	const struct mtk_func_desc *desc_func;
+ 	const struct mtk_pin_desc *desc;
++	int err;
+ 	bool ret;
+ 
+ 	ret = mtk_pctrl_is_function_valid(hw, grp->pin, function);
+@@ -765,6 +766,11 @@ static int mtk_pmx_set_mux(struct pinctrl_dev *pctldev,
+ 		return -EINVAL;
+ 
+ 	desc = (const struct mtk_pin_desc *)&hw->soc->pins[grp->pin];
++	if (hw->soc->pinmux_set) {
++		err = hw->soc->pinmux_set(hw, desc, desc_func->muxval);
++		if (err)
++			return err;
++	}
+ 	mtk_hw_set_value(hw, desc, PINCTRL_PIN_REG_MODE, desc_func->muxval);
+ 
+ 	return 0;
+diff --git a/drivers/regulator/Kconfig b/drivers/regulator/Kconfig
+index 965d4f0c18a6c0bfaff78fd4a8e7b31cb099bd03..ab720bc91a9b57e8861c567bfe560fbd48267854 100644
+--- a/drivers/regulator/Kconfig
++++ b/drivers/regulator/Kconfig
+@@ -869,6 +869,25 @@ config REGULATOR_MT6359
+ 	  This driver supports the control of different power rails of device
+ 	  through regulator interface.
+ 
++config BLOODROSE_MT6360_OBSERVE
++	bool "BloodRose CPH2205 MT6360 two-output observation only"
++	depends on MFD_MT6360=y && OF
++	help
++	  Laboratory opt-in cached-state observation of LDO3 and LDO5 only.
++	  No IRQ, voltage/enable/mode writes, or physical VIN model.
++	  This does not provide functional SD power control.
++
++config REGULATOR_BLOODROSE_MT6360_SD_POWER
++	bool "BloodRose CPH2205 two-output SD laboratory power"
++	depends on I2C=y && OF && ARCH_MEDIATEK
++	select CRC8
++	help
++	  Explicit board-only, initially-off LDO3/LDO5 provider on PMU34/LDO64.
++	  Fixed CRC transfers, fresh state, bounded PG checks, owned writes only.
++	  Three-volt laboratory phase: no 1.8-V switch, generic MFD children,
++	  IRQ/OCP notification, PMU masks/ACK, physical VIN model or suspend.
++	  This does not by itself enable MMC or validate electrical behavior.
++
+ config REGULATOR_MT6360
+ 	tristate "MT6360 SubPMIC Regulator"
+ 	depends on MFD_MT6360
+diff --git a/drivers/regulator/Makefile b/drivers/regulator/Makefile
+index 23074714a81a3e8910c53f52e7b73a0f5604059a..556ac53aa11a67605b3c9d9392f49790e9ef0335 100644
+--- a/drivers/regulator/Makefile
++++ b/drivers/regulator/Makefile
+@@ -197,3 +197,5 @@ obj-$(CONFIG_REGULATOR_WM8400) += wm8400-regulator.o
+ obj-$(CONFIG_REGULATOR_WM8994) += wm8994-regulator.o
+ 
+ ccflags-$(CONFIG_REGULATOR_DEBUG) += -DDEBUG
++obj-$(CONFIG_BLOODROSE_MT6360_OBSERVE) += mt6360-observe.o
++obj-$(CONFIG_REGULATOR_BLOODROSE_MT6360_SD_POWER) += mt6360-sd-power.o
+diff --git a/drivers/regulator/core.c b/drivers/regulator/core.c
+index d2e21dc61dd7d548fb1d7a31e25726e99d528225..68d3d1ae3774791d4680c439e78de89b7628d88c 100644
+--- a/drivers/regulator/core.c
++++ b/drivers/regulator/core.c
+@@ -6210,11 +6210,51 @@ static int __init regulator_init(void)
+ /* init early to allow our consumers to complete system booting */
+ core_initcall(regulator_init);
+ 
++/*
++ * Temporary BloodRose lab opt-in: preserve only an otherwise-unused MT6359
++ * regulator's state at late cleanup. This is not a permanent power policy.
++ */
++static bool bloodrose_hold_unclaimed_mt6359(struct regulator_dev *rdev)
++{
++	struct device_node *root, *node, *parent;
++	bool opted_in;
++
++	root = of_find_node_by_path("/");
++	if (!root)
++		return false;
++
++	/* match_string uses strcmp, unlike the default OF compatible matcher. */
++	opted_in = of_property_match_string(root, "compatible",
++					   "mediatek,MT6779") >= 0 &&
++		   of_property_read_bool(root,
++			"bloodrose,hold-unclaimed-mt6359-regulators");
++	of_node_put(root);
++	if (!opted_in)
++		return false;
++
++	node = of_node_get(rdev->dev.of_node);
++	if (!node && rdev->dev.parent)
++		node = of_node_get(rdev->dev.parent->of_node);
++
++	while (node) {
++		if (of_property_match_string(node, "compatible",
++					     "mediatek,mt6359") >= 0) {
++			of_node_put(node);
++			return true;
++		}
++		parent = of_get_parent(node);
++		of_node_put(node);
++		node = parent;
++	}
++
++	return false;
++}
++
+ static int regulator_late_cleanup(struct device *dev, void *data)
+ {
+ 	struct regulator_dev *rdev = dev_to_rdev(dev);
+ 	struct regulation_constraints *c = rdev->constraints;
+-	int ret;
++	int ret, enabled;
+ 
+ 	if (c && c->always_on)
+ 		return 0;
+@@ -6228,10 +6268,18 @@ static int regulator_late_cleanup(struct device *dev, void *data)
+ 		goto unlock;
+ 
+ 	/* If reading the status failed, assume that it's off. */
+-	if (_regulator_is_enabled(rdev) <= 0)
++	enabled = _regulator_is_enabled(rdev);
++	if (enabled <= 0)
+ 		goto unlock;
+ 
+ 	if (have_full_constraints()) {
++		if (bloodrose_hold_unclaimed_mt6359(rdev)) {
++			rdev_info(rdev,
++				  "BLOODROSE_REG_HOLD_V1 name=%.48s enabled_rc=%d use_count=%u always_on=%u boot_on=%u valid_ops_mask=0x%x\n",
++				  rdev_get_name(rdev), enabled, rdev->use_count,
++				  c->always_on, c->boot_on, c->valid_ops_mask);
++			goto unlock;
++		}
+ 		/* We log since this may kill the system if it goes
+ 		 * wrong.
+ 		 */
+diff --git a/drivers/regulator/mt6360-observe.c b/drivers/regulator/mt6360-observe.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..e850133fd03c9b3fb538c0faa53e8e8fba5f8653
+--- /dev/null
++++ b/drivers/regulator/mt6360-observe.c
+@@ -0,0 +1,284 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * BloodRose CPH2205 MT6360 observation profile.
++ * Voltage tables: MediaTek OPPO source 235dfa346382bc864a73f37d2753cd491a072570,
++ * drivers/misc/mediatek/pmic/mt6360/ldo/mt6360_ldo_i2c.c (GPL v2).
++ * Native regulator integration follows ACK ebbf6177d5ae MT6360/core APIs.
++ * Read-only cached sample, not a functional SD power implementation.
++ */
++#include <linux/init.h>
++#include <linux/mfd/mt6360-observe.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/regulator/driver.h>
++#include <linux/regulator/machine.h>
++
++static const struct linear_range bloodrose_ldo3_ranges[] = {
++	REGULATOR_LINEAR_RANGE(1200000, 0x00, 0x09, 10000),
++	REGULATOR_LINEAR_RANGE(1300000, 0x0a, 0x10, 0),
++	REGULATOR_LINEAR_RANGE(1310000, 0x11, 0x19, 10000),
++	REGULATOR_LINEAR_RANGE(1400000, 0x1a, 0x1f, 0),
++	REGULATOR_LINEAR_RANGE(1500000, 0x20, 0x29, 10000),
++	REGULATOR_LINEAR_RANGE(1600000, 0x2a, 0x2f, 0),
++	REGULATOR_LINEAR_RANGE(1700000, 0x30, 0x39, 10000),
++	REGULATOR_LINEAR_RANGE(1800000, 0x3a, 0x40, 0),
++	REGULATOR_LINEAR_RANGE(1810000, 0x41, 0x49, 10000),
++	REGULATOR_LINEAR_RANGE(1900000, 0x4a, 0x4f, 0),
++	REGULATOR_LINEAR_RANGE(2000000, 0x50, 0x59, 10000),
++	REGULATOR_LINEAR_RANGE(2100000, 0x5a, 0x60, 0),
++	REGULATOR_LINEAR_RANGE(2110000, 0x61, 0x69, 10000),
++	REGULATOR_LINEAR_RANGE(2200000, 0x6a, 0x70, 0),
++	REGULATOR_LINEAR_RANGE(2210000, 0x71, 0x79, 10000),
++	REGULATOR_LINEAR_RANGE(2300000, 0x7a, 0x7f, 0),
++	REGULATOR_LINEAR_RANGE(2700000, 0x80, 0x89, 10000),
++	REGULATOR_LINEAR_RANGE(2800000, 0x8a, 0x90, 0),
++	REGULATOR_LINEAR_RANGE(2810000, 0x91, 0x99, 10000),
++	REGULATOR_LINEAR_RANGE(2900000, 0x9a, 0xa0, 0),
++	REGULATOR_LINEAR_RANGE(2910000, 0xa1, 0xa9, 10000),
++	REGULATOR_LINEAR_RANGE(3000000, 0xaa, 0xb0, 0),
++	REGULATOR_LINEAR_RANGE(3010000, 0xb1, 0xb9, 10000),
++	REGULATOR_LINEAR_RANGE(3100000, 0xba, 0xc0, 0),
++	REGULATOR_LINEAR_RANGE(3110000, 0xc1, 0xc9, 10000),
++	REGULATOR_LINEAR_RANGE(3200000, 0xca, 0xcf, 0),
++	REGULATOR_LINEAR_RANGE(3300000, 0xd0, 0xd9, 10000),
++	REGULATOR_LINEAR_RANGE(3400000, 0xda, 0xe0, 0),
++	REGULATOR_LINEAR_RANGE(3410000, 0xe1, 0xe9, 10000),
++	REGULATOR_LINEAR_RANGE(3500000, 0xea, 0xf0, 0),
++	REGULATOR_LINEAR_RANGE(3510000, 0xf1, 0xf9, 10000),
++	REGULATOR_LINEAR_RANGE(3600000, 0xfa, 0xff, 0),
++};
++
++static const struct linear_range bloodrose_ldo5_ranges[] = {
++	REGULATOR_LINEAR_RANGE(2700000, 0x00, 0x09, 10000),
++	REGULATOR_LINEAR_RANGE(2800000, 0x0a, 0x10, 0),
++	REGULATOR_LINEAR_RANGE(2810000, 0x11, 0x19, 10000),
++	REGULATOR_LINEAR_RANGE(2900000, 0x1a, 0x20, 0),
++	REGULATOR_LINEAR_RANGE(2910000, 0x21, 0x29, 10000),
++	REGULATOR_LINEAR_RANGE(3000000, 0x2a, 0x30, 0),
++	REGULATOR_LINEAR_RANGE(3010000, 0x31, 0x39, 10000),
++	REGULATOR_LINEAR_RANGE(3100000, 0x3a, 0x40, 0),
++	REGULATOR_LINEAR_RANGE(3110000, 0x41, 0x49, 10000),
++	REGULATOR_LINEAR_RANGE(3200000, 0x4a, 0x4f, 0),
++	REGULATOR_LINEAR_RANGE(3300000, 0x50, 0x59, 10000),
++	REGULATOR_LINEAR_RANGE(3400000, 0x5a, 0x60, 0),
++	REGULATOR_LINEAR_RANGE(3410000, 0x61, 0x69, 10000),
++	REGULATOR_LINEAR_RANGE(3500000, 0x6a, 0x70, 0),
++	REGULATOR_LINEAR_RANGE(3510000, 0x71, 0x79, 10000),
++	REGULATOR_LINEAR_RANGE(3600000, 0x7a, 0x7f, 0),
++};
++
++struct bloodrose_observe {
++	struct bloodrose_mt6360_snapshot sample;
++	struct regulator_init_data init[2];
++	unsigned int providers;
++	atomic_t denied_changes;
++};
++
++/* Non-NULL deny callbacks prevent core's uncontrollable => always_on fallback. */
++static int bloodrose_deny_change(struct regulator_dev *rdev)
++{
++	struct bloodrose_observe *obs = rdev_get_drvdata(rdev);
++
++	atomic_inc(&obs->denied_changes);
++	return -EPERM;
++}
++
++static int bloodrose_deny_value(struct regulator_dev *rdev, unsigned int value)
++{
++	return bloodrose_deny_change(rdev);
++}
++
++static unsigned int bloodrose_ctrl(struct regulator_dev *rdev)
++{
++	struct bloodrose_observe *obs = rdev_get_drvdata(rdev);
++
++	return rdev_get_id(rdev) == 3 ? obs->sample.ldo_04_07[1] : obs->sample.ldo_0b;
++}
++
++static int bloodrose_get_voltage_sel(struct regulator_dev *rdev)
++{
++	struct bloodrose_observe *obs = rdev_get_drvdata(rdev);
++
++	return rdev_get_id(rdev) == 3 ? obs->sample.ldo_09 : obs->sample.ldo_0f & 0x7f;
++}
++
++static int bloodrose_is_enabled(struct regulator_dev *rdev)
++{
++	/* OEM/F72 reports PG bit 2, distinct from software request bit 6. */
++	return !!(bloodrose_ctrl(rdev) & 0x04);
++}
++
++static unsigned int bloodrose_get_mode(struct regulator_dev *rdev)
++{
++	/* OEM/F72 actual mode [1:0], not ACK requested mode [5:4]. */
++	switch (bloodrose_ctrl(rdev) & 3) {
++	case 0: return REGULATOR_MODE_NORMAL;
++	case 2: return REGULATOR_MODE_IDLE;
++	case 3: return REGULATOR_MODE_STANDBY;
++	default: return REGULATOR_MODE_INVALID;
++	}
++}
++
++static int bloodrose_get_status(struct regulator_dev *rdev)
++{
++	return bloodrose_is_enabled(rdev) ? REGULATOR_STATUS_ON : REGULATOR_STATUS_OFF;
++}
++
++static const struct regulator_ops bloodrose_ops = {
++	.list_voltage = regulator_list_voltage_linear_range,
++	.get_voltage_sel = bloodrose_get_voltage_sel,
++	.is_enabled = bloodrose_is_enabled,
++	.get_mode = bloodrose_get_mode,
++	.get_status = bloodrose_get_status,
++	.enable = bloodrose_deny_change,
++	.disable = bloodrose_deny_change,
++	.set_voltage_sel = bloodrose_deny_value,
++	.set_mode = bloodrose_deny_value,
++};
++
++#define OBS_DESC(_id, _ranges, _count, _vreg, _mask, _ereg) { \
++	.name = "bloodrose-ldo" #_id "-observe", .id = _id, \
++	.owner = THIS_MODULE, .type = REGULATOR_VOLTAGE, .ops = &bloodrose_ops, \
++	.linear_ranges = _ranges, .n_linear_ranges = ARRAY_SIZE(_ranges), \
++	.n_voltages = _count, .vsel_reg = _vreg, .vsel_mask = _mask, \
++	.enable_reg = _ereg, .enable_mask = 0x40, .off_on_delay = 120, \
++}
++
++/* No of_match: prevents OF core reparsing apply_uV/boot/suspend properties.
++ * No supply_name: physical VIN remains explicitly unmanaged in this lab phase.
++ */
++static const struct regulator_desc bloodrose_descs[] = {
++	OBS_DESC(3, bloodrose_ldo3_ranges, 256, 0x209, 0xff, 0x205),
++	OBS_DESC(5, bloodrose_ldo5_ranges, 128, 0x20f, 0x7f, 0x20b),
++};
++
++static ssize_t snapshot_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct bloodrose_observe *obs = dev_get_drvdata(dev);
++	const struct bloodrose_mt6360_snapshot *s = &obs->sample;
++
++	return sysfs_emit(buf,
++		"profile=%s\nphase=observe-only\nsample=probe-cached\n"
++		"provider_count=%u\nldo_ids=3,5\nvalid_ops_mask=0\ndenied_changes=%d\n"
++		"auto_init=none\ninput_supplies=unmanaged\nirq_policy=none\n"
++		"pmu_id=%02x\nldo_04_07=%02x%02x%02x%02x\n"
++		"ldo_09=%02x\nldo_0b=%02x\nldo_0f=%02x\n",
++		BLOODROSE_MT6360_PROFILE, obs->providers,
++		atomic_read(&obs->denied_changes), s->pmu_id,
++		s->ldo_04_07[0], s->ldo_04_07[1], s->ldo_04_07[2], s->ldo_04_07[3],
++		s->ldo_09, s->ldo_0b, s->ldo_0f);
++}
++static DEVICE_ATTR_RO(snapshot);
++
++static struct attribute *bloodrose_attrs[] = { &dev_attr_snapshot.attr, NULL };
++static const struct attribute_group bloodrose_group = {
++	.name = "bloodrose_observe", .attrs = bloodrose_attrs,
++};
++
++static int bloodrose_validate_nodes(struct device_node *parent, struct device_node **nodes)
++{
++	struct device_node *container, *node;
++	u32 min_uv, max_uv;
++	int index, ret = -EINVAL, count = 0;
++	const char *name;
++
++	container = of_get_child_by_name(parent, "regulators");
++	if (!container)
++		return -EINVAL;
++	for_each_available_child_of_node(container, node) {
++		if (of_node_name_eq(node, "ldo3"))
++			index = 0;
++		else if (of_node_name_eq(node, "ldo5"))
++			index = 1;
++		else
++			goto bad_node;
++		if (nodes[index] ||
++		    of_property_read_u32(node, "regulator-min-microvolt", &min_uv) ||
++		    of_property_read_u32(node, "regulator-max-microvolt", &max_uv) ||
++		    of_property_read_string(node, "regulator-name", &name))
++			goto bad_node;
++		if (min_uv != (index == 0 ? 1200000 : 2700000) || max_uv != 3600000)
++			goto bad_node;
++		nodes[index] = of_node_get(node);
++		count++;
++	}
++	if (count == 2)
++		ret = 0;
++	goto out;
++bad_node:
++	of_node_put(node);
++out:
++	of_node_put(container);
++	return ret;
++}
++
++static int bloodrose_observe_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	const struct bloodrose_mt6360_snapshot *sample = dev_get_platdata(dev);
++	struct regulator_config config = {};
++	struct device_node *nodes[2] = {};
++	struct bloodrose_observe *obs;
++	struct regulator_dev *rdev;
++	int i, ret;
++
++	if (!of_device_is_compatible(dev->parent->of_node, BLOODROSE_MT6360_COMPAT) ||
++	    !of_property_read_bool(dev->parent->of_node, BLOODROSE_MT6360_PROPERTY) ||
++	    !sample || sample->pmu_id != 0x53)
++		return -ENODEV;
++	ret = bloodrose_validate_nodes(dev->parent->of_node, nodes);
++	if (ret)
++		goto put_nodes;
++	obs = devm_kzalloc(dev, sizeof(*obs), GFP_KERNEL);
++	if (!obs) {
++		ret = -ENOMEM;
++		goto put_nodes;
++	}
++	obs->sample = *sample;
++	atomic_set(&obs->denied_changes, 0);
++	platform_set_drvdata(pdev, obs);
++	/* Provider, state and devres share the private child lifetime. OF provider
++	 * identity still comes from explicit config.of_node, not automatic parsing.
++	 */
++	config.dev = dev;
++	config.driver_data = obs;
++	for (i = 0; i < 2; i++) {
++		struct regulation_constraints *c = &obs->init[i].constraints;
++
++		/* Start from zero, never parse writable policy from the legacy DT. */
++		ret = of_property_read_string(nodes[i], "regulator-name", &c->name);
++		if (ret)
++			goto put_nodes;
++		c->min_uV = i == 0 ? 1200000 : 2700000;
++		c->max_uV = 3600000;
++		c->valid_ops_mask = 0;
++		c->apply_uV = false;
++		c->boot_on = false;
++		c->always_on = false;
++		config.init_data = &obs->init[i];
++		config.of_node = nodes[i];
++		rdev = devm_regulator_register(dev, &bloodrose_descs[i], &config);
++		if (IS_ERR(rdev)) {
++			ret = PTR_ERR(rdev);
++			goto put_nodes;
++		}
++		obs->providers++;
++	}
++	ret = devm_device_add_group(dev, &bloodrose_group);
++	if (!ret)
++		dev_info(dev, "%s providers=2 phase=observe-only sample=probe-cached irq=none\n",
++			 BLOODROSE_MT6360_PROFILE);
++put_nodes:
++	for (i = 0; i < 2; i++)
++		of_node_put(nodes[i]);
++	return ret;
++}
++
++static struct platform_driver bloodrose_observe_driver = {
++	.probe = bloodrose_observe_probe,
++	.driver = { .name = BLOODROSE_MT6360_CHILD },
++};
++module_platform_driver(bloodrose_observe_driver);
++MODULE_DESCRIPTION("BloodRose MT6360 two-output observation only");
++MODULE_LICENSE("GPL v2");
+diff --git a/drivers/regulator/mt6360-sd-power-policy.h b/drivers/regulator/mt6360-sd-power-policy.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3e09e41a1d57a187b034cf3fa38253d27e307e4
+--- /dev/null
++++ b/drivers/regulator/mt6360-sd-power-policy.h
+@@ -0,0 +1,294 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* BloodRose CPH2205 laboratory policy. This is also compiled by host tests. */
++#ifndef BLOODROSE_SD_POWER_POLICY_H
++#define BLOODROSE_SD_POWER_POLICY_H
++#ifdef __KERNEL__
++#include <linux/errno.h>
++#include <linux/types.h>
++typedef u8 br_u8;
++#else
++#include <stdbool.h>
++#include <stdint.h>
++#include <errno.h>
++typedef uint8_t br_u8;
++#endif
++
++#define BR_CTRL3 0x05
++#define BR_SEL3 0x09
++#define BR_CTRL5 0x0b
++#define BR_DET5 0x0c
++#define BR_SEL5 0x0f
++#define BR_EN 0x40
++#define BR_PG 0x04
++#define BR_OWN3 1
++#define BR_OWN5 2
++#define BR_WRITE_LIMIT 128
++#define BR_CLEANUP_LIMIT 128
++#define BR_PG_TRIES 20
++
++struct br_sd_io {
++	int (*read)(void *context, unsigned int reg, br_u8 *value);
++	int (*write)(void *context, unsigned int reg, br_u8 value);
++	void (*wait)(void *context);
++	void *context;
++};
++
++struct br_sd_power {
++	struct br_sd_io io;
++	br_u8 original3, original5;
++	unsigned int owned, write_attempts, cleanup_attempts;
++	bool ready, fault, dirty3, dirty5;
++};
++
++static int br_sd_read(struct br_sd_power *p, unsigned int reg, br_u8 *value)
++{
++	int ret;
++
++	if (reg != BR_CTRL3 && reg != BR_SEL3 && reg != BR_CTRL5 &&
++	    reg != BR_DET5 && reg != BR_SEL5)
++		return -EPERM;
++	ret = p->io.read(p->io.context, reg, value);
++	if (ret)
++		p->fault = true;
++	return ret;
++}
++
++/* Caller holds the driver mutex. No retries of an ambiguous VALUE write. */
++static int br_sd_update(struct br_sd_power *p, unsigned int reg,
++			unsigned int mask, unsigned int value, bool cleanup)
++{
++	br_u8 before, after;
++	unsigned int allowed;
++	int ret;
++
++	if (!p->ready || (p->fault && !cleanup))
++		return -EIO;
++	switch (reg) {
++	case BR_CTRL3: case BR_CTRL5: case BR_DET5: allowed = BR_EN; break;
++	case BR_SEL3: allowed = 0xff; break;
++	case BR_SEL5: allowed = 0x7f; break;
++	default: return -EPERM;
++	}
++	if (!mask || (mask & ~allowed) || (value & ~mask))
++		return -EPERM;
++	ret = br_sd_read(p, reg, &before);
++	if (ret)
++		goto fault;
++	after = (before & ~mask) | value;
++	if (after == before)
++		return 0;
++	if (cleanup) {
++		if (p->cleanup_attempts >= BR_CLEANUP_LIMIT) {
++			ret = -EOVERFLOW;
++			goto fault;
++		}
++		p->cleanup_attempts++;
++	} else {
++		if (p->write_attempts >= BR_WRITE_LIMIT) {
++			ret = -EOVERFLOW;
++			goto fault;
++		}
++		p->write_attempts++;
++	}
++	ret = p->io.write(p->io.context, reg, after);
++	if (ret)
++		goto fault;
++	ret = br_sd_read(p, reg, &before);
++	if (!ret && (before & mask) != value)
++		ret = -EIO;
++	if (!ret)
++		return 0;
++fault:
++	p->fault = true;
++	return ret;
++}
++
++static int br_sd_poll(struct br_sd_power *p, unsigned int reg, bool on)
++{
++	br_u8 value;
++	int i, ret;
++
++	for (i = 0; i < BR_PG_TRIES; i++) {
++		p->io.wait(p->io.context);
++		ret = br_sd_read(p, reg, &value);
++		if (ret)
++			return ret;
++		if (!!(value & BR_PG) == on)
++			return 0;
++	}
++	return -ETIMEDOUT;
++}
++
++/* Refuse an already-active or inconsistent handoff. No writes during probe. */
++static int br_sd_start(struct br_sd_power *p)
++{
++	br_u8 c3, c5, det;
++	int ret;
++
++	if (p->ready || p->owned || !p->io.read || !p->io.write || !p->io.wait)
++		return -EINVAL;
++	ret = br_sd_read(p, BR_CTRL3, &c3);
++	if (!ret) ret = br_sd_read(p, BR_CTRL5, &c5);
++	if (!ret) ret = br_sd_read(p, BR_DET5, &det);
++	if (!ret) ret = br_sd_read(p, BR_SEL3, &p->original3);
++	if (!ret) ret = br_sd_read(p, BR_SEL5, &p->original5);
++	if (ret)
++		return ret;
++	if ((c3 | c5) & (BR_EN | BR_PG) || det & BR_EN)
++		return -EBUSY;
++	p->original5 &= 0x7f;
++	p->ready = true;
++	return 0;
++}
++
++static int br_sd_selector(struct br_sd_power *p, unsigned int id,
++			  unsigned int selector)
++{
++	br_u8 control;
++	int ret;
++
++	if (!p->ready || p->fault)
++		return -EIO;
++	if ((id == 3 && selector != 0xb0 && selector != 0x46) ||
++	    (id == 5 && selector != 0x2a) || (id != 3 && id != 5))
++		return -EINVAL;
++	ret = br_sd_read(p, id == 3 ? BR_CTRL3 : BR_CTRL5, &control);
++	if (ret)
++		return ret;
++	/* Voltage changes on a live rail are only for our owned VQMMC rail. */
++	if ((control & (BR_EN | BR_PG)) &&
++	    (id != 3 || !(p->owned & BR_OWN3)))
++		return -EBUSY;
++	if (id == 3) p->dirty3 = true;
++	else p->dirty5 = true;
++	return br_sd_update(p, id == 3 ? BR_SEL3 : BR_SEL5,
++			    id == 3 ? 0xff : 0x7f, selector, false);
++}
++
++/* Only invoked while the host is quiescent, or during a failed power-up. */
++static int br_sd_cleanup(struct br_sd_power *p)
++{
++	br_u8 c3, c5;
++	int ret, first = 0;
++
++	if (!p->ready)
++		return -EIO;
++	if (p->owned & BR_OWN3) {
++		ret = br_sd_update(p, BR_CTRL3, BR_EN, 0, true);
++		if (!ret) ret = br_sd_poll(p, BR_CTRL3, false);
++		if (ret) first = ret;
++		else p->owned &= ~BR_OWN3;
++	}
++	/* Never cut VMMC while an IO rail may still be powered. */
++	if (p->owned & BR_OWN3)
++		goto out;
++	if (p->owned & BR_OWN5) {
++		ret = br_sd_update(p, BR_CTRL5, BR_EN, 0, true);
++		if (!ret) ret = br_sd_update(p, BR_DET5, BR_EN, 0, true);
++		if (!ret) ret = br_sd_poll(p, BR_CTRL5, false);
++		if (ret) first = ret;
++		else p->owned &= ~BR_OWN5;
++	}
++	if (!p->owned && p->fault) {
++		/* Do not restore selectors under an externally changed live rail. */
++		ret = br_sd_read(p, BR_CTRL3, &c3);
++		if (!ret) ret = br_sd_read(p, BR_CTRL5, &c5);
++		if (ret || ((c3 | c5) & (BR_EN | BR_PG))) {
++			first = ret ? ret : -EBUSY;
++			goto out;
++		}
++		/* Restore only on failure. A normal regulator power cycle preserves
++		 * the selector expected by the core's cached voltage vote. */
++		if (p->dirty3) {
++			ret = br_sd_update(p, BR_SEL3, 0xff, p->original3, true);
++			if (ret && !first) first = ret;
++			else if (!ret) p->dirty3 = false;
++		}
++		if (p->dirty5) {
++			ret = br_sd_update(p, BR_SEL5, 0x7f, p->original5, true);
++			if (ret && !first) first = ret;
++			else if (!ret) p->dirty5 = false;
++		}
++	}
++out:
++	if (first) p->fault = true;
++	return first;
++}
++
++static int br_sd_enable(struct br_sd_power *p, unsigned int id)
++{
++	unsigned int own, reg, selreg, expected;
++	br_u8 value;
++	int ret;
++
++	if (!p->ready || p->fault)
++		return -EIO;
++	if (id != 3 && id != 5)
++		return -EINVAL;
++	own = id == 3 ? BR_OWN3 : BR_OWN5;
++	reg = id == 3 ? BR_CTRL3 : BR_CTRL5;
++	selreg = id == 3 ? BR_SEL3 : BR_SEL5;
++	if (p->owned & own)
++		return -EBUSY;
++	if (id == 3 && !(p->owned & BR_OWN5))
++		return -EPERM;
++	if (id == 3) {
++		ret = br_sd_read(p, BR_CTRL5, &value);
++		if (ret || (value & (BR_EN | BR_PG)) != (BR_EN | BR_PG)) {
++			p->fault = true;
++			return ret ? ret : -EIO;
++		}
++	}
++	ret = br_sd_read(p, reg, &value);
++	if (ret || value & (BR_EN | BR_PG))
++		return ret ? ret : -EBUSY;
++	ret = br_sd_read(p, selreg, &value);
++	if (ret)
++		return ret;
++	expected = id == 3 ? 0xb0 : 0x2a;
++	if ((value & (id == 3 ? 0xff : 0x7f)) != expected)
++		return -EINVAL;
++	/* Claim before the first attempt: a failed bus write may have landed. */
++	p->owned |= own;
++	ret = br_sd_update(p, reg, BR_EN, BR_EN, false);
++	if (!ret && id == 5)
++		ret = br_sd_update(p, BR_DET5, BR_EN, BR_EN, false);
++	if (!ret)
++		ret = br_sd_poll(p, reg, true);
++	if (ret) {
++		p->fault = true;
++		/* Preserve the original failure. Cleanup state remains inspectable. */
++		br_sd_cleanup(p);
++	}
++	return ret;
++}
++
++static int br_sd_disable(struct br_sd_power *p, unsigned int id)
++{
++	unsigned int own, reg;
++	br_u8 value;
++	int ret;
++
++	if (!p->ready || (id != 3 && id != 5))
++		return -EINVAL;
++	own = id == 3 ? BR_OWN3 : BR_OWN5;
++	reg = id == 3 ? BR_CTRL3 : BR_CTRL5;
++	if (id == 5 && p->owned & BR_OWN3)
++		return -EBUSY;
++	if (!(p->owned & own)) {
++		ret = br_sd_read(p, reg, &value);
++		return ret ? ret : value & (BR_EN | BR_PG) ? -EBUSY : 0;
++	}
++	ret = br_sd_update(p, reg, BR_EN, 0, true);
++	if (!ret && id == 5)
++		ret = br_sd_update(p, BR_DET5, BR_EN, 0, true);
++	if (!ret)
++		ret = br_sd_poll(p, reg, false);
++	if (ret) {
++		p->fault = true;
++		return ret;
++	}
++	p->owned &= ~own;
++	return p->owned ? 0 : br_sd_cleanup(p);
++}
++#endif
+diff --git a/drivers/regulator/mt6360-sd-power.c b/drivers/regulator/mt6360-sd-power.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..63f00de7c1c992dee98198a642e0c5eef33b7ff5
+--- /dev/null
++++ b/drivers/regulator/mt6360-sd-power.c
+@@ -0,0 +1,353 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * BloodRose CPH2205 two-output SD laboratory provider.
++ * CRC framing follows ACK ebbf6177d5ae drivers/mfd/mt6360-core.c:
++ * Copyright (c) 2020 MediaTek Inc.; Author Gene Chen <gene_chen@richtek.com>.
++ * LDO register/SDCARD_DET policy follows OPPO 235dfa346382bc864a73f37d2753cd491a072570
++ * drivers/misc/mediatek/pmic/mt6360/ldo/mt6360_ldo_i2c.c (GPL v2).
++ * This opt-in path does not implement IRQ/OCP notification, VIN, or suspend.
++ * No generic MFD children, PMU masks/ACK, reset, password, mode, or other rails.
++ */
++#include <linux/crc8.h>
++#include <linux/delay.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/regulator/driver.h>
++#include <linux/regulator/machine.h>
++#include <linux/slab.h>
++#include "mt6360-sd-power-policy.h"
++
++#define BR_POWER_COMPAT "bloodrose,cph2205-mt6360-sd-power"
++#define BR_POWER_OPTIN "bloodrose,sd-power-lab"
++
++struct br_power_driver {
++	struct i2c_client *ldo;
++	struct mutex lock;
++	u8 crc_table[CRC8_TABLE_SIZE];
++	struct br_sd_power policy;
++	struct regulator_init_data init[2];
++};
++
++/* Each transaction is fixed-size FIFO (2-byte read or 3-byte write payload). */
++static int br_power_read(void *context, unsigned int reg, br_u8 *value)
++{
++	struct br_power_driver *d = context;
++	u8 data[4] = { 0xc9, reg, 0, 0 };
++	int ret;
++
++	if (reg != BR_CTRL3 && reg != BR_CTRL5 && reg != BR_SEL3 &&
++	    reg != BR_SEL5 && reg != BR_DET5)
++		return -EPERM;
++	ret = i2c_smbus_read_i2c_block_data(d->ldo, reg, 2, data + 2);
++	if (ret < 0)
++		return ret;
++	if (ret != 2 || crc8(d->crc_table, data, 3, 0) != data[3])
++		return -EIO;
++	*value = data[2];
++	return 0;
++}
++
++static int br_power_write(void *context, unsigned int reg, br_u8 value)
++{
++	struct br_power_driver *d = context;
++	u8 data[5] = { 0xc8, reg, value, 0, 0 };
++	int ret;
++
++	if (reg != BR_CTRL3 && reg != BR_CTRL5 && reg != BR_SEL3 &&
++	    reg != BR_SEL5 && reg != BR_DET5)
++		return -EPERM;
++	data[3] = crc8(d->crc_table, data, 3, 0);
++	ret = i2c_smbus_write_i2c_block_data(d->ldo, reg, 3, data + 2);
++	return ret > 0 ? -EIO : ret;
++}
++
++static void br_power_wait(void *context)
++{
++	/* Bounded PG polling; this delay is not a measured rail settling bound. */
++	usleep_range(250, 350);
++}
++
++static const struct linear_range bloodrose_ldo3_ranges[] = {
++	REGULATOR_LINEAR_RANGE(1200000, 0x00, 0x09, 10000),
++	REGULATOR_LINEAR_RANGE(1300000, 0x0a, 0x10, 0),
++	REGULATOR_LINEAR_RANGE(1310000, 0x11, 0x19, 10000),
++	REGULATOR_LINEAR_RANGE(1400000, 0x1a, 0x1f, 0),
++	REGULATOR_LINEAR_RANGE(1500000, 0x20, 0x29, 10000),
++	REGULATOR_LINEAR_RANGE(1600000, 0x2a, 0x2f, 0),
++	REGULATOR_LINEAR_RANGE(1700000, 0x30, 0x39, 10000),
++	REGULATOR_LINEAR_RANGE(1800000, 0x3a, 0x40, 0),
++	REGULATOR_LINEAR_RANGE(1810000, 0x41, 0x49, 10000),
++	REGULATOR_LINEAR_RANGE(1900000, 0x4a, 0x4f, 0),
++	REGULATOR_LINEAR_RANGE(2000000, 0x50, 0x59, 10000),
++	REGULATOR_LINEAR_RANGE(2100000, 0x5a, 0x60, 0),
++	REGULATOR_LINEAR_RANGE(2110000, 0x61, 0x69, 10000),
++	REGULATOR_LINEAR_RANGE(2200000, 0x6a, 0x70, 0),
++	REGULATOR_LINEAR_RANGE(2210000, 0x71, 0x79, 10000),
++	REGULATOR_LINEAR_RANGE(2300000, 0x7a, 0x7f, 0),
++	REGULATOR_LINEAR_RANGE(2700000, 0x80, 0x89, 10000),
++	REGULATOR_LINEAR_RANGE(2800000, 0x8a, 0x90, 0),
++	REGULATOR_LINEAR_RANGE(2810000, 0x91, 0x99, 10000),
++	REGULATOR_LINEAR_RANGE(2900000, 0x9a, 0xa0, 0),
++	REGULATOR_LINEAR_RANGE(2910000, 0xa1, 0xa9, 10000),
++	REGULATOR_LINEAR_RANGE(3000000, 0xaa, 0xb0, 0),
++	REGULATOR_LINEAR_RANGE(3010000, 0xb1, 0xb9, 10000),
++	REGULATOR_LINEAR_RANGE(3100000, 0xba, 0xc0, 0),
++	REGULATOR_LINEAR_RANGE(3110000, 0xc1, 0xc9, 10000),
++	REGULATOR_LINEAR_RANGE(3200000, 0xca, 0xcf, 0),
++	REGULATOR_LINEAR_RANGE(3300000, 0xd0, 0xd9, 10000),
++	REGULATOR_LINEAR_RANGE(3400000, 0xda, 0xe0, 0),
++	REGULATOR_LINEAR_RANGE(3410000, 0xe1, 0xe9, 10000),
++	REGULATOR_LINEAR_RANGE(3500000, 0xea, 0xf0, 0),
++	REGULATOR_LINEAR_RANGE(3510000, 0xf1, 0xf9, 10000),
++	REGULATOR_LINEAR_RANGE(3600000, 0xfa, 0xff, 0),
++};
++
++static const struct linear_range bloodrose_ldo5_ranges[] = {
++	REGULATOR_LINEAR_RANGE(2700000, 0x00, 0x09, 10000),
++	REGULATOR_LINEAR_RANGE(2800000, 0x0a, 0x10, 0),
++	REGULATOR_LINEAR_RANGE(2810000, 0x11, 0x19, 10000),
++	REGULATOR_LINEAR_RANGE(2900000, 0x1a, 0x20, 0),
++	REGULATOR_LINEAR_RANGE(2910000, 0x21, 0x29, 10000),
++	REGULATOR_LINEAR_RANGE(3000000, 0x2a, 0x30, 0),
++	REGULATOR_LINEAR_RANGE(3010000, 0x31, 0x39, 10000),
++	REGULATOR_LINEAR_RANGE(3100000, 0x3a, 0x40, 0),
++	REGULATOR_LINEAR_RANGE(3110000, 0x41, 0x49, 10000),
++	REGULATOR_LINEAR_RANGE(3200000, 0x4a, 0x4f, 0),
++	REGULATOR_LINEAR_RANGE(3300000, 0x50, 0x59, 10000),
++	REGULATOR_LINEAR_RANGE(3400000, 0x5a, 0x60, 0),
++	REGULATOR_LINEAR_RANGE(3410000, 0x61, 0x69, 10000),
++	REGULATOR_LINEAR_RANGE(3500000, 0x6a, 0x70, 0),
++	REGULATOR_LINEAR_RANGE(3510000, 0x71, 0x79, 10000),
++	REGULATOR_LINEAR_RANGE(3600000, 0x7a, 0x7f, 0),
++};
++
++static int br_power_map(struct regulator_dev *rdev, int min_uv, int max_uv)
++{
++	if (rdev_get_id(rdev) == 3 && min_uv <= 1860000 && max_uv >= 1860000)
++		return 0x46;
++	if (min_uv <= 3000000 && max_uv >= 3000000)
++		return rdev_get_id(rdev) == 3 ? 0xb0 : 0x2a;
++	return -EINVAL;
++}
++
++static int br_power_get_sel(struct regulator_dev *rdev)
++{
++	struct br_power_driver *d = rdev_get_drvdata(rdev);
++	u8 value;
++	int ret;
++
++	mutex_lock(&d->lock);
++	ret = br_sd_read(&d->policy, rdev_get_id(rdev) == 3 ? BR_SEL3 : BR_SEL5, &value);
++	mutex_unlock(&d->lock);
++	return ret ? ret : value & (rdev_get_id(rdev) == 3 ? 0xff : 0x7f);
++}
++
++static int br_power_set_sel(struct regulator_dev *rdev, unsigned int selector)
++{
++	struct br_power_driver *d = rdev_get_drvdata(rdev);
++	int ret;
++
++	/* The first native SD phase is 3 V only, even for another consumer. */
++	if (rdev_get_id(rdev) == 3 && selector != 0xb0)
++		return -EOPNOTSUPP;
++	mutex_lock(&d->lock);
++	ret = br_sd_selector(&d->policy, rdev_get_id(rdev), selector);
++	if (ret && !d->policy.owned)
++		br_sd_cleanup(&d->policy);
++	mutex_unlock(&d->lock);
++	return ret;
++}
++
++static int br_power_enabled(struct regulator_dev *rdev)
++{
++	struct br_power_driver *d = rdev_get_drvdata(rdev);
++	u8 value;
++	int ret;
++
++	mutex_lock(&d->lock);
++	ret = br_sd_read(&d->policy, rdev_get_id(rdev) == 3 ? BR_CTRL3 : BR_CTRL5, &value);
++	mutex_unlock(&d->lock);
++	/* API request state; PG is deliberately a separate get_status value. */
++	return ret ? ret : !!(value & BR_EN);
++}
++
++static int br_power_status(struct regulator_dev *rdev)
++{
++	struct br_power_driver *d = rdev_get_drvdata(rdev);
++	u8 value;
++	int ret;
++
++	mutex_lock(&d->lock);
++	ret = br_sd_read(&d->policy, rdev_get_id(rdev) == 3 ? BR_CTRL3 : BR_CTRL5, &value);
++	mutex_unlock(&d->lock);
++	return ret ? ret : value & BR_PG ? REGULATOR_STATUS_ON : REGULATOR_STATUS_OFF;
++}
++
++static int br_power_enable(struct regulator_dev *rdev)
++{
++	struct br_power_driver *d = rdev_get_drvdata(rdev);
++	int ret;
++
++	mutex_lock(&d->lock);
++	ret = br_sd_enable(&d->policy, rdev_get_id(rdev));
++	mutex_unlock(&d->lock);
++	return ret;
++}
++
++static int br_power_disable(struct regulator_dev *rdev)
++{
++	struct br_power_driver *d = rdev_get_drvdata(rdev);
++	int ret;
++
++	mutex_lock(&d->lock);
++	ret = br_sd_disable(&d->policy, rdev_get_id(rdev));
++	mutex_unlock(&d->lock);
++	return ret;
++}
++
++static const struct regulator_ops br_power_ops = {
++	.list_voltage = regulator_list_voltage_linear_range, .map_voltage = br_power_map,
++	.get_voltage_sel = br_power_get_sel, .set_voltage_sel = br_power_set_sel,
++	.is_enabled = br_power_enabled, .get_status = br_power_status,
++	.enable = br_power_enable, .disable = br_power_disable,
++};
++
++/* No of_match: do not reparse DT flags after explicit init_data policy. */
++static const struct regulator_desc br_power_desc[] = {
++	{ .name = "bloodrose-ldo3-sd-lab", .id = 3, .owner = THIS_MODULE,
++	  .type = REGULATOR_VOLTAGE, .ops = &br_power_ops, .n_voltages = 256,
++	  .linear_ranges = bloodrose_ldo3_ranges, .n_linear_ranges = ARRAY_SIZE(bloodrose_ldo3_ranges),
++	  .off_on_delay = 120 },
++	{ .name = "bloodrose-ldo5-sd-lab", .id = 5, .owner = THIS_MODULE,
++	  .type = REGULATOR_VOLTAGE, .ops = &br_power_ops, .n_voltages = 128,
++	  .linear_ranges = bloodrose_ldo5_ranges, .n_linear_ranges = ARRAY_SIZE(bloodrose_ldo5_ranges),
++	  .off_on_delay = 120 },
++};
++
++static ssize_t policy_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct br_power_driver *d = dev_get_drvdata(dev);
++	struct br_sd_power *p = &d->policy;
++	ssize_t ret;
++
++	mutex_lock(&d->lock);
++	ret = sysfs_emit(buf,
++		"profile=BLOODROSE_MT6360_SD_POWER_V1\nphase=3v-lab\n"
++		"irq_policy=none\ninput_supplies=unmanaged\nready=%u\nfault=%u\n"
++		"owned=%u\nwrite_attempts=%u\ncleanup_attempts=%u\n"
++		"dirty3=%u\ndirty5=%u\n",
++		p->ready, p->fault, p->owned, p->write_attempts,
++		p->cleanup_attempts, p->dirty3, p->dirty5);
++	mutex_unlock(&d->lock);
++	return ret;
++}
++static DEVICE_ATTR_RO(policy);
++static struct attribute *br_power_attrs[] = { &dev_attr_policy.attr, NULL };
++static const struct attribute_group br_power_group = {
++	.name = "bloodrose_sd_power", .attrs = br_power_attrs,
++};
++
++static int br_power_nodes(struct device_node *parent, struct device_node **nodes)
++{
++	struct device_node *container, *node;
++	u32 min_uv, max_uv;
++	int index, count = 0, ret = -EINVAL;
++
++	container = of_get_child_by_name(parent, "regulators");
++	if (!container) return -EINVAL;
++	for_each_available_child_of_node(container, node) {
++		if (of_node_name_eq(node, "ldo3")) index = 0;
++		else if (of_node_name_eq(node, "ldo5")) index = 1;
++		else goto bad;
++		if (nodes[index] ||
++		    of_property_read_u32(node, "regulator-min-microvolt", &min_uv) ||
++		    of_property_read_u32(node, "regulator-max-microvolt", &max_uv) ||
++		    min_uv != (index ? 3000000 : 1860000) || max_uv != 3000000)
++			goto bad;
++		nodes[index] = of_node_get(node);
++		count++;
++	}
++	if (count == 2) ret = 0;
++	goto out;
++bad:
++	of_node_put(node);
++out:
++	of_node_put(container);
++	return ret;
++}
++
++static int br_power_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	struct br_power_driver *d;
++	struct regulator_config config = {};
++	struct device_node *nodes[2] = {};
++	struct regulator_dev *rdev;
++	const char *compatible;
++	u8 identity;
++	int i, len, ret;
++
++	if (!of_machine_is_compatible("mediatek,MT6779") || client->addr != 0x34 ||
++	    client->adapter->nr != 0 ||
++	    of_property_count_strings(dev->of_node, "compatible") != 1 ||
++	    of_property_read_string(dev->of_node, "compatible", &compatible) ||
++	    strcmp(compatible, BR_POWER_COMPAT) ||
++	    !of_find_property(dev->of_node, BR_POWER_OPTIN, &len) || len)
++		return -ENODEV;
++	if (!i2c_check_functionality(client->adapter, I2C_FUNC_SMBUS_READ_I2C_BLOCK |
++						  I2C_FUNC_SMBUS_WRITE_I2C_BLOCK))
++		return -EOPNOTSUPP;
++	ret = br_power_nodes(dev->of_node, nodes);
++	if (ret) goto put_nodes;
++	d = devm_kzalloc(dev, sizeof(*d), GFP_KERNEL);
++	if (!d) { ret = -ENOMEM; goto put_nodes; }
++	mutex_init(&d->lock);
++	i2c_set_clientdata(client, d);
++	ret = i2c_smbus_read_i2c_block_data(client, 0, 1, &identity);
++	if (ret != 1 || identity != 0x53) {
++		ret = ret < 0 ? ret : -ENODEV;
++		goto put_nodes;
++	}
++	d->ldo = devm_i2c_new_dummy_device(dev, client->adapter, 0x64);
++	if (IS_ERR(d->ldo)) { ret = PTR_ERR(d->ldo); goto put_nodes; }
++	crc8_populate_msb(d->crc_table, 0x07);
++	d->policy.io = (struct br_sd_io){br_power_read, br_power_write, br_power_wait, d};
++	ret = br_sd_start(&d->policy);
++	if (ret) goto put_nodes;
++	config.dev = dev;
++	config.driver_data = d;
++	for (i = 0; i < 2; i++) {
++		struct regulation_constraints *c = &d->init[i].constraints;
++		ret = of_property_read_string(nodes[i], "regulator-name", &c->name);
++		if (ret) goto put_nodes;
++		c->min_uV = i ? 3000000 : 1860000;
++		c->max_uV = 3000000;
++		c->valid_ops_mask = REGULATOR_CHANGE_VOLTAGE | REGULATOR_CHANGE_STATUS;
++		/* All other flags remain zero: no automatic programming or VIN model. */
++		config.init_data = &d->init[i];
++		config.of_node = nodes[i];
++		rdev = devm_regulator_register(dev, &br_power_desc[i], &config);
++		if (IS_ERR(rdev)) { ret = PTR_ERR(rdev); goto put_nodes; }
++	}
++	ret = devm_device_add_group(dev, &br_power_group);
++	if (!ret) dev_info(dev, "SD power laboratory providers=2, initially off, IRQ/VIN unmanaged\n");
++put_nodes:
++	for (i = 0; i < 2; i++) of_node_put(nodes[i]);
++	return ret;
++}
++
++static const struct of_device_id br_power_of_match[] = {
++	{ .compatible = BR_POWER_COMPAT }, { }
++};
++MODULE_DEVICE_TABLE(of, br_power_of_match);
++static struct i2c_driver br_power_driver = {
++	.driver = { .name = "bloodrose-mt6360-sd-power",
++		.of_match_table = br_power_of_match, .suppress_bind_attrs = true },
++	.probe = br_power_probe,
++	/* No provider shutdown power-off: consumer must first quiesce DMA. */
++};
++module_i2c_driver(br_power_driver);
++MODULE_DESCRIPTION("BloodRose CPH2205 opt-in two-output SD power laboratory provider");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/soc/mediatek/Makefile b/drivers/soc/mediatek/Makefile
+index 9d3ce7878c5c7db3d708137d5ddbb0fe114c79fc..ec648b658ab1557666c5cf415156a3af3d3c6772 100644
+--- a/drivers/soc/mediatek/Makefile
++++ b/drivers/soc/mediatek/Makefile
+@@ -7,3 +7,4 @@ obj-$(CONFIG_MTK_REGULATOR_COUPLER) += mtk-regulator-coupler.o
+ obj-$(CONFIG_MTK_MMSYS) += mtk-mmsys.o
+ obj-$(CONFIG_MTK_MMSYS) += mtk-mutex.o
+ obj-$(CONFIG_MTK_SVS) += mtk-svs.o
++obj-$(CONFIG_ARCH_MEDIATEK) += cph2205-wdt-observe.o
+diff --git a/drivers/soc/mediatek/cph2205-wdt-observe.c b/drivers/soc/mediatek/cph2205-wdt-observe.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..2636505704246f7813afc7a5b3e41314f36c4eb3
+--- /dev/null
++++ b/drivers/soc/mediatek/cph2205-wdt-observe.c
+@@ -0,0 +1,103 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * BloodRose CPH2205 one-shot read-only TOPRGU observation.
++ *
++ * Register offsets and EN definition follow drivers/watchdog/mtk_wdt.c:
++ * Copyright (C) 2014 Matthias Brugger <matthias.bgg@gmail.com>,
++ * based on sunxi_wdt.c, in ACK ebbf6177d5ae and OPPO 235dfa346382.
++ * OPPO drivers/misc/mediatek/aee/hangdet/aee_hangdet.c also documents
++ * read access to MODE/LENGTH: Copyright (C) 2020 MediaTek Inc.
++ * Contract report SHA256:
++ * 639e39b2371b5c3959e125cb5be7b74425b6b5dc3c557623b14f7d9a02e441c6.
++ *
++ * This is not a watchdog driver. No status acknowledgement, timeout change,
++ * reset, ping, clock/power operation or IRQ registration is performed here.
++ * LENGTH is raw reload configuration, not remaining time. MODE.EN alone
++ * cannot identify who armed/fed the watchdog or establish a reset cause.
++ */
++
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/ioport.h>
++#include <linux/kconfig.h>
++#include <linux/of.h>
++#include <linux/of_address.h>
++#include <linux/printk.h>
++#include <linux/timekeeping.h>
++#include <linux/types.h>
++
++#define CPH2205_WDT_BASE		0x10007000ULL
++#define CPH2205_WDT_SIZE		0x1000ULL
++#define CPH2205_WDT_MODE		0x00
++#define CPH2205_WDT_LENGTH	0x04
++#define CPH2205_WDT_MARKER	"BLOODROSE_WDT_RO_V1"
++
++static int __init cph2205_wdt_skip(const char *reason)
++{
++	pr_info(CPH2205_WDT_MARKER " status=skip reason=%s config_mediatek_watchdog=%u\n",
++		reason, (unsigned int)IS_ENABLED(CONFIG_MEDIATEK_WATCHDOG));
++	return 0;
++}
++
++static int __init cph2205_wdt_observe_init(void)
++{
++	struct device_node *node = NULL, *iter;
++	struct resource resource;
++	void __iomem *base;
++	u64 before, after;
++	u32 mode, length;
++
++	/*
++	 * Count all available MT6779 matches before validating the one resource.
++	 * A wrong-range duplicate must not silently select the other node.
++	 */
++	for_each_compatible_node(iter, NULL, "mediatek,mt6779-wdt") {
++		if (!of_device_is_available(iter))
++			continue;
++		if (node) {
++			of_node_put(iter);
++			of_node_put(node);
++			return cph2205_wdt_skip("ambiguous_available_nodes");
++		}
++		node = of_node_get(iter);
++	}
++	if (!node)
++		return cph2205_wdt_skip("no_available_node");
++	if (!of_device_is_compatible(node, "mediatek,mt6589-wdt")) {
++		of_node_put(node);
++		return cph2205_wdt_skip("fallback_mismatch");
++	}
++	if (of_address_to_resource(node, 0, &resource) ||
++	    resource_type(&resource) != IORESOURCE_MEM ||
++	    resource.start != CPH2205_WDT_BASE ||
++	    resource_size(&resource) != CPH2205_WDT_SIZE) {
++		of_node_put(node);
++		return cph2205_wdt_skip("resource_mismatch");
++	}
++
++	/*
++	 * Map only the validated fixed resource.
++	 * Unlike a watchdog/platform probe, of_iomap does not start or ping it.
++	 * Access under secure firmware can still fault; no fault immunity claimed.
++	 */
++	base = of_iomap(node, 0);
++	if (!base) {
++		of_node_put(node);
++		return cph2205_wdt_skip("mapping_failed");
++	}
++	before = ktime_get_ns();
++	mode = readl(base + CPH2205_WDT_MODE);
++	length = readl(base + CPH2205_WDT_LENGTH);
++	after = ktime_get_ns();
++	iounmap(base);
++	of_node_put(node);
++
++	pr_info(CPH2205_WDT_MARKER " status=observed mode_raw=%u length_raw=%u en=%u"
++		" mono_before_ns=%llu mono_after_ns=%llu"
++		" config_mediatek_watchdog=%u\n",
++		mode, length, mode & 1U, (unsigned long long)before,
++		(unsigned long long)after,
++		(unsigned int)IS_ENABLED(CONFIG_MEDIATEK_WATCHDOG));
++	return 0;
++}
++late_initcall(cph2205_wdt_observe_init);
+diff --git a/drivers/ufs/host/ufs-mediatek.c b/drivers/ufs/host/ufs-mediatek.c
+index b07e010bdd571fc65231174c7bcbfd23fe3f0830..5b6c3581a964ef9179cc43e0f7a96dcd0204beca 100644
+--- a/drivers/ufs/host/ufs-mediatek.c
++++ b/drivers/ufs/host/ufs-mediatek.c
+@@ -289,6 +289,24 @@ static int ufs_mtk_setup_ref_clk(struct ufs_hba *hba, bool on)
+ 	if (host->ref_clk_enabled == on)
+ 		return 0;
+ 
++	if (host->ref_clk_legacy_half_hw) {
++		/*
++		 * Legacy firmware takes a single clock notification with x3=0.
++		 * SPM handles the clock and the host only releases its request.
++		 */
++		if (on) {
++			ufs_mtk_ref_clk_notify(true, 0, res);
++			ufshcd_delay_us(host->ref_clk_ungating_wait_us, 10);
++		}
++		ufshcd_writel(hba, REFCLK_RELEASE, REG_UFS_REFCLK_CTRL);
++		host->ref_clk_enabled = on;
++		if (!on) {
++			ufshcd_delay_us(host->ref_clk_gating_wait_us, 10);
++			ufs_mtk_ref_clk_notify(false, 0, res);
++		}
++		return 0;
++	}
++
+ 	ufs_mtk_ref_clk_notify(on, PRE_CHANGE, res);
+ 
+ 	if (on) {
+@@ -607,6 +625,14 @@ static void ufs_mtk_init_host_caps(struct ufs_hba *hba)
+ {
+ 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
+ 	struct device_node *np = hba->dev->of_node;
++	u32 refclk_ctrl;
++
++	if (of_device_is_compatible(np, "mediatek,mt8183-ufshci") &&
++	    !of_property_read_u32(np, "mediatek,refclk_ctrl", &refclk_ctrl) &&
++	    refclk_ctrl == REFCLK_LEGACY_HALF_HW) {
++		host->ref_clk_legacy_half_hw = true;
++		dev_info(hba->dev, "using legacy half-hardware reference clock mode\n");
++	}
+ 
+ 	if (of_property_read_bool(np, "mediatek,ufs-boost-crypt"))
+ 		ufs_mtk_init_boost_crypt(hba);
+@@ -1173,12 +1199,19 @@ static int ufs_mtk_link_startup_notify(struct ufs_hba *hba,
+ 
+ static int ufs_mtk_device_reset(struct ufs_hba *hba)
+ {
++	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
+ 	struct arm_smccc_res res;
+ 
+ 	/* disable hba before device reset */
++	if (host->ref_clk_legacy_half_hw)
++		dev_info(hba->dev, "stopping host before UFS device reset\n");
+ 	ufshcd_hba_stop(hba);
+ 
++	if (host->ref_clk_legacy_half_hw)
++		dev_info(hba->dev, "asserting UFS device reset via firmware\n");
+ 	ufs_mtk_device_reset_ctrl(0, res);
++	if (host->ref_clk_legacy_half_hw)
++		dev_info(hba->dev, "UFS reset assertion returned %ld\n", (long)res.a0);
+ 
+ 	/*
+ 	 * The reset signal is active low. UFS devices shall detect
+@@ -1190,6 +1223,8 @@ static int ufs_mtk_device_reset(struct ufs_hba *hba)
+ 	usleep_range(10, 15);
+ 
+ 	ufs_mtk_device_reset_ctrl(1, res);
++	if (host->ref_clk_legacy_half_hw)
++		dev_info(hba->dev, "UFS reset release returned %ld\n", (long)res.a0);
+ 
+ 	/* Some devices may need time to respond to rst_n */
+ 	usleep_range(10000, 15000);
+diff --git a/drivers/ufs/host/ufs-mediatek.h b/drivers/ufs/host/ufs-mediatek.h
+index 596edadfe7479045912fb88e0c9a9052406a7264..dbd776fb10f0346ca402944d010e3bba04383038 100644
+--- a/drivers/ufs/host/ufs-mediatek.h
++++ b/drivers/ufs/host/ufs-mediatek.h
+@@ -60,6 +60,7 @@
+ 
+ #define REFCLK_REQ_TIMEOUT_US       3000
+ #define REFCLK_DEFAULT_WAIT_US      32
++#define REFCLK_LEGACY_HALF_HW        1
+ 
+ /*
+  * Other attributes
+@@ -181,6 +182,7 @@ struct ufs_mtk_host {
+ 	bool pm_qos_init;
+ 	bool unipro_lpm;
+ 	bool ref_clk_enabled;
++	bool ref_clk_legacy_half_hw;
+ 	u16 ref_clk_ungating_wait_us;
+ 	u16 ref_clk_gating_wait_us;
+ 	u32 ip_ver;
+diff --git a/drivers/usb/mtu3/mtu3.h b/drivers/usb/mtu3/mtu3.h
+index c11840b9a6f16582a3fbb14d7f6fc1a4104ef63b..2b8d6b53510ef25f349ddbe869fdad8a81691d80 100644
+--- a/drivers/usb/mtu3/mtu3.h
++++ b/drivers/usb/mtu3/mtu3.h
+@@ -361,6 +361,7 @@ struct mtu3 {
+ 	unsigned connected:1;
+ 	unsigned async_callbacks:1;
+ 	unsigned separate_fifo:1;
++	unsigned force_vbus:1;
+ 
+ 	u8 address;
+ 	u8 test_mode_nr;
+diff --git a/drivers/usb/mtu3/mtu3_core.c b/drivers/usb/mtu3/mtu3_core.c
+index a3a6282893d091aaa90eebd984342ddbc234d324..d600d73fdf7da99fa30315e88dbe660a7a5b6169 100644
+--- a/drivers/usb/mtu3/mtu3_core.c
++++ b/drivers/usb/mtu3/mtu3_core.c
+@@ -11,6 +11,7 @@
+ #include <linux/dma-mapping.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/of_address.h>
+ #include <linux/of_irq.h>
+ #include <linux/platform_device.h>
+@@ -350,6 +351,21 @@ void mtu3_dev_on_off(struct mtu3 *mtu, int is_on)
+ 		usb_speed_string(mtu->speed), is_on ? "+" : "-");
+ }
+ 
++/* Some MT6779 boards report peripheral VBUS to the MAC in software. */
++static void mtu3_set_peripheral_vbus(struct mtu3 *mtu, bool connected)
++{
++	if (!mtu->force_vbus)
++		return;
++
++	if (connected) {
++		mtu3_clrbits(mtu->ippc_base, SSUSB_U2_CTRL(0), SSUSB_U2_PORT_OTG_SEL);
++		mtu3_setbits(mtu->mac_base, U3D_MISC_CTRL, VBUS_FRC_EN | VBUS_ON);
++	} else {
++		mtu3_setbits(mtu->ippc_base, SSUSB_U2_CTRL(0), SSUSB_U2_PORT_OTG_SEL);
++		mtu3_clrbits(mtu->mac_base, U3D_MISC_CTRL, VBUS_FRC_EN | VBUS_ON);
++	}
++}
++
+ void mtu3_start(struct mtu3 *mtu)
+ {
+ 	void __iomem *mbase = mtu->mac_base;
+@@ -360,6 +376,7 @@ void mtu3_start(struct mtu3 *mtu)
+ 	mtu3_dev_power_on(mtu);
+ 	mtu3_csr_init(mtu);
+ 	mtu3_set_speed(mtu, mtu->speed);
++	mtu3_set_peripheral_vbus(mtu, true);
+ 
+ 	/* Initialize the default interrupts */
+ 	mtu3_intr_enable(mtu);
+@@ -378,6 +395,7 @@ void mtu3_stop(struct mtu3 *mtu)
+ 	if (mtu->softconnect)
+ 		mtu3_dev_on_off(mtu, 0);
+ 
++	mtu3_set_peripheral_vbus(mtu, false);
+ 	mtu->is_active = 0;
+ 	mtu3_dev_power_down(mtu);
+ }
+@@ -955,6 +973,11 @@ int ssusb_gadget_init(struct ssusb_mtk *ssusb)
+ 	ssusb->u3d = mtu;
+ 	mtu->ssusb = ssusb;
+ 	mtu->max_speed = usb_get_maximum_speed(dev);
++	mtu->force_vbus = ssusb->dr_mode == USB_DR_MODE_PERIPHERAL &&
++		of_machine_is_compatible("mediatek,MT6779") &&
++		of_property_read_bool(dev->of_node, "mediatek,force-vbus");
++	if (mtu->force_vbus)
++		dev_info(dev, "using MT6779 software peripheral VBUS detection\n");
+ 
+ 	dev_dbg(dev, "mac_base=0x%p, ippc_base=0x%p\n",
+ 		mtu->mac_base, mtu->ippc_base);
+diff --git a/drivers/usb/mtu3/mtu3_plat.c b/drivers/usb/mtu3/mtu3_plat.c
+index 6f264b129243bb3e0413df716c4a71e827e49a36..c105c252ec4b3377119cddd9117115c32285d68a 100644
+--- a/drivers/usb/mtu3/mtu3_plat.c
++++ b/drivers/usb/mtu3/mtu3_plat.c
+@@ -9,6 +9,7 @@
+ #include <linux/iopoll.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/of_address.h>
+ #include <linux/of_irq.h>
+ #include <linux/platform_device.h>
+@@ -26,20 +27,28 @@ int ssusb_check_clocks(struct ssusb_mtk *ssusb, u32 ex_clks)
+ 	u32 value, check_val;
+ 	int ret;
+ 
+-	check_val = ex_clks | SSUSB_SYS125_RST_B_STS | SSUSB_SYSPLL_STABLE |
+-			SSUSB_REF_RST_B_STS;
++	/* ColorOS uses the USB2 MAC status for MT6779 high-speed gadgets. */
++	if (ssusb->dr_mode == USB_DR_MODE_PERIPHERAL && ssusb->u3d &&
++	    ssusb->u3d->max_speed <= USB_SPEED_HIGH &&
++	    of_machine_is_compatible("mediatek,MT6779")) {
++		dev_info(ssusb->dev, "using MT6779 USB2 clock status\n");
++	} else {
++		check_val = ex_clks | SSUSB_SYS125_RST_B_STS | SSUSB_SYSPLL_STABLE |
++			    SSUSB_REF_RST_B_STS;
+ 
+-	ret = readl_poll_timeout(ibase + U3D_SSUSB_IP_PW_STS1, value,
+-			(check_val == (value & check_val)), 100, 20000);
+-	if (ret) {
+-		dev_err(ssusb->dev, "clks of sts1 are not stable!\n");
+-		return ret;
++		ret = readl_poll_timeout(ibase + U3D_SSUSB_IP_PW_STS1, value,
++					 (value & check_val) == check_val, 100, 20000);
++		if (ret) {
++			dev_err(ssusb->dev, "USB clocks unstable: sts1=0x%x, mask=0x%x\n",
++				value, check_val);
++			return ret;
++		}
+ 	}
+ 
+ 	ret = readl_poll_timeout(ibase + U3D_SSUSB_IP_PW_STS2, value,
+ 			(value & SSUSB_U2_MAC_SYS_RST_B_STS), 100, 10000);
+ 	if (ret) {
+-		dev_err(ssusb->dev, "mac2 clock is not stable\n");
++		dev_err(ssusb->dev, "USB2 MAC clock unstable: sts2=0x%x\n", value);
+ 		return ret;
+ 	}
+ 
+diff --git a/drivers/video/fbdev/Makefile b/drivers/video/fbdev/Makefile
+index 70569f7027ed7b2110c51b1d01f21858a51ee3ce..b6954198479f3ae539c5559401e745b4bef3c1c6 100644
+--- a/drivers/video/fbdev/Makefile
++++ b/drivers/video/fbdev/Makefile
+@@ -125,6 +125,9 @@ obj-$(CONFIG_FB_OF)               += offb.o
+ obj-$(CONFIG_FB_DA8XX)		  += da8xx-fb.o
+ obj-$(CONFIG_FB_SSD1307)	  += ssd1307fb.o
+ obj-$(CONFIG_FB_SIMPLE)           += simplefb.o
++ifneq ($(filter y,$(CONFIG_FB_SIMPLE) $(CONFIG_DRM_SIMPLEDRM)),)
++obj-y                            += cph2205-lkfb.o
++endif
+ 
+ # the test framebuffer is last
+ obj-$(CONFIG_FB_VIRTUAL)          += vfb.o
+diff --git a/drivers/video/fbdev/cph2205-lkfb.c b/drivers/video/fbdev/cph2205-lkfb.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..839d4110d13029c5f71989c5a56b63ffd2da9768
+--- /dev/null
++++ b/drivers/video/fbdev/cph2205-lkfb.c
+@@ -0,0 +1,75 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Diagnostic access to the CPH2205 display surface initialized by LK. */
++#include <asm/unaligned.h>
++#include <linux/init.h>
++#include <linux/ioport.h>
++#include <linux/mm.h>
++#include <linux/of.h>
++#include <linux/of_reserved_mem.h>
++#include <linux/platform_data/simplefb.h>
++#include <linux/platform_device.h>
++#include <linux/string.h>
++
++static bool cph2205_lkfb_enabled __initdata;
++
++static int __init cph2205_lkfb_setup(char *arg)
++{
++	cph2205_lkfb_enabled = !strcmp(arg, "1");
++	return 1;
++}
++__setup("cph2205.lkfb=", cph2205_lkfb_setup);
++
++static int __init cph2205_lkfb_init(void)
++{
++	static const char panel[] = "oppo20291_samsung_ams643xy01_1080p_dsi_vdo";
++	const struct simplefb_platform_data mode = {
++		.width = 1080,
++		.height = 2400,
++		.stride = 4352,
++		.format = "a8r8g8b8",
++	};
++	const size_t frame_size = mode.height * mode.stride;
++	struct device_node *node;
++	struct reserved_mem *area;
++	struct platform_device *device;
++	struct resource surface;
++	const u8 *tag;
++	u64 address;
++	u32 length;
++	int tag_size;
++
++	if (!cph2205_lkfb_enabled || !of_machine_is_compatible("mediatek,MT6779"))
++		return 0;
++
++	/* LK supplies this packed little-endian tag. The split properties in
++	 * the factory DT can point at an unrelated surface.
++	 */
++	node = of_find_node_by_path("/chosen");
++	tag = of_get_property(node, "atag,videolfb", &tag_size);
++	if (!tag || tag_size < 20 + sizeof(panel) ||
++	    !get_unaligned_le32(tag + 8) || memcmp(tag + 20, panel, sizeof(panel))) {
++		of_node_put(node);
++		return -ENODEV;
++	}
++	address = get_unaligned_le64(tag);
++	length = get_unaligned_le32(tag + 16);
++	of_node_put(node);
++
++	node = of_find_node_by_path("/reserved-memory/mblock-16-framebuffer");
++	if (!of_device_is_compatible(node, "mediatek,framebuffer") ||
++	    !of_property_read_bool(node, "no-map") || of_property_read_bool(node, "reusable")) {
++		of_node_put(node);
++		return -ENODEV;
++	}
++	area = of_reserved_mem_lookup(node);
++	of_node_put(node);
++	if (!area || !address || !PAGE_ALIGNED(address) || address != area->base ||
++	    frame_size > length || length > area->size || address > U64_MAX - frame_size)
++		return -EINVAL;
++
++	surface = (struct resource)DEFINE_RES_MEM(address, frame_size);
++	device = platform_device_register_resndata(NULL, "simple-framebuffer", PLATFORM_DEVID_AUTO,
++						   &surface, 1, &mode, sizeof(mode));
++	return PTR_ERR_OR_ZERO(device);
++}
++arch_initcall(cph2205_lkfb_init);
+diff --git a/include/linux/mfd/mt6360-observe.h b/include/linux/mfd/mt6360-observe.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..fee790973d2b0a43499511d10ef5e80235280112
+--- /dev/null
++++ b/include/linux/mfd/mt6360-observe.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Private BloodRose laboratory observation ABI; no active power policy. */
++#ifndef __LINUX_MFD_MT6360_OBSERVE_H
++#define __LINUX_MFD_MT6360_OBSERVE_H
++
++#include <linux/types.h>
++
++#define BLOODROSE_MT6360_PROFILE "BLOODROSE_MT6360_OBSERVE_V1"
++#define BLOODROSE_MT6360_COMPAT "bloodrose,cph2205-mt6360-observe"
++#define BLOODROSE_MT6360_PROPERTY "bloodrose,observe-only"
++#define BLOODROSE_MT6360_CHILD "bloodrose-mt6360-observe"
++
++/* Exactly the already physically validated fixed read protocol, captured once. */
++struct bloodrose_mt6360_snapshot {
++	u8 pmu_id;
++	u8 ldo_04_07[4];
++	u8 ldo_09;
++	u8 ldo_0b;
++	u8 ldo_0f;
++};
++
++static inline bool bloodrose_mt6360_read_allowed(unsigned int bank,
++					       unsigned int reg, size_t size)
++{
++	if (bank == 3)
++		return reg == 0 && size == 1;
++	if (bank != 2)
++		return false;
++	return (reg == 4 && size == 4) ||
++	       ((reg == 9 || reg == 0x0b || reg == 0x0f) && size == 1);
++}
++
++#endif
+diff --git a/include/linux/soc/mediatek/mtk_sip_svc.h b/include/linux/soc/mediatek/mtk_sip_svc.h
+index 0761128b435477826deb150b1e2a4f51ded473ec..3f4e05f132bc799e1bf462ae7f4eb94c41a31b27 100644
+--- a/include/linux/soc/mediatek/mtk_sip_svc.h
++++ b/include/linux/soc/mediatek/mtk_sip_svc.h
+@@ -22,6 +22,9 @@
+ 	ARM_SMCCC_CALL_VAL(ARM_SMCCC_FAST_CALL, MTK_SIP_SMC_CONVENTION, \
+ 			   ARM_SMCCC_OWNER_SIP, fn_id)
+ 
++/* MT67xx secure TRNG; OPPO MT6779 commit 235dfa346382bc864a73f37d2753cd491a072570. */
++#define MTK_SIP_KERNEL_GET_RND	MTK_SIP_SMC_CMD(0x26A)
++
+ /* IOMMU related SMC call */
+ #define MTK_SIP_KERNEL_IOMMU_CONTROL	MTK_SIP_SMC_CMD(0x514)
+ 

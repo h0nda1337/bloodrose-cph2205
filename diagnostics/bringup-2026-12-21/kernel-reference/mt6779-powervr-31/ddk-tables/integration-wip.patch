@@ -1,0 +1,38 @@
+--- a/build_driver.py
++++ b/build_driver.py
+@@ -2,6 +2,7 @@
+ """Private CPH2205 recovery build. Start from the pinned OPPO tree every time."""
+ from pathlib import Path as P
+ import hashlib, sys, json, re, shutil, os
++import table_layout
+ HERE = P(__file__).resolve().parent
+ LAB = HERE.parent
+ ROOT = LAB.parents[1]
+@@ -96,6 +97,7 @@
+     for f in ('lorne_domains.h','lorne_board.h'):
+         shutil.copyfile(POWER/f,src/BOARD/f)
+     annotate(src)
++    table_layout.apply(src)
+     # The PowerVR process-stats PID is stored at ksize(p) - sizeof(u32).
+     # An allocation of only bytes+4 does not own any remaining slab padding.
+     # Reserve the complete bucket up front on both tracked allocation paths.
+@@ -116,7 +118,7 @@
+ 
+ def source_pins():
+     return {str(p.relative_to(LAB)):sha(p) for p in
+-            [HERE/'build_driver.py',HERE/'br_mfg.c',HERE/'br_trace.h',PATCH,
++            [HERE/'build_driver.py',HERE/'table_layout.py',HERE/'br_mfg.c',HERE/'br_trace.h',PATCH,
+              POWER/'lorne_domains.h',POWER/'lorne_board.h',LAB/'build.py']}
+ 
+ def build(label):
+--- a/build_guest.py
++++ b/build_guest.py
+@@ -69,7 +69,7 @@
+              firmware={v['file']:v['sha256'] for v in [fw,sh]},
+              files={'init':sha(work/'init'),'pvrsrvkm.ko':sha(signed)},
+              source=doc['source']|{'survey/init.c':sha(base),'survey/build_survey.py':sha(LAB/'survey/build_survey.py'),
+-                    'ddk/build_guest.py':sha(HERE/'build_guest.py'),'ddk/guest.c':sha(HERE/'guest.c')},
++                    'ddk-tables/build_guest.py':sha(HERE/'build_guest.py'),'ddk-tables/guest.c':sha(HERE/'guest.c')},
+              physical=False,android_uses_gpu=False)
+     out.mkdir()
+     for f in rec['files']:

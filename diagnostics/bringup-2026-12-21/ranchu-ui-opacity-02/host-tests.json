@@ -1,0 +1,20 @@
+{
+  "opacity_cases": 768,
+  "dimmed_red": 59,
+  "width": 1080,
+  "height": 2400,
+  "stride": 4352,
+  "expected_row_bytes": 4320,
+  "original_touched_row_bytes": 1080,
+  "corrected_touched_row_bytes": 4320,
+  "original_wrong_bytes": 9720000,
+  "corrected_wrong_bytes": 0,
+  "crop_cases": 803,
+  "rejected_invalid_cases": 18,
+  "transition_y": 2321,
+  "stale_pixels_from_previous_caption": 1117,
+  "stale_pixels_after_border_test": 0,
+  "live_guest_transition_verified": false,
+  "physical": false,
+  "native_test": true
+}

@@ -1,0 +1,164 @@
+"""Pinned CPH2205 physical touch target. All validation is offline."""
+from pathlib import Path
+from hashlib import sha256
+import json, re, struct, sys, gzip
+from types import SimpleNamespace
+sys.dont_write_bytecode=True
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parent
+sys.path.insert(0,str(ROOT/'physical-ui-palette-25'))
+if sha256((ROOT/'physical-ui-palette-25/themed.py').read_bytes()).hexdigest()!='c9343aab77d76e2ab22b02e875a797110531de1c84c3c05dc2e6b6deb8bbfbfa':
+    raise ValueError('Changed parent harness')
+import themed as parent
+base=parent.kit
+pack=base.pack
+registry=base.registry
+need,read,paths,isolated=base.need,base.read,base.paths,base.isolated
+PINS,PREFLIGHT,BRD,CONTROL_POLICY,BASE_TOKENS=base.PINS,base.PREFLIGHT,base.BRD,base.POLICY,base.BASE_TOKENS
+assets,volumes,verify_ram14_preflight=base.assets,base.volumes,base.verify_ram14_preflight
+KERNEL=ROOT/'kernel-build/kernel30-ft3518-01'
+DT=ROOT/'kernel-reference/cph2205-ft3518-touch-dt-04'
+FT=ROOT/'kernel-reference/cph2205-ft3518-touch-07'
+LAUNCHER=HERE/'launcher-01'
+POLICY=HERE/'policy-01/status.policy30'
+POLICY30_SHA='422f6d1ed289a803c608a037f36e677955133d1c8aea41143a6a69afdf6dc403'
+POLICY_RECEIPT='88760a7c68f117ca52fc6a2826b7d0cceecffce478b6ffb1dde5189a16965e17'
+GRAPHICS_SHA='2ab5e0f0ced22d6f0bd2b71ae0f59698c46c2d9f3e9d8fb1c84842261e7f5fe8'
+PREVIOUS=ROOT/'physical-ui-touch-29/launcher-01'
+MANIFEST30='6653d23c26baa47f77481ccee5aa83e9736dec0a0c1e0fa588c3aa84433f5129'
+BUNDLE_SHA,BUNDLE_BYTES='b3c50805527473af2ebfdd2ca11a78fd0737037b670a596ef479ab68cb6551c8',3195613184
+IMAGE_SHA='ef7bf12fda4a153e1fccfc8aeec37d044cdd8613af823a0349264dd990a5ca5c'
+KRECEIPT='d3ea244a30e9cfcfcfd5c383b57c68548384eeafe509bfcd9b6b4862ad8a5582'
+DT_RECEIPT='29b0119e72b8e8e9d7950490efdb4b45297aef86594d8faac53fc818dffffad6'
+DT_SHA='a76921374626cf43cbb7aa98bbcc6b0ec6fbbe1c5eb753d0df6d480c8ee4586d'
+DRIVER_SHA='f58e76bc4884e6a5638780cd8cc7dc36dedaacfef0a611e6b757ef9c965edd7b'
+PROFILE=registry.RamKernel('cph2205_kernel30_ft3518',KERNEL.name,IMAGE_SHA,34720256)
+COMPILE30='9c0327c0691ba59b75611e89378d9d14610f41947b14bcd3af82e610969a446f'
+ELF30='36e9736c45500323cfe9dd323be66158db3c9e7f7f290ed65edad1e960daec7f'
+
+def records(raw):
+    magic,total,hs,es,count,entries,page,ver=struct.unpack_from('>8I',raw)
+    need((magic,total,hs,es,count,entries,ver)==(0xd7b7ab1e,len(raw),32,32,10,32,0),'DT header')
+    rows=[]
+    end=352
+    for i in range(10):
+        length,pos,*meta=struct.unpack_from('>8I',raw,32+32*i)
+        need(end<=pos and 40<=length and pos+length<=total and not any(raw[end:pos]),'DT offsets')
+        end=pos+length
+        body=raw[pos:end]
+        need(body[:4]==b'\xd0\x0d\xfe\xed','DT magic')
+        rows.append((meta,body))
+    need(not any(raw[end:]),'DT trailer')
+    return page,rows
+
+def table(original):
+    evidence=json.loads(read(DT/'verification.json',DT_RECEIPT))
+    raw=read(DT/'recovery-dtbo.table',DT_SHA)
+    need(pack.sha(original)==evidence['parent_recovery_dtbo_sha256'] and
+         evidence['recovery_dtbo_sha256']==DT_SHA and evidence['pin_review']['gt1151']=='disabled' and
+         evidence['pin_review']['enabled']==['/soc/i2c0@11007000/Focaltech@38'],'DT mismatch')
+    page,old=records(original)
+    p,new=records(raw)
+    need(p==page and old[:9]==new[:9] and old[9][0]==new[9][0] and old[9][1]!=new[9][1] and
+         new[9][1]==read(DT/'DT04-overlay-09-ft3518-touch.dtbo',evidence['overlay_sha256']) and
+         b'bloodrose,cph2205-ft3518-touch\0' in new[9][1],'Unexpected DT variant')
+    return raw
+
+def check_inputs():
+    base.check_inputs()
+    read(FT/'verification.json','f8d43d273e8eec57ae568b84884459f0a0a4241891074874dc80f29eae75c4e0')
+    read(FT/'ft3518_touch.c',DRIVER_SHA)
+    body=pack.AndroidV2(read(pack.PARENT,pack.PARENT_SHA,pack.PARTITION_SIZE))
+    need(pack.sha(body.components['dtb'])==json.loads(read(DT/'verification.json',DT_RECEIPT))['dtb_table_sha256'],
+         'Parent DTB changed')
+    table(body.components['recovery_dtbo'])
+
+def kernel():
+    report=json.loads(read(KERNEL/'verification.json',KRECEIPT))
+    need(report['kernel_build']==30 and report['embedded_config_verified'] and
+         not report['unchanged_simpledrm_source_and_object'] and report['unchanged_scanout_code'] and
+         report['touch_diagnostic_offset']==2720 and report['touch_snapshot_bytes']==64 and report['input_offset']==2784 and report['input_bytes']==32 and report['base_image_sha256']==base.IMAGE_SHA and
+         report['parent_artifacts_preserved'] and report['movie_signatures']==102 and not report['config_symbol_delta']
+         and report['files']['ft3518_touch.c']['sha256']==DRIVER_SHA and
+         report['files']['candidate.config']['sha256']==base.CONFIG_SHA,'Kernel receipt')
+    for path,pin in report['verification_inputs'].items():
+        read(KERNEL/path,pin)
+    for path,row in report['files'].items():
+        need(len(read(KERNEL/path,row['sha256'],pack.PARTITION_SIZE))==row['bytes'],'Wrong output '+path)
+    image=read(PROFILE.image,IMAGE_SHA,PROFILE.size)
+    start=image.index(b'IKCFG_ST')+8
+    need(image[56:60]==b'ARM\x64' and b'#30 SMP ' in image and b'bloodrose_input_status' in image and b'BR_FT3518' in image and
+         b'bloodrose,cph2205-ft3518-touch\0' in image and len(image)==PROFILE.size and
+         gzip.decompress(image[start:image.index(b'IKCFG_ED',start)])==read(base.KERNEL/'candidate.config',base.CONFIG_SHA),
+         'Wrong embedded profile')
+    return report
+
+def launcher(number,compile_sha,manifest_sha):
+    need((number,compile_sha,manifest_sha)==(30,COMPILE30,MANIFEST30),'Only #30')
+    compiled=json.loads(read(LAUNCHER/'compile.json',COMPILE30),object_pairs_hook=pack.unique_keys)
+    previous_sha='51a509b47af23a0fa56cb7a26638806455b607c3add7b54633d572e5e087ed76'
+    previous=json.loads(read(PREVIOUS/'compile.json',previous_sha))
+    for key in ('rro_sha256','composer_sha256','ui_flags','data_tmpfs_mib','software_keymint','accounts_allowed',
+                'cmdline_required','binary','full_record_after_barrier_ms','touch_diagnostic_offset','touch_snapshot_bytes'):
+        need(compiled[key]==previous[key],'Trial profile drift '+key)
+    policy_change=json.loads(read(HERE/'policy-01/verification.json',POLICY_RECEIPT))
+    need(policy_change['candidate_sha256']==compiled['policy_sha256']==POLICY30_SHA
+         and len(read(POLICY,POLICY30_SHA))==compiled['policy_bytes']==1223222 and not policy_change['removed']
+         and policy_change['baseline_sha256']==previous['policy_sha256'] and not policy_change['existing_object_permission_changes'],
+         'Diagnostic policy differs')
+    graphic=json.loads(read(HERE/'graphics-01/verification.json',GRAPHICS_SHA))
+    need(compiled['graphics_evidence_sha256']==GRAPHICS_SHA and graphic['idc_sha256']==compiled['idc_sha256']
+         and graphic['verified'] and graphic['all_prior_payloads_identical'],'Unexpected graphics changes')
+    read(HERE/'touchpanel.idc',compiled['idc_sha256'])
+    read(HERE/'input_record.h',compiled['input_report_source_sha256'])
+    read(HERE/'input_flags.py',compiled['flags_sha256'])
+    need(compiled['display_report']==dict(previous['display_report'],kernel_build=30,input_protocol='BRINPUT/1')
+         and compiled['kernel_sha256']==IMAGE_SHA and compiled['kernel_receipt_sha256']==KRECEIPT
+         and compiled['control_launcher_sha256']==previous_sha and compiled['input_status_offset']==2784
+         and compiled['input_status_bytes']==32 and not compiled['accounts_allowed'] and compiled['software_keymint']
+         and not compiled['physical_execution'] and compiled['elf_sha256']==ELF30 and
+         compiled['manifest_sha256']==MANIFEST30,'Wrong #30 target')
+    raw=read(LAUNCHER/compiled['binary'],ELF30)
+    need(len(raw)==compiled['elf_bytes'] and raw[:6]==b'\x7fELF\x02\x01' and raw[18:20]==b'\xb7\x00'
+         and all(tag in raw for tag in (b'BRDISPLAY/2 BEGIN kernel=30\n',b'ft3518=',b'BRTCH/2',BRD,
+              b'physical-target-rejected',b'BRCAD/1 BEGIN',b'/system/bin/init',POLICY30_SHA.encode(),BUNDLE_SHA.encode(),
+              b'BRINPUT/1', b'/sys/kernel/bloodrose_input_status',b'vendor/usr',b'br-input-report'))
+         and not any(t in raw for t in (b'BRDISPLAY/2 BEGIN kernel=29',b'cmd input ',b'service uncrypt',b'service setup-bcb')),
+         'Unexpected binary')
+    sources=compiled['pinned_source_sha256']
+    before=previous['pinned_source_sha256']
+    need(before.keys()==sources.keys() and {k for k,v in sources.items() if v!=before[k]}==
+         {'handoff/ram14/physical_entry.h','handoff/ram14/physical_handoff16.h','handoff/ram14/observer.h',
+          'handoff/bootstrap_assets.generated.h','handoff/layout.h','handoff/transition/transition.h','volume_pins.h'},
+          'Launcher delta')
+    for name,pin in sources.items():
+        read(LAUNCHER/'source'/name,pin)
+    entry='handoff/ram14/physical_entry.h'
+    old=read(PREVIOUS/'source'/entry,before[entry])
+    need(old.count(b'"#29 "')==1 and old.replace(b'"#29 "',b'"#30 "')==
+         read(LAUNCHER/'source'/entry,sources[entry]),'Changed runtime identity check')
+    read(LAUNCHER/'manifest.json',MANIFEST30)
+    selected=volumes.load_pins(LAUNCHER/'manifest.json',MANIFEST30,LAUNCHER/'compile.json',COMPILE30)
+    need(volumes.bundle_digest(selected)==BUNDLE_SHA and sum(v.size for v in selected)==BUNDLE_BYTES and
+         selected[3].path==HERE/"graphics-01"/graphic["image"] and selected[3].sha==graphic["image_sha256"] and all(v.sha.encode() in raw for v in selected),'Wrong Android volumes')
+    return LAUNCHER,compiled,selected
+
+def review():
+    check_inputs()
+    kernel()
+    _,_,reference=parent.review()
+    folder,compiled,selected=launcher(30,COMPILE30,MANIFEST30)
+    need(volumes.prepare_volumes(selected[3].path,selected[3].sha)==selected,'Changed media')
+    sections={k:v for k,v in reference['inherited_sections'].items() if k!='recovery_dtbo'}
+    return folder,compiled,dict(reference,kernel_sha256=IMAGE_SHA,policy_sha256=POLICY30_SHA,inherited_sections=sections)
+
+def dt_receipt(build):
+    return (build.get('dt_preserved') is False and build.get('dtb_preserved') is True and
+            build.get('changed_dtbo_entries')==[9] and build.get('recovery_dtbo_sha256')==DT_SHA and
+            build.get('dtbo_review_sha256')==DT_RECEIPT)
+
+def helper_pair(number):
+    from package30 import build
+    need(number==30 and 30 not in registry.RAM_KERNELS,'Unexpected kernel registry')
+    profiles={**registry.RAM_KERNELS,30:PROFILE}
+    return build,isolated(base.verify_takeover_image,RAM_KERNELS=profiles)

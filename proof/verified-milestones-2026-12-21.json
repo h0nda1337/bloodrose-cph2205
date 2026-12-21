@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "project": "BloodRose",
+  "as_of_date": "2026-12-21",
+  "target": "OPPO Reno5 Lite CPH2205 / MT6779",
+  "donor": "Moto G04 lion / Android 14",
+  "scope": "Retrospective, recovery-only. Aggregate counters, fingerprints and hardware observations. No input coordinates.",
+  "functional_rom": false,
+  "android_graphical_interface_verified": true,
+  "setup_completion_verified": false,
+  "desktop_verified": false,
+  "colors_exact_on_phone_measured": false,
+  "real_touch_and_scroll_verified": true,
+  "profiles": [
+    {
+      "profile": "25",
+      "kernel_build": 25,
+      "kernel_sha256": "91e151bdb5d3fe0ee9b937fa3104dcf5c48dc43d1e2c6fb3fdb3de16818dc430",
+      "write_target": "recovery",
+      "copy_median_ms": 3.882692,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3195592704,
+        "host_ms": 114469
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "4b3eb5a8b1255e44607296a548600a19a2371247d5294077c6ecde1f3fe79843"
+    },
+    {
+      "profile": "25-palette",
+      "kernel_build": 25,
+      "kernel_sha256": "91e151bdb5d3fe0ee9b937fa3104dcf5c48dc43d1e2c6fb3fdb3de16818dc430",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "copy_median_ms": 3.916923,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3195609088,
+        "host_ms": 114844
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "93d458291cbac73d6424df4328c3804834e499ff05d687ba847425d18f3f56ee"
+    },
+    {
+      "profile": "26",
+      "kernel_build": 26,
+      "kernel_sha256": "25b1254674de79dd5f475b0cc94471f915c21bf0f91fc086b9ea083a48a781ab",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "samples": 128,
+      "movie_classification": {
+        "sampled-black": 1,
+        "match": 127
+      },
+      "movie_median_adjacent_ms": 248.3916925,
+      "copy_median_ms": 3.947923,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3195609088,
+        "host_ms": 115969
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "56c7b8197b2586f4e63b3858e4631cbe82eb3f5277619389d83b44369ab56770"
+    },
+    {
+      "profile": "27",
+      "kernel_build": 27,
+      "kernel_sha256": "5479e00ae06f3b78ac44f1d47ce33cd272bd03690f448ad568f5709a884c1530",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "samples": 128,
+      "movie_classification": {
+        "sampled-black": 1,
+        "match": 127
+      },
+      "movie_median_adjacent_ms": 250.306577,
+      "copy_median_ms": 3.909384,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3195609088,
+        "host_ms": 118281
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "3b54fe3a009303a2944a94142726e97af00a54069899496cb10a44cf94ff7ffb",
+      "touch": {
+        "registered": 1,
+        "presses": 0,
+        "releases": 0,
+        "errors": 1,
+        "first_errno": 65535
+      }
+    },
+    {
+      "profile": "29",
+      "kernel_build": 29,
+      "kernel_sha256": "29b69529156371cea53d1d584d7f52a1ef6658188bef719179a9b1b2598b368a",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "samples": 128,
+      "movie_classification": {
+        "sampled-black": 1,
+        "match": 127
+      },
+      "movie_median_adjacent_ms": 241.95534600000002,
+      "copy_median_ms": 3.873231,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3195609088,
+        "host_ms": 118594
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "0cc05678cf714b1e71532d5cd1e41a9a4e956f7172872aee91535ce3598d88f9",
+      "touch": {
+        "registered": 1,
+        "presses": 27,
+        "releases": 27,
+        "errors": 1,
+        "first_errno": 71
+      }
+    },
+    {
+      "profile": "30",
+      "kernel_build": 30,
+      "kernel_sha256": "ef7bf12fda4a153e1fccfc8aeec37d044cdd8613af823a0349264dd990a5ca5c",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "samples": 128,
+      "movie_classification": {
+        "sampled-black": 1,
+        "match": 127
+      },
+      "movie_median_adjacent_ms": 253.49330750000001,
+      "copy_median_ms": 3.878,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3195613184,
+        "host_ms": 116485
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "f18fb08ee7de147a9fa19275c640cec4366562dad843893e22ad70b6602628fd",
+      "touch": {
+        "registered": 1,
+        "presses": 1,
+        "releases": 1,
+        "errors": 1,
+        "first_errno": 65535
+      },
+      "evdev": {
+        "packets": 2,
+        "dropped": 0,
+        "btn_down": 1,
+        "btn_up": 1
+      }
+    },
+    {
+      "profile": "31",
+      "kernel_build": 31,
+      "kernel_sha256": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "samples": 128,
+      "movie_classification": {
+        "sampled-black": 1,
+        "match": 127
+      },
+      "movie_median_adjacent_ms": 245.252423,
+      "copy_median_ms": 3.901769,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3195613184,
+        "host_ms": 114797
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "f5436b8f1623d66dc41c16149a5100243da6e1f3c7f4868d8e272d6d16c6a620",
+      "touch": {
+        "registered": 1,
+        "presses": 26,
+        "releases": 26,
+        "errors": 2,
+        "first_errno": 71
+      },
+      "evdev": {
+        "packets": 142,
+        "dropped": 0,
+        "btn_down": 26,
+        "btn_up": 26
+      }
+    },
+    {
+      "profile": "31b",
+      "kernel_build": 31,
+      "kernel_sha256": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "samples": 128,
+      "movie_classification": {
+        "sampled-black": 1,
+        "match": 127
+      },
+      "movie_median_adjacent_ms": 229.618731,
+      "copy_median_ms": 3.915692,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3195613184,
+        "host_ms": 114656
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "a764e941a0a36e11fdaaac2b102915124b004e2e3559cd2f92d889ffc063b7c4",
+      "touch": {
+        "registered": 1,
+        "presses": 39,
+        "releases": 39,
+        "errors": 1,
+        "first_errno": 71
+      },
+      "evdev": {
+        "packets": 141,
+        "dropped": 0,
+        "btn_down": 39,
+        "btn_up": 39
+      }
+    },
+    {
+      "profile": "31c",
+      "kernel_build": 31,
+      "kernel_sha256": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "samples": 128,
+      "movie_classification": {
+        "sampled-black": 1,
+        "match": 117,
+        "unknown": 10
+      },
+      "movie_median_adjacent_ms": 257.92403850000005,
+      "copy_median_ms": 3.905462,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3196895232,
+        "host_ms": 114734
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "e2700da5f6bcacaaa814260c85888c3da5b87856e6403c2a519290d921afdcdc",
+      "touch": {
+        "registered": 1,
+        "presses": 21,
+        "releases": 21,
+        "errors": 2,
+        "first_errno": 71
+      },
+      "evdev": {
+        "packets": 293,
+        "dropped": 0,
+        "btn_down": 21,
+        "btn_up": 21
+      },
+      "observed": {
+        "selector_abierto": true,
+        "desplazamiento_confirmado": true,
+        "respuesta_tactil_confirmada": true,
+        "fin_del_asistente_confirmado": false,
+        "escritorio_confirmado": false
+      }
+    },
+    {
+      "profile": "31g",
+      "kernel_build": 31,
+      "kernel_sha256": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e",
+      "write_target": "recovery",
+      "data_limit_mib": 768,
+      "samples": 128,
+      "movie_classification": {
+        "sampled-black": 1,
+        "match": 117,
+        "unknown": 10
+      },
+      "movie_median_adjacent_ms": 254.50834650000002,
+      "copy_median_ms": 3.90177,
+      "staging": {
+        "verified": 5,
+        "mounted": 5,
+        "staged_bytes": 3196919808,
+        "host_ms": 113094
+      },
+      "normal_coloros": true,
+      "receipt_sha256": "39ad2b69f727c98d8f55fb2476f0b370ba995eecda6f7b4820454aedbb0ea77b",
+      "touch": {
+        "registered": 1,
+        "presses": 70,
+        "releases": 70,
+        "errors": 1,
+        "first_errno": 71
+      },
+      "evdev": {
+        "packets": 141,
+        "dropped": 0,
+        "btn_down": 70,
+        "btn_up": 70
+      },
+      "observed": {
+        "textos_sim_legibles": true,
+        "ilustracion_sim_visible": true,
+        "accion_omitir_responde": true,
+        "pantalla_inmediatamente_siguiente_legible": true,
+        "fin_del_asistente_confirmado": false,
+        "escritorio_confirmado": false,
+        "pantalla_negra_reportada": true,
+        "diagnostico_del_negro_cubierto": false
+      }
+    }
+  ],
+  "graphics": {
+    "display_trials": {
+      "14-logo-cover-01": {
+        "kernel_build": 14,
+        "panel_fit_visually_confirmed": true,
+        "initial_motion_confirmed": true
+      },
+      "14-motorola-palette02-20261210-01": {
+        "kernel_build": 14,
+        "orange_motorola_logo_observed": true,
+        "animation_motion_confirmed_at_first_observation": false
+      },
+      "15-display-handoff-01": {
+        "kernel_build": 15,
+        "orange_state_visible_over_motorola_logo": true,
+        "visual_cleanup_verified": false
+      },
+      "16-display-handoff-01": {
+        "kernel_build": 16,
+        "orange_state_visible_over_logo": true,
+        "secondary_pixels_changed": 0
+      },
+      "17-callback-compat-01": {
+        "kernel_build": 17,
+        "continued_motion_observed": true,
+        "stuttering_observed": true,
+        "physical_fps_measured": false,
+        "secondary_pixels_changed": 0
+      },
+      "17-display-handoff-01": {
+        "kernel_build": 17,
+        "orange_state_visible_over_logo": false,
+        "continuous_animation_tested_in_this_trial": false,
+        "secondary_pixels_changed": 0
+      }
+    },
+    "frame_timing": [
+      {
+        "variant": "19-phase-pool-fixed-01",
+        "receipt_sha256": "abc726660237db78ff28884eee3ca9200a24cf4207def1d652c2a6ad1fab27ef",
+        "paired_intervals": 127,
+        "interval": {
+          "median_ms": 245.688769,
+          "p95_ms": 607.434769
+        },
+        "drm_fb_blit": {
+          "median_ms": 10.748692,
+          "p95_ms": 14.283615
+        },
+        "outside_drm_fb_blit": {
+          "median_ms": 234.791384,
+          "p95_ms": 596.649307
+        }
+      },
+      {
+        "variant": "20-opaque-early-01",
+        "receipt_sha256": "80a7cbd074aaf074c797725ebba6bedad01d2715df082024aea80fd30fe7ce05",
+        "paired_intervals": 127,
+        "interval": {
+          "median_ms": 242.591846,
+          "p95_ms": 592.362077
+        },
+        "br_opaque_frame": {
+          "median_ms": 3.762923,
+          "p95_ms": 4.207924
+        },
+        "outside_br_opaque_frame": {
+          "median_ms": 238.903846,
+          "p95_ms": 588.662616
+        }
+      },
+      {
+        "variant": "20-opaque-vector-01",
+        "receipt_sha256": "6fffbf6d1ced6b67938aa0cca6c610f5ad43bff98eaf5776707a2aec1158bbe5",
+        "paired_intervals": 127,
+        "interval": {
+          "median_ms": 234.209923,
+          "p95_ms": 588.947384
+        },
+        "br_opaque_frame": {
+          "median_ms": 3.736769,
+          "p95_ms": 3.978616
+        },
+        "outside_br_opaque_frame": {
+          "median_ms": 230.501538,
+          "p95_ms": 585.172923
+        }
+      },
+      {
+        "variant": "21-movie-cpu-01",
+        "receipt_sha256": "34dc0ee16cfdd493c347a67e127105294fc57fbbb6a09c83038f7946ce0b194d",
+        "paired_intervals": 127,
+        "interval": {
+          "median_ms": 244.230846,
+          "p95_ms": 572.509616
+        },
+        "br_opaque_frame": {
+          "median_ms": 3.722385,
+          "p95_ms": 4.089154
+        },
+        "outside_br_opaque_frame": {
+          "median_ms": 240.520692,
+          "p95_ms": 568.801539
+        }
+      },
+      {
+        "variant": "21-movie-vector-01",
+        "receipt_sha256": "4a7065aa33f193f42741b0f1052888e91a7a4b13ef5863272558b54b53ba4b32",
+        "paired_intervals": 127,
+        "interval": {
+          "median_ms": 241.082462,
+          "p95_ms": 561.905923
+        },
+        "br_opaque_frame": {
+          "median_ms": 3.726769,
+          "p95_ms": 3.954846
+        },
+        "outside_br_opaque_frame": {
+          "median_ms": 237.365462,
+          "p95_ms": 558.130923
+        }
+      },
+      {
+        "variant": "22-movie-pack-01",
+        "receipt_sha256": "04f13b1e3bcc19e31f365aca204752135b4bda9aa9191e297a85a652a137d11f",
+        "paired_intervals": 127,
+        "interval": {
+          "median_ms": 244.821385,
+          "p95_ms": 602.631461
+        },
+        "br_opaque_frame": {
+          "median_ms": 3.736769,
+          "p95_ms": 3.943693
+        },
+        "outside_br_opaque_frame": {
+          "median_ms": 241.102539,
+          "p95_ms": 598.910153
+        }
+      },
+      {
+        "variant": "22-movie-player-01",
+        "receipt_sha256": "b179c5702e824293637b66a19b6554838624eddd420c2de6208f0d0e253fffbb",
+        "paired_intervals": 127,
+        "interval": {
+          "median_ms": 73.667231,
+          "p95_ms": 589.457
+        },
+        "br_opaque_frame": {
+          "median_ms": 3.732615,
+          "p95_ms": 3.931462
+        },
+        "outside_br_opaque_frame": {
+          "median_ms": 69.903384,
+          "p95_ms": 585.721
+        }
+      },
+      {
+        "variant": "22-movie-sched-01",
+        "receipt_sha256": "b17794c36df856d4a880ed06d6a7c2dc9f788b48324b4c3763689b2f855d6ec5",
+        "paired_intervals": 127,
+        "interval": {
+          "median_ms": 245.044076,
+          "p95_ms": 587.627615
+        },
+        "br_opaque_frame": {
+          "median_ms": 3.738307,
+          "p95_ms": 3.958923
+        },
+        "outside_br_opaque_frame": {
+          "median_ms": 241.180615,
+          "p95_ms": 583.905538
+        }
+      }
+    ],
+    "metric": "Time in ms between sampled updates. Neither physical refresh rate nor an FPS benchmark."
+  },
+  "gpu": {
+    "ddk": "1.13@5776728",
+    "bvnc": "24.50.208.504",
+    "normal_coloros_after_each": true,
+    "survey": {
+      "status": 8388608,
+      "status2": 8388608,
+      "clk_mux_name": "mfg_sel",
+      "clk_mux_parent": "mfgpll_ck",
+      "clk_mux_hz": 99999985,
+      "vgpu11_uv": 600000,
+      "vsram_others_uv": 875000
+    },
+    "identification": {
+      "verified": true,
+      "module_sha256": "755ea5606acc2eefdbb177b3c7b3a7ee8065c22d28fb3d5ae5a34290b197dd16",
+      "module_errno": 0,
+      "acquire": 0,
+      "on": 0,
+      "probe": 0,
+      "off": 0,
+      "idle": 0,
+      "start": 8388608,
+      "live": 13631632,
+      "end": 8388608,
+      "end2": 8388608,
+      "bvnc": "0018003200d001f8",
+      "active": 0,
+      "peak": 4,
+      "fault": 0,
+      "uncertain": 0
+    },
+    "attempts": [
+      {
+        "profile": "probe-01",
+        "normal_coloros": true,
+        "early_kernel_panic": true,
+        "diagnostic_completed": false
+      },
+      {
+        "profile": "probe-02",
+        "normal_coloros": true,
+        "module_sha256": "b8765fc6a72a2d752264244a07816a5aeb7592f7b4e9d2f0f0d51c4f05236c0a",
+        "module_errno": 0,
+        "nodes": 0,
+        "opened": 0,
+        "drm_valid": 0,
+        "pre": 0,
+        "dma": 0,
+        "irq": 0,
+        "fw": 0,
+        "sh": 0,
+        "board": 0,
+        "registered": 0,
+        "fw_start": 0,
+        "fw_started": 0,
+        "handshake": false,
+        "verified": false
+      },
+      {
+        "profile": "probe-03",
+        "normal_coloros": true,
+        "module_sha256": "43bd28cefa8a6780fe48aaa44eb500e3c7a0c547818a606e60028d154f9441d5",
+        "module_errno": 0,
+        "nodes": 0,
+        "opened": 0,
+        "drm_valid": 0,
+        "pre": 0,
+        "dma": 0,
+        "irq": 0,
+        "fw": 0,
+        "sh": 0,
+        "board": 0,
+        "registered": 0,
+        "fw_start": 0,
+        "fw_started": 0,
+        "handshake": false,
+        "verified": false
+      },
+      {
+        "profile": "probe-03-native",
+        "normal_coloros": true,
+        "early_kernel_panic": true,
+        "diagnostic_completed": false
+      }
+    ],
+    "firmware_execution_verified": false,
+    "android_hardware_acceleration_verified": false,
+    "table_layout_change": "draft only, not compiled or tested"
+  },
+  "kernel_inventory": [
+    {
+      "build": 15,
+      "name": "kernel15-display-takeover-01",
+      "image_included": false,
+      "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+      "image_sha256": "fa50d395f3a2172de59a0c9cb06546d084c09a55198a5bc13f4c62f8df02ed30"
+    },
+    {
+      "build": 16,
+      "name": "kernel16-display-diagnostic-01",
+      "image_included": false,
+      "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+      "image_sha256": "b63e5b4b154b8ee470e17bc8ff2307a4c0f3e97526eb226326e079ed23bf3e43"
+    },
+    {
+      "build": 17,
+      "name": "kernel17-display-handoff-01",
+      "image_included": false,
+      "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+      "image_sha256": "55a7736bdd0d3fa25ae9098d4e24f38f3bb3a8cb0dcbec0a937821146a86b103"
+    },
+    {
+      "build": 18,
+      "name": "kernel18-display-cadence-01",
+      "image_included": false,
+      "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+      "image_sha256": "2099b0502607bd4049036f057c88cab445fc1948426844409e8fbd0aea408ece"
+    },
+    {
+      "build": 19,
+      "name": "kernel19-display-phase-01",
+      "image_included": false,
+      "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+      "image_sha256": "eeec4b8919c722dd2addd84344e9481a664182164373b0468853c2ca5dfcb1df"
+    },
+    {
+      "build": 20,
+      "name": "kernel20-display-opaque-01",
+      "image_included": false,
+      "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+      "image_sha256": "7f4f8772976c8349d804b9b38e7fc77bed030473e5e53c1e8fd6ac10cbad1932"
+    },
+    {
+      "build": 21,
+      "name": "kernel21-display-movie-01",
+      "image_included": false,
+      "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+      "image_sha256": "1dc56b1178dacd8bbb6cbe2216ffc4987cc8443674c27e05f12e2c5681ef7e70"
+    },
+    {
+      "build": 22,
+      "name": "kernel22-display-cpu-01",
+      "image_included": false,
+      "config_sha256": "724f56e7356618243131b452838ac23d96eebfb2e31f4cf2ec00a3f9ef27c15f",
+      "image_sha256": "aa5a2c66ce9fbcc2aa5ba4af1a860c5001c9eb251bad7b8a63a4c899512dd29c"
+    },
+    {
+      "build": 23,
+      "name": "kernel23-vm-tmpfs-acl-01",
+      "image_included": false,
+      "config_sha256": "8732702b995bba0468cf50c0a3b5336e8e4b4df472adecc4ab311bfcd5301c57",
+      "image_sha256": "f270da37f555e2103e3c715dd1129a2059b9c15f93a7e3f85de5d41fb49d0bc3"
+    },
+    {
+      "build": 24,
+      "name": "kernel24-vm-tmpfs-dma-01",
+      "image_included": false,
+      "config_sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "image_sha256": "441eff8dc003d66ceaa8afd333badff6cbfbfb318224d23b0480f68ff7003d60"
+    },
+    {
+      "build": 25,
+      "name": "kernel25-display-acl-dma-01",
+      "image_included": false,
+      "config_sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "image_sha256": "91e151bdb5d3fe0ee9b937fa3104dcf5c48dc43d1e2c6fb3fdb3de16818dc430"
+    },
+    {
+      "build": 26,
+      "name": "kernel26-ft3518-01",
+      "image_included": false,
+      "config_sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "image_sha256": "25b1254674de79dd5f475b0cc94471f915c21bf0f91fc086b9ea083a48a781ab"
+    },
+    {
+      "build": 27,
+      "name": "kernel27-ft3518-01",
+      "image_included": false,
+      "config_sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "image_sha256": "5479e00ae06f3b78ac44f1d47ce33cd272bd03690f448ad568f5709a884c1530"
+    },
+    {
+      "build": 28,
+      "name": "kernel28-ft3518-01",
+      "image_included": false,
+      "config_sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "image_sha256": "3293ddae6b3dacdffbfad20ed65fbe36c95c719257b18ea5fb79b9e346ab5a07"
+    },
+    {
+      "build": 29,
+      "name": "kernel29-ft3518-01",
+      "image_included": false,
+      "config_sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "image_sha256": "29b69529156371cea53d1d584d7f52a1ef6658188bef719179a9b1b2598b368a"
+    },
+    {
+      "build": 30,
+      "name": "kernel30-ft3518-01",
+      "image_included": false,
+      "config_sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "image_sha256": "ef7bf12fda4a153e1fccfc8aeec37d044cdd8613af823a0349264dd990a5ca5c"
+    },
+    {
+      "build": 31,
+      "name": "kernel31-ft3518-01",
+      "image_included": false,
+      "config_sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "image_sha256": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e"
+    }
+  ],
+  "setup_wizard_welcome_verified": true
+}

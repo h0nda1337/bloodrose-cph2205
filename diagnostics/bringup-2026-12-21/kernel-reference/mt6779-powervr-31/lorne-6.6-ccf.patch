@@ -1,0 +1,1398 @@
+diff --git a/Makefile b/Makefile
+--- a/Makefile
++++ b/Makefile
+@@ -76,9 +76,8 @@
+ 	generated/rogue/rgxsignals_bridge/server_rgxsignals_bridge.o \
+ 	generated/rogue/rgxtq2_bridge/server_rgxtq2_bridge.o \
+ 	generated/rogue/dmabuf_bridge/server_dmabuf_bridge.o \
+-	services/system/rogue/rgx_mtk/ion_support.o \
+ 	services/system/rogue/rgx_mtk/sysconfig.o \
+-	services/system/rogue/rgx_mtk/$(MTK_PLATFORM)/mtk_mfgsys.o \
++	services/system/rogue/rgx_mtk/$(MTK_PLATFORM)/br_mfg.o \
+ 	services/system/rogue/rgx_mtk/mtk_pp.o \
+ 	services/system/rogue/common/vmm_type_stub.o \
+ 	services/system/rogue/common/env/linux/interrupt_support.o \
+@@ -163,7 +162,6 @@
+ 	services/server/env/linux/pvr_gputrace.o \
+ 	services/server/env/linux/pvr_debug.o \
+ 	services/server/env/linux/pvr_procfs.o \
+-	services/server/env/linux/pvr_ion_stats.o \
+ 	services/shared/devices/rogue/rgx_hwperf_table.o \
+ 	services/shared/common/devicemem_utils.o \
+ 	services/shared/common/hash.o \
+@@ -249,8 +247,6 @@
+ # GPU mt-plat: drivers/gpu/mediatek/mt-plat
+ # Legacy mt-plat: drivers/misc/mediatek/include/mt-plat
+ ccflags-y += \
+-	-I$(srctree)/drivers/staging/android/ion \
+-	-I$(srctree)/drivers/staging/android/ion/mtk \
+ 	-I$(srctree)/drivers/gpu/mediatek \
+ 	-I$(srctree)/drivers/gpu/mediatek/ged/include \
+ 	-I$(srctree)/drivers/gpu/mediatek/mt-plat \
+diff --git a/include/config_kernel_user_mt6779.h b/include/config_kernel_user_mt6779.h
+--- a/include/config_kernel_user_mt6779.h
++++ b/include/config_kernel_user_mt6779.h
+@@ -160,14 +160,7 @@
+ #define PVRSRV_RGX_LOG2_CLIENT_CCB_MAX_SIZE_KICKSYNC 13
+ #define PVRSRV_RGX_LOG2_CLIENT_CCB_MAX_SIZE_TDM 17
+ #define ANDROID
+-#define SUPPORT_ION
+-#define PVR_ANDROID_ION_HEADER "../drivers/staging/android/aosp_ion/ion.h"
+-#define PVR_ANDROID_ION_PRIV_HEADER "../drivers/staging/android/ion/ion_priv.h"
+-#define PVR_ANDROID_ION_USE_SG_LENGTH
+ #define PVR_ANDROID_SYNC_HEADER "linux/sync.h"
+-#define PVRSRV_ENABLE_PVR_ION_STATS
+-#define MTK_USE_HW_APM
+ #define MTK_DEBUG_PROC_PRINT
+ #define MTK_CONFIG_OF
+-#define ENABLE_COMMON_DVFS
+ #define MTK_GPU_BM_SUPPORT
+diff --git a/kernel/drivers/staging/imgtec/pvr_drm.c b/kernel/drivers/staging/imgtec/pvr_drm.c
+--- a/kernel/drivers/staging/imgtec/pvr_drm.c
++++ b/kernel/drivers/staging/imgtec/pvr_drm.c
+@@ -164,11 +164,12 @@
+ 		goto err_device_destroy;
+ 	}
+ 
+-	drm_mode_config_init(ddev);
+-
+ 	return 0;
+ 
+ err_device_destroy:
++#if defined(SUPPORT_BUFFER_SYNC) || defined(SUPPORT_NATIVE_FENCE_SYNC)
++	flush_workqueue(priv->fence_status_wq);
++#endif
+ 	PVRSRVCommonDeviceDestroy(priv->dev_node);
+ err_workqueue_destroy:
+ #if defined(SUPPORT_BUFFER_SYNC) || defined(SUPPORT_NATIVE_FENCE_SYNC)
+@@ -179,6 +180,8 @@
+ 		ddev->dev->dma_parms = NULL;
+ 	kfree(priv);
+ err_exit:
++	ddev->dev_private = NULL;
++	dev_set_drvdata(ddev->dev, NULL);
+ 	return err;
+ }
+ 
+@@ -195,10 +198,11 @@
+ 
+ 	DRM_DEBUG_DRIVER("device %p\n", ddev->dev);
+ 
+-	drm_mode_config_cleanup(ddev);
+-
+ 	PVRSRVDeviceDeinit(priv->dev_node);
+ 
++#if defined(SUPPORT_BUFFER_SYNC) || defined(SUPPORT_NATIVE_FENCE_SYNC)
++	flush_workqueue(priv->fence_status_wq);
++#endif
+ 	PVRSRVCommonDeviceDestroy(priv->dev_node);
+ 
+ #if defined(SUPPORT_BUFFER_SYNC) || defined(SUPPORT_NATIVE_FENCE_SYNC)
+@@ -210,6 +214,7 @@
+ 
+ 	kfree(priv);
+ 	ddev->dev_private = NULL;
++	dev_set_drvdata(ddev->dev, NULL);
+ 
+ #if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 11, 0))
+ 	return 0;
+@@ -279,9 +284,8 @@
+ };
+ 
+ const struct drm_driver pvr_drm_generic_driver = {
+-	.driver_features	= DRIVER_MODESET | DRIVER_RENDER,
+-
+-	.dev_priv_size		= 0,
++	.driver_features	= DRIVER_RENDER,
++
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 18, 0))
+ 	.load			= NULL,
+ 	.unload			= NULL,
+diff --git a/kernel/drivers/staging/imgtec/pvr_fence.c b/kernel/drivers/staging/imgtec/pvr_fence.c
+--- a/kernel/drivers/staging/imgtec/pvr_fence.c
++++ b/kernel/drivers/staging/imgtec/pvr_fence.c
+@@ -314,6 +314,8 @@
+ 	struct pvr_fence_context *fctx =
+ 		container_of(data, struct pvr_fence_context, destroy_work);
+ 
++	cancel_work_sync(&fctx->check_status_work);
++
+ 	pvr_fence_context_free_deferred(fctx);
+ 
+ 	if (WARN_ON(!list_empty_careful(&fctx->fence_list)))
+@@ -448,7 +450,7 @@
+ 
+ 	trace_pvr_fence_context_destroy_kref(fctx);
+ 
+-	schedule_work(&fctx->destroy_work);
++	queue_work(fctx->fence_wq, &fctx->destroy_work);
+ }
+ 
+ /**
+diff --git a/kernel/drivers/staging/imgtec/pvr_fence.h b/kernel/drivers/staging/imgtec/pvr_fence.h
+--- a/kernel/drivers/staging/imgtec/pvr_fence.h
++++ b/kernel/drivers/staging/imgtec/pvr_fence.h
+@@ -193,15 +193,6 @@
+ void pvr_fence_check_state(void);
+ #endif
+ 
+-static inline void pvr_fence_cleanup(void)
+-{
+-	/*
+-	 * Ensure all PVR fence contexts have been destroyed, by flushing
+-	 * the global workqueue.
+-	 */
+-	flush_scheduled_work();
+-}
+-
+ #if defined(PVR_FENCE_DEBUG)
+ #define PVR_FENCE_CTX_TRACE(c, fmt, ...)                                   \
+ 	do {                                                               \
+diff --git a/kernel/drivers/staging/imgtec/pvr_platform_drv.c b/kernel/drivers/staging/imgtec/pvr_platform_drv.c
+--- a/kernel/drivers/staging/imgtec/pvr_platform_drv.c
++++ b/kernel/drivers/staging/imgtec/pvr_platform_drv.c
+@@ -169,6 +169,10 @@
+ 
+ 	DRM_DEBUG_DRIVER("device %p\n", &pdev->dev);
+ 
++	ret = br_lorne_precheck(pdev);
++	if (ret)
++		return ret;
++
+ 	ddev = drm_dev_alloc(&pvr_drm_platform_driver, &pdev->dev);
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0))
+ 	if (IS_ERR(ddev))
+@@ -298,16 +302,6 @@
+ 	DRM_DEBUG_DRIVER("\n");
+ 	MTK_LOGI("@%s: start to initialize pvrsrvkm driver\n", __func__);
+ 
+-#if defined(MODULE)
+-	err = mtk_mfg_async_init();
+-	if (err)
+-		return err;
+-
+-	err = mtk_mfg_2d_init();
+-	if (err)
+-		return err;
+-#endif
+-
+ 	pvr_drm_platform_driver = pvr_drm_generic_driver;
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 18, 0)) && \
+ 	(LINUX_VERSION_CODE < KERNEL_VERSION(4, 5, 0))
+@@ -320,9 +314,14 @@
+ 
+ 	err = platform_driver_register(&pvr_platform_driver);
+ 	if (err)
+-		return err;
+-
+-	return pvr_devices_register();
++		goto err_deinit;
++	err = pvr_devices_register();
++	if (!err)
++		return 0;
++	platform_driver_unregister(&pvr_platform_driver);
++err_deinit:
++	PVRSRVDriverDeinit();
++	return err;
+ }
+ 
+ static void __exit pvr_exit(void)
+diff --git a/services/server/common/pdump_server.c b/services/server/common/pdump_server.c
+--- a/services/server/common/pdump_server.c
++++ b/services/server/common/pdump_server.c
+@@ -41,7 +41,7 @@
+ */ /**************************************************************************/
+ 
+ #if defined(PDUMP)
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ 
+ #include "pvrversion.h"
+ #include "allocmem.h"
+diff --git a/services/server/common/process_stats.c b/services/server/common/process_stats.c
+--- a/services/server/common/process_stats.c
++++ b/services/server/common/process_stats.c
+@@ -993,9 +993,6 @@
+ 
+ 		bProcessStatsInitialised = IMG_TRUE;
+ 
+-		/* MTK dump gpu memory usage */
+-		mtk_get_gpu_memory_usage_fp = MTKGetMemStat;
+-		mtk_dump_gpu_memory_usage_fp = MTKGetMemStatDump;
+ #if defined(PVRSRV_ENABLE_GPU_MEMORY_INFO)
+ 		/* Register our 'system' PID to hold driver-wide alloc stats */
+ 		_RegisterProcess(&g_hDriverProcessStats, PVR_SYS_ALLOC_PID);
+diff --git a/services/server/common/pvrsrv.c b/services/server/common/pvrsrv.c
+--- a/services/server/common/pvrsrv.c
++++ b/services/server/common/pvrsrv.c
+@@ -2455,7 +2455,7 @@
+ 			                              psSync->pui32LinAddr,
+ 			                              psDeviceNode->ui32NextMMUInvalidateUpdate-1,
+ 			                              0xFFFFFFFF,
+-			                              IMG_TRUE);
++			                              POLL_FLAG_LOG_ERROR);
+ 			PVR_LOG_RETURN_IF_ERROR(eError, "PVRSRVPollForValueKM");
+ 
+ 			/* Important to set the device node pointer to NULL
+diff --git a/services/server/common/ri_server.c b/services/server/common/ri_server.c
+--- a/services/server/common/ri_server.c
++++ b/services/server/common/ri_server.c
+@@ -41,7 +41,7 @@
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */ /**************************************************************************/
+ 
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #include "img_defs.h"
+ #include "allocmem.h"
+ #include "pvr_debug.h"
+diff --git a/services/server/devices/rogue/rgxfwutils.c b/services/server/devices/rogue/rgxfwutils.c
+--- a/services/server/devices/rogue/rgxfwutils.c
++++ b/services/server/devices/rogue/rgxfwutils.c
+@@ -127,10 +127,6 @@
+ #include "vz_vmm_pvz.h"
+ #include "rgx_heaps.h"
+ 
+-#if defined(MTK_GPU_BM_SUPPORT)
+-#include <gpu_bm.h>
+-#endif
+-
+ /*!
+  ******************************************************************************
+  * HWPERF
+@@ -2037,9 +2033,7 @@
+ 		goto fail;
+ 	}
+ 
+-	MTKGPUQoS_setup(
+-		(uint32_t *)psDevInfo->psJobStatusQOSBuf,
+-		psDevInfo->ui32JobStatusQOSPhyAddr.uiAddr, size);
++	/* Retain the firmware job status buffer. No SSPM QoS service on ACK. */
+ 
+ fail:
+ 	return eError;
+diff --git a/services/server/devices/rogue/rgxlayer_impl.c b/services/server/devices/rogue/rgxlayer_impl.c
+--- a/services/server/devices/rogue/rgxlayer_impl.c
++++ b/services/server/devices/rogue/rgxlayer_impl.c
+@@ -52,7 +52,7 @@
+ #include "pmr.h"
+ 
+ #if defined(PDUMP)
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #endif
+ 
+ void RGXMemCopy(const void *hPrivate,
+diff --git a/services/server/env/linux/km_apphint.c b/services/server/env/linux/km_apphint.c
+--- a/services/server/env/linux/km_apphint.c
++++ b/services/server/env/linux/km_apphint.c
+@@ -46,7 +46,7 @@
+ #include <linux/moduleparam.h>
+ #include <linux/workqueue.h>
+ #include <linux/string.h>
+-#include <stdbool.h>
++#include <linux/types.h>
+ 
+ /* Common and SO layer */
+ #include "img_defs.h"
+@@ -73,7 +73,7 @@
+ #include "km_apphint.h"
+ 
+ #if defined(PDUMP)
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #include "pdump_km.h"
+ #endif
+ 
+diff --git a/services/server/env/linux/module_common.c b/services/server/env/linux/module_common.c
+--- a/services/server/env/linux/module_common.c
++++ b/services/server/env/linux/module_common.c
+@@ -230,8 +230,6 @@
+ 	PVRGpuTraceInitAppHintCallbacks(NULL);
+ #endif
+ 
+-	MTKMFGSystemInit();
+-
+ #if defined(MTK_DEBUG_PROC_PRINT)
+ 	MTKPP_Init();
+ #endif
+@@ -257,8 +255,6 @@
+ #if defined(MTK_DEBUG_PROC_PRINT)
+ 	MTKPP_Deinit();
+ #endif
+-
+-	MTKMFGSystemDeInit();
+ 
+ 	PVROSFuncDeInit();
+ 
+@@ -343,7 +339,6 @@
+ 	pvr_sync_deinit();
+ #endif
+ 
+-	pvr_fence_cleanup();
+ }
+ 
+ /**************************************************************************/ /*!
+diff --git a/services/server/env/linux/osfunc.c b/services/server/env/linux/osfunc.c
+--- a/services/server/env/linux/osfunc.c
++++ b/services/server/env/linux/osfunc.c
+@@ -1539,7 +1539,7 @@
+ 	}
+ 
+ 	/* Acquire the memory sem */
+-	down_write(&psMM->mmap_sem);
++	mmap_write_lock(psMM);
+ 
+ 	psMapping = psVMA->vm_file->f_mapping;
+ 
+@@ -1567,7 +1567,7 @@
+ 
+ 	if ((psVMA->vm_flags & VM_MIXEDMAP) || bIsLMA)
+ 	{
+-		psVMA->vm_flags |= VM_MIXEDMAP;
++		vm_flags_set(psVMA, VM_MIXEDMAP);
+ 		bMixedMap = IMG_TRUE;
+ 	}
+ 	else
+@@ -1589,7 +1589,7 @@
+ #endif /* (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 5, 0)) */
+ 				{
+ 					bMixedMap = IMG_TRUE;
+-					psVMA->vm_flags |= VM_MIXEDMAP;
++					vm_flags_set(psVMA, VM_MIXEDMAP);
+ 					break;
+ 				}
+ 			}
+@@ -1664,7 +1664,7 @@
+ 
+ 	eError = PVRSRV_OK;
+ eFailed:
+-	up_write(&psMM->mmap_sem);
++	mmap_write_unlock(psMM);
+ 
+ 	return eError;
+ }
+diff --git a/services/server/env/linux/osfunc_arm64.c b/services/server/env/linux/osfunc_arm64.c
+--- a/services/server/env/linux/osfunc_arm64.c
++++ b/services/server/env/linux/osfunc_arm64.c
+@@ -63,14 +63,14 @@
+ static inline void begin_user_mode_access(void)
+ {
+ #if defined(CONFIG_ARM64) && defined(CONFIG_ARM64_SW_TTBR0_PAN)
+-	uaccess_enable();
++	uaccess_ttbr0_enable();
+ #endif
+ }
+ 
+ static inline void end_user_mode_access(void)
+ {
+ #if defined(CONFIG_ARM64) && defined(CONFIG_ARM64_SW_TTBR0_PAN)
+-	uaccess_disable();
++	uaccess_ttbr0_disable();
+ #endif
+ }
+ 
+diff --git a/services/server/env/linux/physmem_dmabuf.c b/services/server/env/linux/physmem_dmabuf.c
+--- a/services/server/env/linux/physmem_dmabuf.c
++++ b/services/server/env/linux/physmem_dmabuf.c
+@@ -187,6 +187,32 @@
+  *                          PMR callback functions                           *
+  *****************************************************************************/
+ 
++/* DMA-BUF in ACK 6.6 requires an iosys_map and the unlocked helpers.
++ * All PVR CPU mappings here require ordinary RAM, never an iomem pointer. */
++#include <linux/iosys-map.h>
++#include <linux/module.h>
++MODULE_IMPORT_NS(DMA_BUF);
++
++static void *br_pvr_vmap(struct dma_buf *buf)
++{
++	struct iosys_map map = IOSYS_MAP_INIT_VADDR(NULL);
++
++	if (dma_buf_vmap_unlocked(buf, &map))
++		return NULL;
++	if (map.is_iomem || iosys_map_is_null(&map)) {
++		dma_buf_vunmap_unlocked(buf, &map);
++		return NULL;
++	}
++	return map.vaddr;
++}
++
++static void br_pvr_vunmap(struct dma_buf *buf, void *ptr)
++{
++	struct iosys_map map = IOSYS_MAP_INIT_VADDR(ptr);
++
++	dma_buf_vunmap_unlocked(buf, &map);
++}
++
+ static PVRSRV_ERROR PMRFinalizeDmaBuf(PMR_IMPL_PRIVDATA pvPriv)
+ {
+ 	PMR_DMA_BUF_DATA *psPrivData = pvPriv;
+@@ -244,7 +270,7 @@
+ 	if (!psSgTable)
+ 		goto exit;
+ 
+-	dma_buf_unmap_attachment(psAttachment, psSgTable, DMA_BIDIRECTIONAL);
++	dma_buf_unmap_attachment_unlocked(psAttachment, psSgTable, DMA_BIDIRECTIONAL);
+ 
+ 
+ 	if (psPrivData->bPoisonOnFree)
+@@ -255,7 +281,7 @@
+ 		int i;
+ #endif
+ 
+-		err = dma_buf_begin_cpu_access(psDmaBuf, DMA_FROM_DEVICE);
++		err = dma_buf_begin_cpu_access(psDmaBuf, DMA_BIDIRECTIONAL);
+ 		if (err)
+ 		{
+ 			PVR_DPF((PVR_DBG_ERROR,
+@@ -266,7 +292,7 @@
+ 		}
+ 
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0))
+-		pvKernAddr = dma_buf_vmap(psDmaBuf);
++		pvKernAddr = br_pvr_vmap(psDmaBuf);
+ 		if (!pvKernAddr)
+ 		{
+ 			PVR_DPF((PVR_DBG_ERROR,
+@@ -278,7 +304,7 @@
+ 
+ 		memset(pvKernAddr, PVRSRV_POISON_ON_FREE_VALUE, psDmaBuf->size);
+ 
+-		dma_buf_vunmap(psDmaBuf, pvKernAddr);
++		br_pvr_vunmap(psDmaBuf, pvKernAddr);
+ #else
+ 		for (i = 0; i < psDmaBuf->size / PAGE_SIZE; i++)
+ 		{
+@@ -300,7 +326,7 @@
+ 
+ exit_end_access:
+ 		do {
+-			err = dma_buf_end_cpu_access(psDmaBuf, DMA_TO_DEVICE);
++			err = dma_buf_end_cpu_access(psDmaBuf, DMA_BIDIRECTIONAL);
+ 		} while (err == -EAGAIN || err == -EINTR);
+ 	}
+ 
+@@ -406,7 +432,7 @@
+ 		goto fail;
+ 	}
+ 
+-	pvKernAddr = dma_buf_vmap(psDmaBuf);
++	pvKernAddr = br_pvr_vmap(psDmaBuf);
+ 	if (IS_ERR_OR_NULL(pvKernAddr))
+ 	{
+ 		eError = PVRSRV_ERROR_PMR_NO_KERNEL_MAPPING;
+@@ -436,7 +462,7 @@
+ 	void *pvKernAddr = hHandle;
+ 	int err;
+ 
+-	dma_buf_vunmap(psDmaBuf, pvKernAddr);
++	br_pvr_vunmap(psDmaBuf, pvKernAddr);
+ 
+ 	do {
+ 		err = dma_buf_end_cpu_access(psDmaBuf, DMA_BIDIRECTIONAL);
+@@ -570,7 +596,7 @@
+ 		int i;
+ #endif
+ 
+-		err = dma_buf_begin_cpu_access(psDmaBuf, DMA_FROM_DEVICE);
++		err = dma_buf_begin_cpu_access(psDmaBuf, DMA_BIDIRECTIONAL);
+ 		if (err)
+ 		{
+ 			eError = PVRSRV_ERROR_PMR_NO_KERNEL_MAPPING;
+@@ -578,7 +604,7 @@
+ 		}
+ 
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0))
+-		pvKernAddr = dma_buf_vmap(psDmaBuf);
++		pvKernAddr = br_pvr_vmap(psDmaBuf);
+ 		if (!pvKernAddr)
+ 		{
+ 			PVR_DPF((PVR_DBG_ERROR,
+@@ -587,7 +613,7 @@
+ 			eError = PVRSRV_ERROR_PMR_NO_KERNEL_MAPPING;
+ 
+ 			do {
+-				err = dma_buf_end_cpu_access(psDmaBuf, DMA_TO_DEVICE);
++				err = dma_buf_end_cpu_access(psDmaBuf, DMA_BIDIRECTIONAL);
+ 			} while (err == -EAGAIN || err == -EINTR);
+ 
+ 			goto errFreePhysAddr;
+@@ -602,7 +628,7 @@
+ 			memset(pvKernAddr, PVRSRV_POISON_ON_ALLOC_VALUE, psDmaBuf->size);
+ 		}
+ 
+-		dma_buf_vunmap(psDmaBuf, pvKernAddr);
++		br_pvr_vunmap(psDmaBuf, pvKernAddr);
+ #else
+ 		for (i = 0; i < psDmaBuf->size / PAGE_SIZE; i++)
+ 		{
+@@ -616,7 +642,7 @@
+ 				eError = PVRSRV_ERROR_PMR_NO_KERNEL_MAPPING;
+ 
+ 				do {
+-					err = dma_buf_end_cpu_access(psDmaBuf, DMA_TO_DEVICE);
++					err = dma_buf_end_cpu_access(psDmaBuf, DMA_BIDIRECTIONAL);
+ 				} while (err == -EAGAIN || err == -EINTR);
+ 
+ 				goto errFreePhysAddr;
+@@ -636,11 +662,11 @@
+ #endif
+ 
+ 		do {
+-			err = dma_buf_end_cpu_access(psDmaBuf, DMA_TO_DEVICE);
++			err = dma_buf_end_cpu_access(psDmaBuf, DMA_BIDIRECTIONAL);
+ 		} while (err == -EAGAIN || err == -EINTR);
+ 	}
+ 
+-	table = dma_buf_map_attachment(psAttachment, DMA_BIDIRECTIONAL);
++	table = dma_buf_map_attachment_unlocked(psAttachment, DMA_BIDIRECTIONAL);
+ 	if (IS_ERR_OR_NULL(table))
+ 	{
+ 		eError = PVRSRV_ERROR_INVALID_PARAMS;
+@@ -776,7 +802,7 @@
+ 	return PVRSRV_OK;
+ 
+ errUnmap:
+-	dma_buf_unmap_attachment(psAttachment, table, DMA_BIDIRECTIONAL);
++	dma_buf_unmap_attachment_unlocked(psAttachment, table, DMA_BIDIRECTIONAL);
+ errFreePhysAddr:
+ 	OSFreeMem(psPrivData->pasDevPhysAddr);
+ errFreePrivData:
+diff --git a/services/server/env/linux/physmem_osmem_linux.c b/services/server/env/linux/physmem_osmem_linux.c
+--- a/services/server/env/linux/physmem_osmem_linux.c
++++ b/services/server/env/linux/physmem_osmem_linux.c
+@@ -426,6 +426,7 @@
+ 	return IMG_TRUE;
+ }
+ 
++static bool br_shrinker_live;
+ static struct shrinker g_sShrinker;
+ 
+ /* Returning the number of pages that still reside in the page pool. */
+@@ -587,7 +588,7 @@
+ 	if (g_psLinuxPagePoolCache)
+ 	{
+ 		/* Only create the shrinker if we created the cache OK */
+-		register_shrinker(&g_sShrinker);
++		br_shrinker_live = !register_shrinker(&g_sShrinker, "pvr-pp");
+ 	}
+ 
+ 	OSAtomicWrite(&g_iPoolCleanTasks, 0);
+@@ -604,6 +605,10 @@
+ 				"while deinitialising memory subsystem."));
+ 	}
+ 
++	if (br_shrinker_live) {
++		unregister_shrinker(&g_sShrinker);
++		br_shrinker_live = false;
++	}
+ 	_PagePoolLock();
+ 	if (_FreePagesFromPoolUnlocked(IMG_UINT32_MAX, &uiPagesFreed) != PVRSRV_OK)
+ 	{
+@@ -617,7 +622,6 @@
+ 	/* Free the page cache */
+ 	kmem_cache_destroy(g_psLinuxPagePoolCache);
+ 
+-	unregister_shrinker(&g_sShrinker);
+ 	_PagePoolUnlock();
+ 
+ 	kmem_cache_destroy(g_psLinuxPageArray);
+@@ -948,11 +952,7 @@
+ 		                        uiMaxPagesToMap :
+ 		                        uiNumToClean;
+ 
+-#if !defined(CONFIG_64BIT) || defined(PVRSRV_FORCE_SLOWER_VMAP_ON_64BIT_BUILDS)
+-		pvAddr = vmap(ppsCleanArray, uiToClean, VM_WRITE, pgprot);
+-#else
+-		pvAddr = vm_map_ram(ppsCleanArray, uiToClean, -1, pgprot);
+-#endif
++		pvAddr = vmap(ppsCleanArray, uiToClean, VM_MAP, pgprot);
+ 		if (!pvAddr)
+ 		{
+ 			if (uiMaxPagesToMap <= 1)
+@@ -973,11 +973,7 @@
+ 
+ 		OSDeviceMemSet(pvAddr, 0, PAGE_SIZE * uiToClean);
+ 
+-#if !defined(CONFIG_64BIT) || defined(PVRSRV_FORCE_SLOWER_VMAP_ON_64BIT_BUILDS)
+ 		vunmap(pvAddr);
+-#else
+-		vm_unmap_ram(pvAddr, uiToClean);
+-#endif
+ 
+ 		ppsCleanArray = &(ppsCleanArray[uiToClean]);
+ 		uiNumToClean -= uiToClean;
+@@ -1503,7 +1499,7 @@
+ 			IMG_CPU_PHYADDR sUnused =
+ 				{ IMG_CAST_TO_CPUPHYADDR_UINT(0xCAFEF00DDEADBEEFULL) };
+ 
+-			pvAddr = vm_map_ram(ppsCleanArray, uiToClean, -1, pgprot);
++			pvAddr = vmap(ppsCleanArray, uiToClean, VM_MAP, pgprot);
+ 			if (!pvAddr)
+ 			{
+ 				PVR_DPF((PVR_DBG_ERROR,
+@@ -1518,7 +1514,7 @@
+ 						sUnused,
+ 						PVRSRV_CACHE_OP_FLUSH);
+ 
+-			vm_unmap_ram(pvAddr, uiToClean);
++			vunmap(pvAddr);
+ 
+ 			ppsCleanArray = &(ppsCleanArray[uiToClean]);
+ 			uiNumToClean -= uiToClean;
+@@ -3186,11 +3182,7 @@
+ 		goto e1;
+ 	}
+ 
+-#if !defined(CONFIG_64BIT) || defined(PVRSRV_FORCE_SLOWER_VMAP_ON_64BIT_BUILDS)
+-	pvAddress = vmap(pagearray, ui32PageCount, VM_READ | VM_WRITE, prot);
+-#else
+-	pvAddress = vm_map_ram(pagearray, ui32PageCount, -1, prot);
+-#endif
++	pvAddress = vmap(pagearray, ui32PageCount, VM_MAP, prot);
+ 	if (pvAddress == NULL)
+ 	{
+ 		eError = PVRSRV_ERROR_OUT_OF_MEMORY;
+@@ -3230,11 +3222,7 @@
+ 	PMR_OSPAGEARRAY_KERNMAP_DATA *psData = hHandle;
+ 	PVR_UNREFERENCED_PARAMETER(pvPriv);
+ 
+-#if !defined(CONFIG_64BIT) || defined(PVRSRV_FORCE_SLOWER_VMAP_ON_64BIT_BUILDS)
+ 	vunmap(psData->pvBase);
+-#else
+-	vm_unmap_ram(psData->pvBase, psData->ui32PageCount);
+-#endif
+ 	OSFreeMem(psData);
+ }
+ 
+diff --git a/services/server/env/linux/pmr_os.c b/services/server/env/linux/pmr_os.c
+--- a/services/server/env/linux/pmr_os.c
++++ b/services/server/env/linux/pmr_os.c
+@@ -436,19 +436,19 @@
+ 	}
+ 	ps_vma->vm_page_prot = sPageProt;
+ 
+-	ps_vma->vm_flags |= VM_IO;
++	vm_flags_set(ps_vma, VM_IO);
+ 
+ 	/* Don't include the mapping in core dumps */
+-	ps_vma->vm_flags |= VM_DONTDUMP;
++	vm_flags_set(ps_vma, VM_DONTDUMP);
+ 
+ 	/*
+ 	 * Disable mremap because our nopage handler assumes all
+ 	 * page requests have already been validated.
+ 	 */
+-	ps_vma->vm_flags |= VM_DONTEXPAND;
++	vm_flags_set(ps_vma, VM_DONTEXPAND);
+ 
+ 	/* Don't allow mapping to be inherited across a process fork */
+-	ps_vma->vm_flags |= VM_DONTCOPY;
++	vm_flags_set(ps_vma, VM_DONTCOPY);
+ 
+ 	uiLength = ps_vma->vm_end - ps_vma->vm_start;
+ 
+@@ -539,12 +539,12 @@
+ 
+ 		if (bUseMixedMap)
+ 		{
+-			ps_vma->vm_flags |= VM_MIXEDMAP;
++			vm_flags_set(ps_vma, VM_MIXEDMAP);
+ 		}
+ 	}
+ 	else
+ 	{
+-		ps_vma->vm_flags |= VM_PFNMAP;
++		vm_flags_set(ps_vma, VM_PFNMAP);
+ 	}
+ 
+ 	/* For each PMR page-size contiguous bytes, map page(s) into user VMA */
+diff --git a/services/server/env/linux/pvr_debug.c b/services/server/env/linux/pvr_debug.c
+--- a/services/server/env/linux/pvr_debug.c
++++ b/services/server/env/linux/pvr_debug.c
+@@ -51,7 +51,7 @@
+ #include <linux/spinlock.h>
+ #include <linux/string.h>
+ #include <linux/slab.h>
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ 
+ #include "allocmem.h"
+ #include "pvrversion.h"
+diff --git a/services/server/env/linux/pvr_procfs.c b/services/server/env/linux/pvr_procfs.c
+--- a/services/server/env/linux/pvr_procfs.c
++++ b/services/server/env/linux/pvr_procfs.c
+@@ -199,7 +199,7 @@
+ 
+ static int _Open(struct inode *psINode, struct file *psFile)
+ {
+-	DFS_FILE *psDFSFile = PDE_DATA(psINode);
++	DFS_FILE *psDFSFile = pde_data(psINode);
+ 	int iRes;
+ 
+ 	PVR_LOG_RETURN_IF_FALSE(psDFSFile != NULL, "psDFSFile is NULL", -EIO);
+@@ -246,7 +246,7 @@
+ 
+ static int _Close(struct inode *psINode, struct file *psFile)
+ {
+-	DFS_FILE *psDFSFile = PDE_DATA(psINode);
++	DFS_FILE *psDFSFile = pde_data(psINode);
+ 	DFS_ENTRY *psEntry;
+ 	int iRes;
+ 
+@@ -286,7 +286,7 @@
+ static ssize_t _Read(struct file *psFile, char __user *pcBuffer,
+                      size_t uiCount, loff_t *puiPos)
+ {
+-	DFS_FILE *psDFSFile = PDE_DATA(psFile->f_path.dentry->d_inode);
++	DFS_FILE *psDFSFile = pde_data(psFile->f_path.dentry->d_inode);
+ 	ssize_t iRes = -1;
+ 
+ 	_DRIVER_THREAD_ENTER();
+@@ -337,7 +337,7 @@
+ 
+ static loff_t _LSeek(struct file *psFile, loff_t iOffset, int iOrigin)
+ {
+-	DFS_FILE *psDFSFile = PDE_DATA(psFile->f_path.dentry->d_inode);
++	DFS_FILE *psDFSFile = pde_data(psFile->f_path.dentry->d_inode);
+ 	loff_t iRes = -1;
+ 
+ 	_DRIVER_THREAD_ENTER();
+@@ -399,7 +399,7 @@
+                       size_t uiCount, loff_t *puiPos)
+ {
+ 	struct inode *psINode = psFile->f_path.dentry->d_inode;
+-	DFS_FILE *psDFSFile = PDE_DATA(psINode);
++	DFS_FILE *psDFSFile = pde_data(psINode);
+ 	DI_ITERATOR_CB *psIter = &psDFSFile->sEntry.sIterCb;
+ 	IMG_CHAR *pcLocalBuffer;
+ 	IMG_UINT64 ui64Count;
+@@ -455,20 +455,20 @@
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 6, 0)
+ 	.owner = THIS_MODULE,
+ #endif
+-	.open = _Open,
+-	.release = _Close,
+-	.read = _Read,
+-	.llseek = _LSeek,
+-	.write = _Write,
++	.proc_open = _Open,
++	.proc_release = _Close,
++	.proc_read = _Read,
++	.proc_lseek = _LSeek,
++	.proc_write = _Write,
+ };
+ 
+ static const proc_ops _g_psFileOpsRndAcc = {
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 6, 0)
+ 	.owner = THIS_MODULE,
+ #endif
+-	.read = _Read,
+-	.llseek = _LSeek,
+-	.write = _Write,
++	.proc_read = _Read,
++	.proc_lseek = _LSeek,
++	.proc_write = _Write,
+ };
+ 
+ /* ----- DI implementation interface ---------------------------------------- */
+@@ -493,7 +493,7 @@
+ 	DFS_FILE *psFile;
+ 	umode_t uiMode = S_IFREG;
+ 	struct proc_dir_entry *psEntry;
+-	const struct file_operations *psFileOps = NULL;
++	const struct proc_ops *psFileOps = NULL;
+ 	PVRSRV_ERROR eError;
+ 
+ 	PVR_LOG_RETURN_IF_INVALID_PARAM(pvFile != NULL, "pvFile");
+diff --git a/services/server/include/di_server.h b/services/server/include/di_server.h
+--- a/services/server/include/di_server.h
++++ b/services/server/include/di_server.h
+@@ -43,7 +43,7 @@
+ #ifndef DI_SERVER_H
+ #define DI_SERVER_H
+ 
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ 
+ #include "di_common.h"
+ #include "pvrsrv_error.h"
+diff --git a/services/server/include/lists.h b/services/server/include/lists.h
+--- a/services/server/include/lists.h
++++ b/services/server/include/lists.h
+@@ -46,7 +46,7 @@
+ 
+ /* instruct QAC to ignore warnings about the following custom formatted macros */
+ /* PRQA S 0881,3410 ++ */
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #include "img_types.h"
+ #include "device.h"
+ #include "power.h"
+diff --git a/services/server/include/osfunc.h b/services/server/include/osfunc.h
+--- a/services/server/include/osfunc.h
++++ b/services/server/include/osfunc.h
+@@ -58,7 +58,7 @@
+ #endif
+ #endif
+ 
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ 
+ #if defined(__QNXNTO__)
+ #include <stdio.h>
+diff --git a/services/server/include/pdump_km.h b/services/server/include/pdump_km.h
+--- a/services/server/include/pdump_km.h
++++ b/services/server/include/pdump_km.h
+@@ -45,7 +45,7 @@
+ #define PDUMP_KM_H
+ 
+ #if defined(PDUMP)
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #endif
+ 
+ /* services/srvkm/include/ */
+diff --git a/services/shared/common/htbuffer.c b/services/shared/common/htbuffer.c
+--- a/services/shared/common/htbuffer.c
++++ b/services/shared/common/htbuffer.c
+@@ -45,7 +45,7 @@
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */ /**************************************************************************/
+ 
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #include "htbuffer.h"
+ #include "osfunc.h"
+ #include "client_htbuffer_bridge.h"
+diff --git a/services/system/rogue/common/env/linux/dma_support.c b/services/system/rogue/common/env/linux/dma_support.c
+--- a/services/system/rogue/common/env/linux/dma_support.c
++++ b/services/system/rogue/common/env/linux/dma_support.c
+@@ -137,11 +137,7 @@
+ 	}
+ 
+ 	/* Remap pages into VMALLOC space */
+-#if !defined(CONFIG_64BIT) || defined(PVRSRV_FORCE_SLOWER_VMAP_ON_64BIT_BUILDS)
+-	pvVirtAddr = vmap(pagearray, ui32PgCount, VM_READ | VM_WRITE, prot);
+-#else
+-	pvVirtAddr = vm_map_ram(pagearray, ui32PgCount, -1, prot);
+-#endif
++	pvVirtAddr = vmap(pagearray, ui32PgCount, VM_MAP, prot);
+ 
+ 	/* Clean-up tmp buffers */
+ 	OSFreeMem(psDevConfig);
+@@ -154,11 +150,7 @@
+ 
+ static void SysDmaReleaseKernelAddress(void *pvVirtAddr, IMG_UINT64 ui64Size)
+ {
+-#if !defined(CONFIG_64BIT) || defined(PVRSRV_FORCE_SLOWER_VMAP_ON_64BIT_BUILDS)
+ 	vunmap(pvVirtAddr);
+-#else
+-	vm_unmap_ram(pvVirtAddr, ui64Size >> OSGetPageShift());
+-#endif
+ }
+ 
+ /*!
+diff --git a/services/system/rogue/rgx_mtk/mt6779/br_mfg.c b/services/system/rogue/rgx_mtk/mt6779/br_mfg.c
+new file mode 100644
+--- /dev/null
++++ b/services/system/rogue/rgx_mtk/mt6779/br_mfg.c
+@@ -0,0 +1,285 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* BloodRose, MT6779 Lorne. Use the Linux resource providers of the board.
++ * No legacy GED callbacks, voltage changes, PLL writes or dummy devices.
++ * The board must supply a validated, already configured initial OPP.
++ */
++#include <linux/clk.h>
++#include <linux/device.h>
++#include <linux/firmware.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/pm_opp.h>
++#include <linux/sizes.h>
++#include <linux/regulator/consumer.h>
++#include "mtk_mfgsys.h"
++#include "br_sequence.h"
++
++struct br_mfg {
++	struct device *dev;
++	struct mutex lock;
++	struct br_sequence seq;
++	struct regulator *vsram, *vgpu;
++	struct clk *clk[BR_COUNT - BR_MUX];
++	unsigned long frequency;
++	unsigned int gpu_uv, sram_uv, original_mode;
++};
++static const char * const br_clk_names[] = {
++	"clk_mux", "mtcmos_mfg_async", "mtcmos_mfg", "mtcmos_mfg_core0",
++	"mtcmos_mfg_core1", "mfg_bg3d"
++};
++static int br_check_rails(struct br_mfg *m)
++{
++	int gpu = regulator_get_voltage(m->vgpu);
++	int ram = regulator_get_voltage(m->vsram);
++
++	if (regulator_is_enabled(m->vgpu) <= 0 ||
++	    regulator_is_enabled(m->vsram) <= 0 ||
++	    gpu <= 0 || ram <= 0)
++		return -ENODATA;
++	if (gpu != m->gpu_uv || ram != m->sram_uv)
++		return -ERANGE;
++	return 0;
++}
++
++static int br_check_rate(void *ctx)
++{
++	struct br_mfg *m = ctx;
++	int err = br_check_rails(m);
++
++	if (err)
++		return err;
++	return clk_get_rate(m->clk[0]) == m->frequency ? 0 : -ERANGE;
++}
++
++static int br_up(void *ctx, enum br_stage s)
++{
++	struct br_mfg *m = ctx;
++	int err;
++
++	/* The Lorne PMIC driver leaves both rails supplied. The shared
++	 * VSRAM_OTHERS must not be disabled, even after a failed start. */
++	if (s == BR_SRAM)
++		return br_check_rate(m);
++	if (s == BR_GPU) {
++		m->original_mode = regulator_get_mode(m->vgpu);
++		switch (m->original_mode) {
++		case REGULATOR_MODE_IDLE:
++			return regulator_set_mode(m->vgpu, REGULATOR_MODE_NORMAL);
++		case REGULATOR_MODE_NORMAL:
++		case REGULATOR_MODE_FAST:
++			return 0;
++		default:
++			return -EOPNOTSUPP;
++		}
++	}
++	if (s == BR_MUX || s == BR_ASYNC) {
++		unsigned int mode = regulator_get_mode(m->vgpu);
++		if (mode != REGULATOR_MODE_NORMAL && mode != REGULATOR_MODE_FAST)
++			return -EIO;
++		err = br_check_rate(m);
++		if (err)
++			return err;
++	}
++	return clk_prepare_enable(m->clk[s - BR_MUX]);
++}
++
++static int br_down(void *ctx, enum br_stage s)
++{
++	struct br_mfg *m = ctx;
++
++	if (s == BR_SRAM)
++		return 0;
++	if (s == BR_GPU) {
++		if (m->original_mode == REGULATOR_MODE_IDLE)
++			return regulator_set_mode(m->vgpu, REGULATOR_MODE_IDLE);
++		return 0;
++	}
++	clk_disable_unprepare(m->clk[s - BR_MUX]);
++	return 0;
++}
++
++static int br_transition(struct br_mfg *m, bool on)
++{
++	int err;
++
++	if (!m)
++		return -ENODEV;
++	mutex_lock(&m->lock);
++	err = on ? br_sequence_start(&m->seq) : br_sequence_stop(&m->seq);
++	if (err)
++		dev_err_ratelimited(m->dev, "MFG %s failed (%d), %u stages active\n",
++				   on ? "on" : "off", err, m->seq.active);
++	mutex_unlock(&m->lock);
++	return err;
++}
++
++static void br_put_rate(void *clk)
++{
++	clk_rate_exclusive_put(clk);
++}
++
++static void br_release(void *data)
++{
++	br_transition(data, false);
++}
++
++static int br_board_opp(struct br_mfg *m)
++{
++	struct dev_pm_opp *opp;
++	struct device_node *np;
++	int ret;
++
++	ret = devm_pm_opp_of_add_table(m->dev);
++	if (ret)
++		return ret;
++	m->frequency = clk_get_rate(m->clk[0]);
++	if (!m->frequency || m->frequency > U32_MAX)
++		return -ERANGE;
++	opp = dev_pm_opp_find_freq_exact(m->dev, m->frequency, true);
++	if (IS_ERR(opp))
++		return PTR_ERR(opp);
++	m->gpu_uv = dev_pm_opp_get_voltage(opp);
++	np = dev_pm_opp_get_of_node(opp);
++	if (np) {
++		ret = of_property_read_u32(np, "bloodrose,vsram-microvolt", &m->sram_uv);
++		of_node_put(np);
++	} else {
++		ret = -ENODEV;
++	}
++	dev_pm_opp_put(opp);
++	if (ret)
++		return ret;
++	if (!m->gpu_uv || !m->sram_uv || m->sram_uv < m->gpu_uv)
++		return -EINVAL;
++	return br_check_rate(m);
++}
++
++int MTKRGXDeviceInit(PVRSRV_DEVICE_CONFIG *cfg)
++{
++	struct device *dev = cfg->pvOSDevice;
++	struct br_mfg *m;
++	RGX_DATA *rgx = cfg->hDevData;
++	int i, ret;
++
++	BUILD_BUG_ON(ARRAY_SIZE(br_clk_names) != BR_COUNT - BR_MUX);
++	m = devm_kzalloc(dev, sizeof(*m), GFP_KERNEL);
++	if (!m)
++		return PVRSRV_ERROR_OUT_OF_MEMORY;
++	m->dev = dev;
++	mutex_init(&m->lock);
++	m->seq = (struct br_sequence) {
++		.ctx = m, .up = br_up, .down = br_down, .ready = br_check_rate
++	};
++	m->vsram = devm_regulator_get_optional(dev, "vsram_others");
++	if (IS_ERR(m->vsram)) {
++		ret = PTR_ERR(m->vsram);
++		goto fail;
++	}
++	m->vgpu = devm_regulator_get_optional(dev, "vgpu11");
++	if (IS_ERR(m->vgpu)) {
++		ret = PTR_ERR(m->vgpu);
++		goto fail;
++	}
++	for (i = 0; i < ARRAY_SIZE(br_clk_names); ++i) {
++		m->clk[i] = devm_clk_get(dev, br_clk_names[i]);
++		if (IS_ERR(m->clk[i])) {
++			ret = PTR_ERR(m->clk[i]);
++			goto fail;
++		}
++	}
++	ret = clk_rate_exclusive_get(m->clk[0]);
++	if (ret)
++		goto fail;
++	ret = devm_add_action_or_reset(dev, br_put_rate, m->clk[0]);
++	if (ret)
++		goto fail;
++	ret = br_board_opp(m);
++	if (ret)
++		goto fail;
++	ret = devm_add_action_or_reset(dev, br_release, m);
++	if (ret)
++		goto fail;
++	/* Validate the complete initial power cycle before handing off to
++	 * the DDK. Like Lorne stock with active PM, leave it off on success. */
++	ret = br_transition(m, true);
++	if (ret)
++		goto fail;
++	ret = br_transition(m, false);
++	if (ret)
++		goto fail;
++	cfg->hSysData = m;
++	rgx->psRGXTimingInfo->ui32CoreClockSpeed = m->frequency;
++	return PVRSRV_OK;
++fail:
++	dev_err_probe(dev, ret, "missing or incompatible Lorne power resources\n");
++	return PVRSRV_ERROR_INIT_FAILURE;
++}
++
++int MTKRGXDeviceDeInit(PVRSRV_DEVICE_CONFIG *cfg)
++{
++	struct br_mfg *m = cfg->hSysData;
++
++	cfg->hSysData = NULL;
++	return m ? br_transition(m, false) : 0;
++}
++
++PVRSRV_ERROR MTKDevPostPowerState(IMG_HANDLE data,
++		PVRSRV_DEV_POWER_STATE next, PVRSRV_DEV_POWER_STATE cur, IMG_BOOL forced)
++{
++	if (next == PVRSRV_DEV_POWER_STATE_ON && cur != next &&
++	    br_transition(data, true))
++		return PVRSRV_ERROR_DEVICE_POWER_CHANGE_FAILURE;
++	return PVRSRV_OK;
++}
++
++PVRSRV_ERROR MTKDevPrePowerState(IMG_HANDLE data,
++		PVRSRV_DEV_POWER_STATE next, PVRSRV_DEV_POWER_STATE cur, IMG_BOOL forced)
++{
++	if (next == PVRSRV_DEV_POWER_STATE_OFF && cur != next &&
++	    br_transition(data, false))
++		return PVRSRV_ERROR_DEVICE_POWER_CHANGE_FAILURE;
++	return PVRSRV_OK;
++}
++
++static int br_require_file(struct device *dev, const char *name)
++{
++	const struct firmware *fw;
++	int ret = request_firmware_direct(&fw, name, dev);
++
++	if (ret)
++		return dev_err_probe(dev, ret, "missing %s\n", name);
++	ret = fw->size ? 0 : -EINVAL;
++	release_firmware(fw);
++	return ret;
++}
++
++int br_lorne_precheck(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct resource *regs = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	int ret;
++
++	if (!dev->of_node || !of_device_is_compatible(dev->of_node, "mediatek,lorne") ||
++	    !regs || regs->start != 0x13000000ULL || resource_size(regs) != SZ_512K)
++		return -ENODEV;
++	ret = platform_get_irq(pdev, 0);
++	if (ret < 0)
++		return ret;
++	ret = br_require_file(dev, RGX_FW_FILENAME);
++	if (ret)
++		return ret;
++	ret = br_require_file(dev, RGX_SH_FILENAME);
++	if (ret)
++		return ret;
++	if (!of_property_present(dev->of_node, "operating-points-v2") ||
++	    !of_property_present(dev->of_node, "vgpu11-supply") ||
++	    !of_property_present(dev->of_node, "vsram_others-supply") ||
++	    of_property_count_strings(dev->of_node, "clock-names") < (int)ARRAY_SIZE(br_clk_names))
++		return dev_err_probe(dev, -ENODEV, "Lorne board supplies and clocks required\n");
++	return 0;
++}
++MODULE_FIRMWARE(RGX_FW_FILENAME);
++MODULE_FIRMWARE(RGX_SH_FILENAME);
++
+diff --git a/services/system/rogue/rgx_mtk/mt6779/br_sequence.h b/services/system/rogue/rgx_mtk/mt6779/br_sequence.h
+new file mode 100644
+--- /dev/null
++++ b/services/system/rogue/rgx_mtk/mt6779/br_sequence.h
+@@ -0,0 +1,55 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Single-OPP power sequence for the CPH2205. The same code is tested on the host.
++ * The owner serializes all calls. Never tear down a dependency if its consumer
++ * could not be disabled. A failed rollback is visible in the remaining count.
++ */
++#ifndef BR_LORNE_SEQUENCE_H
++#define BR_LORNE_SEQUENCE_H
++enum br_stage {
++	BR_SRAM, BR_GPU, BR_MUX, BR_ASYNC, BR_MFG, BR_CORE0, BR_CORE1,
++	BR_BG3D, BR_COUNT
++};
++struct br_sequence {
++	unsigned int active;
++	bool stopping;
++	void *ctx;
++	int (*up)(void *ctx, enum br_stage s);
++	int (*down)(void *ctx, enum br_stage s);
++	int (*ready)(void *ctx);
++};
++static int br_sequence_stop(struct br_sequence *seq)
++{
++	seq->stopping = true;
++	while (seq->active) {
++		int ret = seq->down(seq->ctx, (enum br_stage)(seq->active - 1));
++		if (ret)
++			return ret;
++		seq->active--;
++	}
++	seq->stopping = false;
++	return 0;
++}
++
++static int br_sequence_start(struct br_sequence *seq)
++{
++	int ret, unwind;
++
++	if (seq->stopping)
++		return -EBUSY;
++	if (seq->active)
++		return seq->active == BR_COUNT ? seq->ready(seq->ctx) : -EBUSY;
++	while (seq->active < BR_COUNT) {
++		ret = seq->up(seq->ctx, (enum br_stage)seq->active);
++		if (ret)
++			goto unwind;
++		seq->active++;
++	}
++	ret = seq->ready(seq->ctx);
++	if (!ret)
++		return 0;
++unwind:
++	unwind = br_sequence_stop(seq);
++	return unwind ? unwind : ret;
++}
++#endif
++
+diff --git a/services/system/rogue/rgx_mtk/mt6779/mtk_mfgsys.h b/services/system/rogue/rgx_mtk/mt6779/mtk_mfgsys.h
+--- a/services/system/rogue/rgx_mtk/mt6779/mtk_mfgsys.h
++++ b/services/system/rogue/rgx_mtk/mt6779/mtk_mfgsys.h
+@@ -8,21 +8,10 @@
+ 
+ #include "servicesext.h"
+ #include "rgxdevice.h"
+-#include "ged_dvfs.h"
+ 
+-/* Control SW APM is enabled or not  */
+-#ifndef MTK_BRINGUP
+ #define MTK_PM_SUPPORT 1
+-#define MTCMOS_CONTROL 1
+-#else
+-#define MTK_PM_SUPPORT 0
+-#endif
+-
+-
+-
+-PVRSRV_ERROR MTKMFGSystemInit(void);
+-void MTKMFGSystemDeInit(void);
+-void MTKFWDump(void);
++struct platform_device;
++int br_lorne_precheck(struct platform_device *pdev);
+ 
+ /* below register interface in RGX sysconfig.c */
+ PVRSRV_ERROR MTKDevPrePowerState(IMG_HANDLE hSysData,
+@@ -35,73 +24,7 @@
+ 				PVRSRV_DEV_POWER_STATE eCurrentPowerState,
+ 				IMG_BOOL bForced);
+ 
+-PVRSRV_ERROR MTKSystemPrePowerState(PVRSRV_SYS_POWER_STATE eNewPowerState);
+-
+-PVRSRV_ERROR MTKSystemPostPowerState(PVRSRV_SYS_POWER_STATE eNewPowerState);
+-
+ int MTKRGXDeviceInit(PVRSRV_DEVICE_CONFIG *psDevConfig);
+ int MTKRGXDeviceDeInit(PVRSRV_DEVICE_CONFIG *psDevConfig);
+ 
+-extern int spm_mtcmos_ctrl_mfg0(int state);
+-extern int spm_mtcmos_ctrl_mfg1(int state);
+-extern int spm_mtcmos_ctrl_mfg2(int state);
+-extern int spm_mtcmos_ctrl_mfg3(int state);
+-
+-extern void switch_mfg_clk(int src);
+-extern int mtcmos_mfg_series_on(void);
+-
+-extern unsigned int mtk_notify_sspm_fdvfs_gpu_pow_status(unsigned int enable);
+-extern void mfgsys_mtcmos_check(void);
+-extern unsigned int mfgsys_cg_check(void);
+-
+-extern void ged_log_trace_counter(char *name, int count);
+-
+-/* from gpu/ged/src/ged_dvfs.c */
+-extern void (*ged_dvfs_cal_gpu_utilization_fp)(unsigned int *pui32Loading,
+-					unsigned int *pui32Block,
+-					unsigned int *pui32Idle);
+-extern void (*ged_dvfs_gpu_freq_commit_fp)(unsigned long ui32NewFreqID,
+-					GED_DVFS_COMMIT_TYPE eCommitType,
+-					int *pbCommited);
+-
+-#ifdef CONFIG_MTK_HIBERNATION
+-extern void mt_irq_set_sens(unsigned int irq, unsigned int sens);
+-extern void mt_irq_set_polarity(unsigned int irq, unsigned int polarity);
+-int gpu_pm_restore_noirq(struct device *device);
+ #endif
+-
+-typedef void (*gpufreq_input_boost_notify)(unsigned int);
+-typedef void (*gpufreq_power_limit_notify)(unsigned int);
+-
+-#define INPUT_BOOST_CB mt_gpufreq_input_boost_notify_registerCB
+-#define POWER_LIMIT_CB mt_gpufreq_power_limit_notify_registerCB
+-extern void INPUT_BOOST_CB(gpufreq_input_boost_notify pCB);
+-extern void POWER_LIMIT_CB(gpufreq_power_limit_notify pCB);
+-
+-extern unsigned int (*mtk_get_gpu_loading_fp)(void);
+-extern unsigned int (*mtk_get_gpu_block_fp)(void);
+-extern unsigned int (*mtk_get_gpu_idle_fp)(void);
+-extern unsigned int (*mtk_get_gpu_power_loading_fp)(void);
+-extern void (*mtk_enable_gpu_dvfs_timer_fp)(bool bEnable);
+-extern void (*mtk_boost_gpu_freq_fp)(void);
+-extern void (*mtk_set_bottom_gpu_freq_fp)(unsigned int ui32FreqLevel);
+-
+-extern unsigned int (*mtk_custom_get_gpu_freq_level_count_fp)(void);
+-extern void (*mtk_custom_boost_gpu_freq_fp)(unsigned int ui32FreqLevel);
+-extern void (*mtk_custom_upbound_gpu_freq_fp)(unsigned int ui32FreqLevel);
+-extern unsigned int (*mtk_get_custom_boost_gpu_freq_fp)(void);
+-extern unsigned int (*mtk_get_custom_upbound_gpu_freq_fp)(void);
+-
+-extern int* (*mtk_get_gpu_cur_owner_fp)(void);
+-
+-#ifdef SUPPORT_PDVFS
+-extern unsigned int mt_gpufreq_get_volt_by_idx(unsigned int idx);
+-#endif
+-
+-#if defined(MODULE)
+-int mtk_mfg_async_init(void);
+-int mtk_mfg_2d_init(void);
+-#endif
+-
+-#endif
+-
+diff --git a/services/system/rogue/rgx_mtk/mtk_pp.c b/services/system/rogue/rgx_mtk/mtk_pp.c
+--- a/services/system/rogue/rgx_mtk/mtk_pp.c
++++ b/services/system/rogue/rgx_mtk/mtk_pp.c
+@@ -398,11 +398,11 @@
+ 	return seq_open(file, &g_MTKPP_seq_ops);
+ }
+ 
+-static const struct file_operations g_MTKPP_proc_ops = {
+-	.open    = MTKPP_ProcOpen,
+-	.read    = seq_read,
+-	.llseek  = seq_lseek,
+-	.release = seq_release
++static const struct proc_ops g_MTKPP_proc_ops = {
++	.proc_open    = MTKPP_ProcOpen,
++	.proc_read    = seq_read,
++	.proc_lseek  = seq_lseek,
++	.proc_release = seq_release
+ };
+ 
+ #if defined(ENABLE_AEE_WHEN_LOCKUP)
+diff --git a/services/system/rogue/rgx_mtk/sysconfig.c b/services/system/rogue/rgx_mtk/sysconfig.c
+--- a/services/system/rogue/rgx_mtk/sysconfig.c
++++ b/services/system/rogue/rgx_mtk/sysconfig.c
+@@ -245,22 +245,15 @@
+ #if defined(MTK_CONFIG_OF) && defined(CONFIG_OF)
+ 	/* MTK: using device tree */
+ 	{
+-		struct resource *irq_res;
++		int irq;
+ 		struct resource *reg_res;
+ 
+ 		gpsPVRCfgDev = to_platform_device((struct device *)pvOSDevice);
+-		irq_res = platform_get_resource(gpsPVRCfgDev,
+-						IORESOURCE_IRQ, 0);
+-
+-		if (irq_res) {
+-			gsDevices[0].ui32IRQ = irq_res->start;
+-			g32SysIrq = irq_res->start;
+-
+-			PVR_LOG(("irq_res = 0x%x", (int)irq_res->start));
+-		} else {
+-			PVR_DPF((PVR_DBG_ERROR, "irq_res = NULL!"));
++		irq = platform_get_irq(gpsPVRCfgDev, 0);
++		if (irq < 0)
+ 			return PVRSRV_ERROR_INIT_FAILURE;
+-		}
++		gsDevices[0].ui32IRQ = irq;
++		g32SysIrq = irq;
+ 
+ 		reg_res = platform_get_resource(gpsPVRCfgDev,
+ 						IORESOURCE_MEM, 0);

@@ -1,18 +1,23 @@
-# Objetivo y trabajo pendiente
+# Trabajo pendiente de BloodRose
 
-El objetivo es un port Motorola Android 14 completo y funcional al CPH2205, con las adaptaciones de kernel necesarias y sin perder el arranque normal del ColorOS original.
+El objetivo es un port de Motorola Android 14 para el OPPO Reno5 Lite CPH2205 que permita usar el teléfono y conservar el arranque normal de ColorOS. El [informe de diciembre](phone-2026-12-21.md) documenta los resultados en el panel. El último perfil de Android probado es #31g.
 
-1. Integrar alimentación MT6360 activa, manejo de errores y GPIO/IRQ reales. Mantener los dos raíles y secuencias demostrables; no inventar el cableado VIN.
-2. Integrar y probar microSD: pinctrl, recursos del controlador, selección de voltaje, comandos, datos, fallos y gestión de energía. MMC02 aún es offline.
-3. Validar el arranque de Motorola con cinco volúmenes en RAM en el Oppo. El arranque integrado funciona en QEMU. El primer ensayo físico se detuvo antes de USB CDC; queda aislar la validación inicial del panel y la capacidad de rootfs.
-4. Preparar el entorno Android: montajes, APEX/VNDK31, init, SELinux, metadata VINTF y servicios vendor. Los 88 HAL pendientes siguen abiertos.
-5. Mostrar la animación Motorola en el panel físico. La VM ya la presentó con EGL por software y simpledrm a 1080 × 2400. La aceleración gráfica en hardware sigue pendiente.
-6. Lograr un arranque repetible del framework y la interfaz Motorola. El primer bloqueo posterior a la animación en QEMU está en el mapa de brillo vacío que recibe SystemServer.
-7. Validar pantalla, táctil, almacenamiento, gráficos, audio, conectividad, cámaras, sensores, suspensión, energía y recuperación ante fallos. Registrar cualquier limitación material con pruebas reales.
+## Confirmado en el dispositivo
 
-Se conserva la línea experimental ACK 6.6. La comparación stock 4.19 evalúa si reutilizar controladores existentes reduce bloqueos de ABI; todavía es análisis y no modifica la evidencia física de ACK.
+- Arranque del kernel 6.6.89 #31 desde recovery, pantalla de 1080 × 2400 y carga de los cinco volúmenes en RAM.
+- Bienvenida de Motorola con la paleta de BloodRose, entrada táctil repetida y desplazamiento de la lista de idiomas.
+- Lectura del título, instrucciones e ilustración en el paso de la SIM y avance a la pantalla siguiente.
+- [Identificación física de la GPU PowerVR](powervr-2026-12-21.md) y retorno de los dominios de alimentación a su estado inicial.
 
-No se asignan porcentajes medidos ni fechas de lanzamiento: las dependencias de hardware y vendor siguen abiertas.
+## Próximas comprobaciones
+
+1. Validar en un entorno aislado las tablas de tamaño variable del controlador. El borrador está pendiente de compilación. Confirmar el registro del nodo de renderizado y el inicio del firmware antes de evaluar los controladores gráficos de Android.
+2. Verificar un dibujo Vulkan fuera de pantalla en la GPU y comparar todos los píxeles. Conservar el camino por software como referencia.
+3. Capturar el estado del asistente al salir de navegación, comprobar la ventana enfocada y el lanzamiento de HOME. Corregir el contraste de navegación y correo. La causa de la pantalla negra permanece abierta.
+4. Medir la cadencia desde el primer fotograma y la latencia de entrada. Investigar las lecturas fallidas del FT3518 y verificar la estabilidad durante sesiones largas.
+5. Validar almacenamiento, microSD, recursos de MT6360 y control de alimentación con evidencia de la placa. La sesión actual usa datos temporales.
+6. Completar servicios de fabricante y pruebas físicas de audio, telefonía, Wi-Fi, Bluetooth, cámaras, sensores, batería, carga y suspensión. Mantener separados los resultados en VM y en hardware.
+7. Comprobar el arranque repetido, la recuperación ante fallos y la conservación del arranque original. Documentar la compatibilidad por versión de firmware.
 
 ## Después de completar el port
 

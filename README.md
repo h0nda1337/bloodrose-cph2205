@@ -1,53 +1,38 @@
-# BloodRose — Motorola Android 14 para OPPO Reno5 Lite
+# BloodRose · Motorola Android 14 en el OPPO Reno5 Lite
 
-BloodRose es un port experimental del sistema Motorola Android 14 del Moto G04 (`lion`) al **OPPO Reno5 Lite CPH2205 / MediaTek MT6779**. El trabajo incluye adaptación del kernel, controladores, integración de vendor/HAL y arranque del sistema Android.
+**El OPPO Reno5 Lite CPH2205 ya muestra el asistente de Motorola y responde al tacto.** El sistema del Moto G04 (`lion`) se ejecuta desde cinco volúmenes en RAM. El kernel experimental de BloodRose arranca por `recovery` y ColorOS F.72 conserva su ruta de arranque normal.
 
-**Estado: port experimental. La animación de Motorola ya se verificó en dos VMs ARM64, una con el kernel de recovery #14. La presentación en el Oppo y la interfaz de Android siguen pendientes.** Aquí se publican fuentes, parches, configuraciones y resultados comprobados.
+Esta versión de laboratorio llega a la configuración inicial. Aún falta confirmar que Android completa la configuración y muestra un escritorio estable. La interfaz funciona con renderizado por software. No hay una ROM instalable para uso diario.
 
-## Qué kernel usamos
+[Resultados en el teléfono](docs/phone-2026-12-21.md) · [Kernel #31](kernel/profiles/cph2205-31/) · [PowerVR](docs/powervr-2026-12-21.md) · [Roadmap](docs/roadmap.md)
 
-Las pruebas actuales emplean una adaptación de **Android Common Kernel 6.6.89** para el hardware del Oppo. El kernel #11 arrancó físicamente en recovery. El #12 añade firmas integradas de fs-verity. El #14 inicia Motorola con volúmenes en RAM en la VM y su primer ensayo físico se detuvo antes de activar USB.
+## Estado al 21 de diciembre de 2026
 
-El arranque normal de ColorOS conserva su kernel original **4.19.191+**. Las pruebas del port se realizan desde recovery. También se investiga una comparación aislada con el kernel stock para evaluar la compatibilidad de sus controladores; esa alternativa todavía no tiene una prueba gráfica.
+| Área | Última evidencia | Pendiente |
+| --- | --- | --- |
+| Pantalla | El panel muestra la animación naranja a 1080 × 2400. El traspaso al compositor deja el logo limpio. | Reducir los tirones y medir la presentación de fotogramas. |
+| Android | La bienvenida de Motorola apareció con #25. El perfil #31g montó cinco volúmenes y reservó hasta 768 MiB para datos temporales. | Almacenamiento persistente y arranque hasta HOME. |
+| Táctil | El FocalTech FT3518 permitió abrir, desplazar, cerrar y volver a abrir el selector de idiomas con #31c. | Pruebas prolongadas y revisión de los errores de lectura registrados. |
+| Asistente | En #31g se ven el texto y el dibujo de la SIM. La pantalla siguiente se lee al pulsar «Omitir». | Contraste en navegación y correo, retorno al inicio y pantalla negra al finalizar. |
+| GPU | El kernel #31 leyó dos veces el identificador PowerVR `24.50.208.504`. La prueba devolvió los dominios de energía a su estado previo. | Inicio del firmware, renderizado Vulkan en el chip y aceleración de Android. |
+| ColorOS | Las diez sesiones de configuración y los seis diagnósticos de GPU publicados tienen comprobación posterior de arranque normal en F.72. | Mantener esta comprobación independiente de los resultados del port. |
 
-## Progreso verificado · 5 de diciembre de 2026
+## Qué contiene esta entrega
 
-| Componente | Evidencia y límite |
-| --- | --- |
-| Pantalla y buffers | Se confirmó un patrón físico de simpledrm/KMS y el intercambio DMA-BUF. En la VM, EGL por software y simpledrm mostraron tres fotogramas de Motorola con la paleta BloodRose a 1080 × 2400. Quedan la prueba física de la animación y la aceleración PowerVR. |
-| I²C0 del táctil | El controlador nativo enlazó en recovery y apareció `i2c-0`. La prueba se completó con ambos clientes deshabilitados. Falta leer tramas físicas del FocalTech. |
-| ART y framework | El firmware activó 36 APEX y ejecutó un DEX de prueba en la VM con SELinux enforcing. Después, zygote precargó 17.306 clases y SystemServer llegó al arranque de Activity Manager. En el ensayo gráfico más reciente, SystemServer falla con una tabla vacía de brillo de pantalla. |
-| fs-verity y HIDL | La traza del kernel #12 confirmó la restricción del keyring con retorno 0. El daemon Motorola `hwservicemanager` consiguió registrar su contexto Binder en la VM. La firma de `odsign`, los HAL y el arranque completo siguen pendientes. |
-| Regreso a ColorOS | ColorOS F.72 arrancó normalmente tras la prueba física de I²C0. Después del primer intento de #14, el usuario confirmó el regreso a ColorOS mediante un reinicio forzado. La escritura se limitó a recovery. |
-| MicroSD y subsistemas restantes | MMC02 tiene 226 casos host y un objeto ARM64 compilado. Su integración física, audio, conectividad, cámaras, sensores y gestión de energía siguen pendientes. |
+- [Fuentes y configuración de #31](kernel/profiles/cph2205-31/) sobre Android Common Kernel 6.6.89 para MT6779. [El perfil histórico #8](kernel/README.md) conserva su serie original.
+- [Código de laboratorio](diagnostics/bringup-2026-12-21/) para el compositor, el reproductor, la entrega de eventos, la paleta, los diagnósticos de GPU y las pruebas de RAM.
+- [Registro de pruebas](proof/verified-milestones-2026-12-21.json) con resultados por perfil, tiempos, recuentos agregados y huellas de las compilaciones.
+- [Política de pruebas](docs/testing-policy.md) y [procedencia](NOTICE.md). Los informes históricos del [2](docs/progress.md), [4](docs/android-bringup-2026-12-04.md) y [5 de diciembre](docs/recovery-bootanimation-2026-12-05.md) describen el estado de esas fechas.
 
-El objetivo sigue siendo un arranque reproducible hasta la interfaz Motorola y la validación real de todo el hardware. BloodRose es independiente del proyecto BlueRose / One UI.
+## Uso del repositorio
 
-## Contenido
+El [manifiesto de publicación](PUBLICATION-MANIFEST.json) enumera los archivos públicos y sus hashes. Las recetas de laboratorio dependen de una copia local compatible del firmware, de los datos del dispositivo de prueba y de herramientas externas. El repositorio excluye los paquetes para el teléfono, los archivos de identidad y las imágenes de los fabricantes.
 
-- [`kernel/`](kernel/): base ACK fijada, serie de parches y configuración del kernel probado; candidatos separados de lo ya ensayado.
-- [`diagnostics/`](diagnostics/): fuentes de diagnóstico, dependencias de código y pruebas sintéticas.
-- [`tools/`](tools/): herramientas de preparación y análisis con configuración local de identidad obligatoria.
-- [`docs/kernel-source.md`](docs/kernel-source.md): procedencia y reconstrucción del árbol del kernel.
-- [`docs/progress.md`](docs/progress.md): hitos, límites y fallos corregidos.
-- [Arranque de Android en la VM](docs/android-bringup-2026-12-04.md) y [gráficos y táctil en el Oppo](docs/graphics-touch-2026-12-04.md).
-- [`docs/testing-policy.md`](docs/testing-policy.md): aislamiento de pruebas y preservación de ColorOS.
-- [`docs/roadmap.md`](docs/roadmap.md): trabajo pendiente.
-- [`proof/verified-milestones.json`](proof/verified-milestones.json): resumen público estructurado, sin logs ni identificadores privados.
-- [Animación de Motorola y primer ensayo de recovery #14](docs/recovery-bootanimation-2026-12-05.md), [comprobantes](proof/verified-milestones-2026-12-05.json) y [fuentes de laboratorio](diagnostics/bringup-2026-12-05/).
-- [Evidencia del 4 de diciembre](proof/verified-milestones-2026-12-04.json) y [fuentes de laboratorio](diagnostics/bringup-2026-12-04/).
-
-La base upstream se obtiene de [Android Common Kernel](https://android.googlesource.com/kernel/common/), commit `ebbf6177d5ae521e9902af2816ef56ff366bccfa`. El árbol de fuentes del kernel #8 es `f4b2e0e4e29b0c72a58e8dc1910190c12a354ca9`. La configuración y el orden exacto de aplicación están documentados en el directorio del kernel.
-
-## Uso de las herramientas
-
-Empieza por la documentación de cada componente. Clonar este repositorio no prepara una imagen lista para flashear. Los datos del dispositivo, las imágenes originales y las bibliotecas propietarias deben permanecer en almacenamiento local privado.
-
-Las variantes públicas de diagnóstico requieren configurar la identidad del teléfono; no contienen el serial del equipo de desarrollo. Los cambios de configuración para publicación no se presentan como los mismos binarios ligados a identidad que se ejecutaron en las pruebas históricas.
+La prueba de Android con #31g usa una sesión manual después de la carga. Los diagnósticos de GPU tienen un flujo independiente y pueden fallar antes de entregar un informe. Dos ensayos de PowerVR terminaron con un fallo de kernel. Consulta los [límites del ensayo](docs/powervr-2026-12-21.md) antes de interpretar sus resultados.
 
 ## Licencias y material excluido
 
-Se conservan los avisos originales y las licencias por archivo. El código derivado del kernel mantiene GPL-2.0 y las excepciones aplicables; las herramientas propias usan la licencia indicada en su fuente. Consulta [`LICENSE`](LICENSE), [`NOTICE.md`](NOTICE.md) y [`LICENSES/`](LICENSES/).
+Se conservan los avisos originales y las licencias por archivo. El código derivado del kernel mantiene GPL-2.0 y las excepciones aplicables. Las herramientas propias usan la licencia indicada en su fuente. Consulta [`LICENSE`](LICENSE), [`NOTICE.md`](NOTICE.md) y [`LICENSES/`](LICENSES/).
 
 No se incluyen contraseñas, tokens, claves, seriales, IMEI, direcciones privadas, datos de usuario, conversaciones, logs crudos, volcados, firmware de fabricantes, imágenes originales, DTB/DTBO del dispositivo ni bibliotecas propietarias. Los hashes y resúmenes técnicos permiten registrar resultados sin distribuir esos archivos.
 

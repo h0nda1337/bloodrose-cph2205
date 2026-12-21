@@ -1,5 +1,7 @@
 # Fuente del kernel probado
 
+Para reproducir las fuentes de la versión actual, sigue el [perfil #31](../kernel/profiles/cph2205-31/). Este documento conserva la receta del kernel #8.
+
 La base pública es Android Common Kernel `ebbf6177d5ae521e9902af2816ef56ff366bccfa` (ACK6.6.89). Los quince parches de `kernel/series`, más el archivo LKFB instalado después del patch8, producen exactamente el árbol:
 
 `f4b2e0e4e29b0c72a58e8dc1910190c12a354ca9`
@@ -36,6 +38,6 @@ El paquete recovery ensayado también dependía de componentes F.72 locales, DTB
 
 ## Estado y candidatos
 
-Kernel8 arrancó en recovery; cinco lecturas nativas de MT6360 alimentaron una caché get-only para dos reguladores, sin control activo de energía/IRQ. ColorOS volvió a arrancar normalmente. Ajustes nominales/PG cacheados no son voltajes medidos. MMC sigue deshabilitado y Android/UI todavía no arranca.
+Kernel8 arrancó en recovery; cinco lecturas nativas de MT6360 alimentaron una caché get-only para dos reguladores, sin control activo de energía/IRQ. ColorOS volvió a arrancar normalmente. Ajustes nominales/PG cacheados no son voltajes medidos. En este perfil MMC permanecía deshabilitado y aún no se alcanzaba la interfaz Android.
 
 `kernel/candidates/` separa MMC02 y pinctrl del árbol probado. Faltan integración LLVM19, board/DT/pinctrl, política MFD activa, tarjeta física y validación completa. Las licencias y atribuciones se detallan en `kernel/NOTICE.md` y `LICENSES/`.

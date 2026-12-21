@@ -1,0 +1,10 @@
+<resources>
+    <style name="Platform.V25.AppCompat.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorForeground">#F2E6DF</item>
+        <item name="android:colorBackground">#030100</item>
+        <item name="android:colorBackgroundFloating">#150903</item>
+        <item name="android:colorButtonNormal">#291107</item>
+        <item name="android:textColorPrimary">@color/bloodrose_primary</item>
+        <item name="android:textColorSecondary">@color/bloodrose_secondary</item>
+    </style>
+</resources>

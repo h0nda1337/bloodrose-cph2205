@@ -1,0 +1,32 @@
+{
+  "build": "AArch64 Android API 31",
+  "probe": "cf50f35d73b4f12be8e92042503fef9b8993e876e866165e53b809e851c0bea7",
+  "bytes": 24960,
+  "linker": "/system/bin/linker64",
+  "dependencies": [
+    "libc.so",
+    "libdl.so",
+    "libm.so",
+    "libvulkan.so"
+  ],
+  "shaders": {
+    "vert": "e76bed47f9b4d83c545f185aa167042ab45d8b6b50d4403ee463bd6b197adb5d",
+    "frag": "0849d00ac3ea58022fe890256767bbf7521f7bd54f8f812f0efa31a8ab13f62d"
+  },
+  "host": {
+    "reject": "BR_VK status=failed step=kernel-or-render-node result=-1 verified=0",
+    "model": "BR_VK status=host-reference verified=0 vendor=0x10005 device=0x0 driver=104865800 frames=2 pixels=24576 bad=0"
+  },
+  "hardware_exercised": false,
+  "sources": {
+    "quad.vert": "7b5e7aab46374dfb04428c3db5232aa67a2b925a96f6ddc57cea446492a0b33c",
+    "rose.frag": "69bf5b85d544fc2b57902947ed25e1ed26d6fe39f0061d3a4a18797df9dbdc03",
+    "verify.c": "4a16f3c9fb3f90b3329ed72a2192aa57cc1209e567ec96ce1ab4203c6cd12a09",
+    "build_vk.py": "70d5b39df0c2bc8c51c58df06d5473c0a9be0b79722300127a02a8a1abb2dfee"
+  },
+  "tools": {
+    "glslang-tools_15.1.0-2~ubuntu0.24.04.2_amd64.deb": "8767bba0e4cc781a5de0da3e662f656664cc3b8de2399aef6755bac61137727e",
+    "spirv-tools_2025.1~rc1-1~ubuntu0.24.04.2_amd64.deb": "529e396c337d15beb8ed0f03fcbeb2a066e5a818e032e197b6ef2d3328dc7ae9",
+    "vulkan-validationlayers_1.3.275.0-1_amd64.deb": "3f5e9b53fbaabe32d770d3608912c04a33b8683385df9a5472fe062c16850746"
+  }
+}

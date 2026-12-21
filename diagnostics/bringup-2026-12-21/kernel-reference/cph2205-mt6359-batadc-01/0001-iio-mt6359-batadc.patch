@@ -1,0 +1,214 @@
+diff --git a/drivers/mfd/mt6397-core.c b/drivers/mfd/mt6397-core.c
+--- a/drivers/mfd/mt6397-core.c
++++ b/drivers/mfd/mt6397-core.c
+@@ -191,6 +191,9 @@
+ };
+ 
+ static const struct mfd_cell mt6359_devs[] = {
++#if IS_ENABLED(CONFIG_MEDIATEK_MT6359_BATADC)
++	{ .name = "mt6359-batadc", .of_compatible = "mediatek,mt6359-auxadc" },
++#endif
+ 	{ .name = "mt6359-regulator", },
+ 	{
+ 		.name = "mt6359-rtc",
+diff --git a/drivers/iio/adc/Kconfig b/drivers/iio/adc/Kconfig
+--- a/drivers/iio/adc/Kconfig
++++ b/drivers/iio/adc/Kconfig
+@@ -791,6 +791,14 @@
+ 	  This driver can also be built as a module. If so, the module will be
+ 	  called mcp3911.
+ 
++config MEDIATEK_MT6359_BATADC
++	tristate "MediaTek MT6359 direct battery voltage ADC"
++	depends on MFD_MT6397 && OF
++	help
++	  Provide battery channel 0 on stock MT6359 boards with the documented
++	  7:2 divider and 128-sample conversion. The IIO channel reports
++	  raw counts and millivolts.
++
+ config MEDIATEK_MT6360_ADC
+ 	tristate "Mediatek MT6360 ADC driver"
+ 	depends on MFD_MT6360
+diff --git a/drivers/iio/adc/Makefile b/drivers/iio/adc/Makefile
+--- a/drivers/iio/adc/Makefile
++++ b/drivers/iio/adc/Makefile
+@@ -72,6 +72,7 @@
+ obj-$(CONFIG_MCP320X) += mcp320x.o
+ obj-$(CONFIG_MCP3422) += mcp3422.o
+ obj-$(CONFIG_MCP3911) += mcp3911.o
++obj-$(CONFIG_MEDIATEK_MT6359_BATADC) += mt6359-batadc.o
+ obj-$(CONFIG_MEDIATEK_MT6360_ADC) += mt6360-adc.o
+ obj-$(CONFIG_MEDIATEK_MT6370_ADC) += mt6370-adc.o
+ obj-$(CONFIG_MEDIATEK_MT6577_AUXADC) += mt6577_auxadc.o
+diff --git a/drivers/iio/adc/mt6359-batadc.c b/drivers/iio/adc/mt6359-batadc.c
+new file mode 100644
+--- /dev/null
++++ b/drivers/iio/adc/mt6359-batadc.c
+@@ -0,0 +1,120 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Direct battery ADC channel of the MT6359 PMIC on the Oppo CPH2205. */
++#include <linux/delay.h>
++#include <linux/iio/iio.h>
++#include <linux/mfd/mt6397/core.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/regmap.h>
++
++#include "mt6359-batadc-sample.h"
++
++struct mt6359_batadc {
++	struct regmap *map;
++	struct mutex lock;
++};
++
++static const struct iio_chan_spec mt6359_batadc_channel = {
++	.type = IIO_VOLTAGE,
++	.indexed = 1,
++	.channel = 0,
++	.datasheet_name = "BATADC",
++	.info_mask_separate = BIT(IIO_CHAN_INFO_RAW) |
++			      BIT(IIO_CHAN_INFO_SCALE) |
++			      BIT(IIO_CHAN_INFO_PROCESSED),
++};
++
++static int mt6359_batadc_read_raw(struct iio_dev *indio_dev,
++				  const struct iio_chan_spec *chan,
++				  int *val, int *val2, long mask)
++{
++	struct mt6359_batadc *adc = iio_priv(indio_dev);
++	unsigned int raw;
++	int ret;
++
++	if (mask == IIO_CHAN_INFO_SCALE) {
++		*val = MT6359_BATADC_FULL_SCALE_MV;
++		*val2 = 15;
++		return IIO_VAL_FRACTIONAL_LOG2;
++	}
++	if (mask != IIO_CHAN_INFO_RAW && mask != IIO_CHAN_INFO_PROCESSED)
++		return -EINVAL;
++
++	mutex_lock(&adc->lock);
++	ret = mt6359_batadc_sample(adc->map, &raw);
++	mutex_unlock(&adc->lock);
++	if (ret)
++		return ret;
++
++	if (mask == IIO_CHAN_INFO_PROCESSED) {
++		ret = mt6359_batadc_mv(raw, val);
++		if (ret)
++			return ret;
++	} else {
++		*val = raw;
++	}
++	return IIO_VAL_INT;
++}
++
++static const struct iio_info mt6359_batadc_info = {
++	.read_raw = mt6359_batadc_read_raw,
++};
++
++static int mt6359_batadc_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct mt6397_chip *pmic = dev_get_drvdata(dev->parent);
++	struct device_node *bat;
++	struct mt6359_batadc *adc;
++	struct iio_dev *indio_dev;
++	u32 channel, ratio[2], samples;
++	bool matches;
++
++	if (!pmic || pmic->chip_id != MT6359_CHIP_ID || !pmic->regmap)
++		return -ENODEV;
++
++	bat = of_get_child_by_name(dev->of_node, "batadc");
++	matches = bat && of_device_is_available(bat) &&
++		  !of_property_read_u32(bat, "channel", &channel) && channel == 0 &&
++		  of_property_count_u32_elems(bat, "resistance-ratio") == 2 &&
++		  !of_property_read_u32_array(bat, "resistance-ratio", ratio, 2) &&
++		  ratio[0] == 7 && ratio[1] == 2 &&
++		  !of_property_read_u32(bat, "avg-num", &samples) && samples == 128;
++	of_node_put(bat);
++	if (!matches)
++		return dev_err_probe(dev, -ENODEV, "Unsupported battery ADC channel description\n");
++
++	indio_dev = devm_iio_device_alloc(dev, sizeof(*adc));
++	if (!indio_dev)
++		return -ENOMEM;
++	adc = iio_priv(indio_dev);
++	adc->map = pmic->regmap;
++	mutex_init(&adc->lock);
++	indio_dev->name = "mt6359-batadc";
++	indio_dev->channels = &mt6359_batadc_channel;
++	indio_dev->num_channels = 1;
++	indio_dev->info = &mt6359_batadc_info;
++	indio_dev->modes = INDIO_DIRECT_MODE;
++
++	return devm_iio_device_register(dev, indio_dev);
++}
++
++static const struct of_device_id mt6359_batadc_of_match[] = {
++	{ .compatible = "mediatek,mt6359-auxadc" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, mt6359_batadc_of_match);
++
++static struct platform_driver mt6359_batadc_driver = {
++	.probe = mt6359_batadc_probe,
++	.driver = {
++		.name = "mt6359-batadc",
++		.of_match_table = mt6359_batadc_of_match,
++	},
++};
++module_platform_driver(mt6359_batadc_driver);
++
++MODULE_DESCRIPTION("MT6359 direct battery ADC channel");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/iio/adc/mt6359-batadc-sample.h b/drivers/iio/adc/mt6359-batadc-sample.h
+new file mode 100644
+--- /dev/null
++++ b/drivers/iio/adc/mt6359-batadc-sample.h
+@@ -0,0 +1,42 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef MT6359_BATADC_SAMPLE_H
++#define MT6359_BATADC_SAMPLE_H
++
++#define MT6359_BATADC_RESULT        0x1088
++#define MT6359_BATADC_REQUEST       0x1108
++#define MT6359_BATADC_READY         BIT(15)
++#define MT6359_BATADC_MAX_RAW       (MT6359_BATADC_READY - 1)
++#define MT6359_BATADC_FULL_SCALE_MV 6300  /* 1800 mV reference, divider 7:2 */
++
++/* One on-demand BATADC request. Poll only its result. The stock MT6359
++ * on this board uses a write-one conversion request and a 128-sample wait.
++ */
++static int mt6359_batadc_sample(struct regmap *map, unsigned int *raw)
++{
++	unsigned int result;
++	int ret;
++
++	ret = regmap_write(map, MT6359_BATADC_REQUEST, BIT(0));
++	if (ret)
++		return ret;
++
++	usleep_range(1280, 1290);
++	ret = regmap_read_poll_timeout(map, MT6359_BATADC_RESULT, result,
++				      result & MT6359_BATADC_READY, 100, 32000);
++	if (ret)
++		return ret;
++
++	*raw = result & MT6359_BATADC_MAX_RAW;
++	return 0;
++}
++
++static int mt6359_batadc_mv(unsigned int raw, int *mv)
++{
++	if (raw > MT6359_BATADC_MAX_RAW)
++		return -ERANGE;
++
++	*mv = raw * MT6359_BATADC_FULL_SCALE_MV / (MT6359_BATADC_MAX_RAW + 1);
++	return 0;
++}
++
++#endif

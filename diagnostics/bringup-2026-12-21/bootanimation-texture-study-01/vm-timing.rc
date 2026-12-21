@@ -1,0 +1,3 @@
+# Motorola timing logs, only in the diskless VM with /data in guest RAM.
+on early-init && property:ro.boot.hardware=bloodrose_virt
+    setprop persist.sys.animation.log true

@@ -1,0 +1,26 @@
+<resources>
+    <color name="setup_compat_footer_bar_bg_color">#030100</color>
+    <color name="setup_compat_footer_button_disabled_bg_color">#371509</color>
+    <color name="setup_compat_footer_primary_button_bg_color">#E97839</color>
+    <color name="setup_compat_footer_primary_button_text_color">#030100</color>
+    <color name="setup_compat_footer_secondary_button_text_color">#E97839</color>
+    <color name="setup_compat_navigation_bar_bg_color">#030100</color>
+    <color name="setup_compat_navigation_bar_divider_color">#371509</color>
+    <color name="setup_compat_primary_button_disabled_text_color">#C3AAA0</color>
+    <color name="setup_compat_secondary_button_disabled_text_color">#C3AAA0</color>
+    <color name="setup_design_content_link_text_color">#E97839</color>
+    <color name="setup_design_content_text_color">#F2E6DF</color>
+    <color name="setup_design_description_link_text_color">#E97839</color>
+    <color name="setup_design_description_text_color">#C3AAA0</color>
+    <color name="setup_design_header_text_color">#F2E6DF</color>
+    <color name="setup_design_layout_bg_color">#030100</color>
+    <color name="sud_system_accent_icon_text_button">#E97839</color>
+    <color name="sud_system_background_surface">#030100</color>
+    <color name="sud_system_hyperlink_text">#E97839</color>
+    <color name="sud_system_primary_text">#F2E6DF</color>
+    <color name="sud_system_secondary_text">#C3AAA0</color>
+    <color name="sud_system_surface">#150903</color>
+    <color name="sud_system_tertiary_text_inactive">#C3AAA0</color>
+    <bool name="setup_compat_light_navigation_bar">false</bool>
+    <bool name="setup_compat_light_status_bar">false</bool>
+</resources>

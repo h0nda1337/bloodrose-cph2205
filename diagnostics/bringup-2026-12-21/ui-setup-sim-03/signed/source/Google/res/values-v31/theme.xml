@@ -1,0 +1,20 @@
+<resources>
+    <color name="sud_color_accent_glif_v3_dark">#E97839</color>
+    <color name="sud_dynamic_color_accent_glif_v3_dark">#E97839</color>
+    <color name="sud_dynamic_color_accent_glif_v3_light">#E97839</color>
+    <color name="sud_dynamic_switch_thumb_off_dark">#C3AAA0</color>
+    <color name="sud_dynamic_switch_thumb_off_light">#C3AAA0</color>
+    <color name="sud_dynamic_switch_thumb_on_dark">#E97839</color>
+    <color name="sud_dynamic_switch_thumb_on_light">#E97839</color>
+    <color name="sud_dynamic_switch_track_off_dark">#371509</color>
+    <color name="sud_dynamic_switch_track_off_light">#371509</color>
+    <color name="sud_dynamic_switch_track_on_dark">#662712</color>
+    <color name="sud_dynamic_switch_track_on_light">#662712</color>
+    <color name="sud_system_accent_icon_text_button">#E97839</color>
+    <color name="sud_system_background_surface">#030100</color>
+    <color name="sud_system_hyperlink_text">#E97839</color>
+    <color name="sud_system_primary_text">#F2E6DF</color>
+    <color name="sud_system_secondary_text">#C3AAA0</color>
+    <color name="sud_system_surface">#150903</color>
+    <color name="sud_system_tertiary_text_inactive">#C3AAA0</color>
+</resources>

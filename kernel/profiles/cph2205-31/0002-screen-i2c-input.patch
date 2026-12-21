@@ -1,0 +1,2395 @@
+diff --git a/drivers/gpu/drm/tiny/simpledrm.c b/drivers/gpu/drm/tiny/simpledrm.c
+index 8ea120eb8674bd41f48b4405cb784d87d356eeba..d55a6d21a1d6ab5d3a8900344fd4a1e6f9544929 100644
+--- a/drivers/gpu/drm/tiny/simpledrm.c
++++ b/drivers/gpu/drm/tiny/simpledrm.c
+@@ -215,6 +215,11 @@ simplefb_get_memory_of(struct drm_device *dev, struct device_node *of_node)
+  */
+ 
+ struct simpledrm_device {
++	bool br_cadence_enabled;
++	struct mutex br_lock;
++	bool br_done;
++	char br_status[2048];
++	char br_observed[1250];
+ 	struct drm_device dev;
+ 
+ 	/* clocks */
+@@ -477,6 +482,598 @@ static const uint64_t simpledrm_primary_plane_format_modifiers[] = {
+ 	DRM_FORMAT_MOD_INVALID
+ };
+ 
++/* SPDX-License-Identifier: GPL-2.0-only */
++#include <linux/kobject.h>
++#include <linux/ktime.h>
++#include <linux/spinlock.h>
++
++/* One bounded run of the singleton LK display. Never inspect framebuffer data. */
++#define BR_CADENCE_CAP 128
++static DEFINE_SPINLOCK(br_cadence_lock);
++static struct simpledrm_device *br_cadence_owner;
++static u64 br_cadence_ns[BR_CADENCE_CAP];
++static unsigned int br_cadence_count;
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Inserted before br_cadence_copied in the private diagnostic build. */
++#include <linux/fs.h>
++#include <linux/mm.h>
++/* SPDX-License-Identifier: BSD-2-Clause OR GPL-2.0-only */
++#ifndef BLOODROSE_PHASE_RECORD_H
++#define BLOODROSE_PHASE_RECORD_H
++#include <linux/types.h>
++
++/* The #18 decimal snapshot is at most 2692 bytes. A second, explicit
++ * pread fits in the same 4 KiB attribute. All fields are little endian. */
++#if __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
++#error The BloodRose diagnostic requires a little-endian target
++#endif
++#define BR_PHASE_OFFSET 3072
++#define BR_PHASE_MAX 128
++#define BR_PHASE_MAGIC 0x31504242U
++struct br_phase_report {
++	__u32 magic;
++	__u32 count;
++	__u64 last_completion;
++	__u32 low[BR_PHASE_MAX];
++	__u16 high[BR_PHASE_MAX];
++	__u8 clips[BR_PHASE_MAX];
++};
++#endif
++
++
++static_assert(BR_PHASE_MAX == BR_CADENCE_CAP);
++static_assert(BR_PHASE_OFFSET + sizeof(struct br_phase_report) <= PAGE_SIZE);
++static_assert(BR_PHASE_OFFSET >= 4 + BR_PHASE_MAX * 21);
++
++/* SPDX-License-Identifier: BSD-2-Clause OR GPL-2.0-only */
++#ifndef BLOODROSE_MOVIE_RECORD_H
++#define BLOODROSE_MOVIE_RECORD_H
++#include <linux/types.h>
++
++#define BR_MOVIE_OFFSET 2816
++#define BR_MOVIE_MAX 128
++#define BR_MOVIE_MAGIC 0x314d5242U
++struct br_movie_report {
++	__u32 magic;
++	__u32 count;
++	__u64 last_completion;
++	/* 0 unknown, 1..102 sorted content table, 103 all sampled RGB black. */
++	__u8 tags[BR_MOVIE_MAX];
++};
++#endif
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++static_assert(BR_MOVIE_MAX == BR_PHASE_MAX);
++static_assert(sizeof(struct br_movie_report) == 144);
++static_assert(BR_MOVIE_OFFSET >= 4 + BR_CADENCE_CAP * 21);
++static_assert(BR_MOVIE_OFFSET + sizeof(struct br_movie_report) <= BR_PHASE_OFFSET);
++static struct br_movie_report br_movie;
++
++/* Sample only after br_opaque_frame validated the complete XRGB source and
++ * while the driver's CPU access is live. Never export sampled colors. The
++ * lookup is a timing hint and must have no effect on presented pixels. */
++static noinline __u8 br_movie_sample(const u32 *pixels)
++{
++	static const u64 signatures[102] = {
++		0xd5db52378fec8729ULL,
++		0x279d5c210c50fa6eULL,
++		0x96359b55391f81feULL,
++		0x36669e75d52c7616ULL,
++		0xf0122e80c6f59966ULL,
++		0xff36998246ff6a44ULL,
++		0x49f7b23409b657afULL,
++		0xe6ba5c4523952765ULL,
++		0x11ad173d30abb8adULL,
++		0xb7eaddbc574c8765ULL,
++		0xe6779ab66c757e6dULL,
++		0x7b903b4032f7830cULL,
++		0xd8f99193bfce80c7ULL,
++		0xe3ce0d3f9548c11cULL,
++		0xaede807599d458adULL,
++		0xee5efa01a4fb4d62ULL,
++		0xdd50d9abaecd7948ULL,
++		0x4f3025e3ea45c26aULL,
++		0xae34e64eaf1033b3ULL,
++		0x1eeb62ff0eb95b89ULL,
++		0xf8daf8011e90f705ULL,
++		0x4e813e1d461e065bULL,
++		0x9841811a06764793ULL,
++		0xfc0c8d6545174279ULL,
++		0xa191e7d76a93024fULL,
++		0xcaffb59f6ac5dc5fULL,
++		0x5afe306d47970c65ULL,
++		0xf2934cf021cc78d2ULL,
++		0xb671a9d808a87f6cULL,
++		0x6621c980c2ecd7ddULL,
++		0x681704e6f87c9c47ULL,
++		0x93b41186b6696615ULL,
++		0x4eb547ef03219885ULL,
++		0x37886a3fc522f646ULL,
++		0xf494c3e9bdb50812ULL,
++		0xa771201f38745ce2ULL,
++		0x993ecde9638ffeb5ULL,
++		0xefb7a6ed67941668ULL,
++		0x7f03af504f783a8eULL,
++		0x1dc7e51dac38d256ULL,
++		0xa661a8bd875861b4ULL,
++		0x89515348cad67bf5ULL,
++		0x363f75a99e007fb6ULL,
++		0x3e4a13414e8090bfULL,
++		0x002bde2fc2358e9cULL,
++		0x08423b22e44c7b89ULL,
++		0x1c75ed92f7a3c3f0ULL,
++		0x84506936c1f3becdULL,
++		0xeb33ed8a58450643ULL,
++		0xea352f0c70c17d39ULL,
++		0x5d642972357ad320ULL,
++		0x09d8ef65efa8244eULL,
++		0xd1dcd98c4299e269ULL,
++		0xd4c30acbae752cedULL,
++		0x2457c77d0cb8d625ULL,
++		0x662755cc3b84f953ULL,
++		0xacd801cabe68d824ULL,
++		0x8c6cb574b864cf7dULL,
++		0x7631b75478e1780aULL,
++		0x18c443cd9eef8d8dULL,
++		0xcff913f8e56e2affULL,
++		0xebc1e5098de4fd95ULL,
++		0x80095fc276de1914ULL,
++		0x78e9ab4de0ad6894ULL,
++		0x3a5f8b84c707da73ULL,
++		0xabaaa1c5fab0a48fULL,
++		0xa13483565f9ffa5aULL,
++		0x266967e1fc8570c8ULL,
++		0x3feef215c349b968ULL,
++		0x8c19d17fc183976aULL,
++		0x1d669091620d8cbbULL,
++		0x2c34a1398abc91e1ULL,
++		0xb32e89847ef7887eULL,
++		0xa44e6b00134c4ef8ULL,
++		0x7e6dee106d3b42c0ULL,
++		0x7e88de77f913c367ULL,
++		0xf12a089277c63333ULL,
++		0x8df16247cb283817ULL,
++		0x2f2a1f29b21c323eULL,
++		0xd5fbb855bad067e5ULL,
++		0x3e61a59ca8de6b0fULL,
++		0x8eb399b904b54913ULL,
++		0x4a2deea06575865cULL,
++		0xbca2642dd98fdf2dULL,
++		0x82e767e1bbb702f3ULL,
++		0xfe7b4c294eae8e97ULL,
++		0x02c75e8672fad39fULL,
++		0x80923f776c7b6caaULL,
++		0xceaeed98bce37770ULL,
++		0x09877fee07d69894ULL,
++		0x3072d95b45840a1fULL,
++		0xc74cccef706a22cfULL,
++		0x40d1a66822960ac8ULL,
++		0x4aba8270127df820ULL,
++		0xe342ab80fe91f864ULL,
++		0xa42f8ac117758eaeULL,
++		0x57eea5ed700657e9ULL,
++		0xa535a40a499fac6dULL,
++		0x9b0fde1fea1c7204ULL,
++		0x286628901199c017ULL,
++		0x76e4e813ef08cc0aULL,
++		0xd133e42a0cd2ff8eULL
++	};
++	u64 hash = 14695981039346656037ULL;
++	u32 lit = 0;
++	unsigned int x, y;
++
++	for (y = 75; y < 2400; y += 150) {
++		for (x = 45; x < 1080; x += 90) {
++			u32 rgb = READ_ONCE(pixels[y * 1080 + x]) & 0xffffff;
++
++			lit |= rgb;
++			hash = (hash ^ rgb) * 1099511628211ULL;
++		}
++	}
++	if (!lit)
++		return 103;
++	for (x = 0; x < 102; x++)
++		if (hash == signatures[x])
++			return x + 1;
++	return 0;
++}
++
++struct br_phase_update {
++	__u8 movie_tag;
++	u64 first_ns;
++	u64 last_ns;
++	u64 total_ns;
++	unsigned int clips;
++	bool invalid;
++};
++static struct br_phase_report br_phases;
++
++/* The observer only needs a bounded sum, including multi-rectangle updates. */
++static void br_phase_clip(struct br_phase_update *update, u64 start, u64 end, int result)
++{
++	if (!update->clips)
++		update->first_ns = start;
++	if (result || !start || start < update->last_ns || end <= start ||
++	    update->clips == 255 || end - start >= (1ULL << 48) - update->total_ns) {
++		update->invalid = true;
++		return;
++	}
++	update->last_ns = end;
++	update->total_ns += end - start;
++	update->clips++;
++}
++
++/* Called under the same spinlock as #18's completion timestamp. A zero
++ * clip count is a gap, never evidence for a zero-cost copy. */
++static void br_phase_publish(const struct br_phase_update *update, unsigned int index,
++			     u64 completion)
++{
++	br_movie.magic = BR_MOVIE_MAGIC;
++	br_movie.count = index + 1;
++	br_movie.last_completion = completion;
++	br_movie.tags[index] = 0;
++	br_phases.magic = BR_PHASE_MAGIC;
++	br_phases.count = index + 1;
++	if (!update->invalid && update->clips && update->first_ns >= br_phases.last_completion &&
++	    completion >= update->last_ns) {
++		br_phases.low[index] = (u32)update->total_ns;
++		br_phases.high[index] = (u16)(update->total_ns >> 32);
++		br_phases.clips[index] = update->clips;
++		if (update->clips == 1)
++			br_movie.tags[index] = update->movie_tag;
++	}
++	br_phases.last_completion = completion;
++}
++
++/* SPDX-License-Identifier: BSD-2-Clause OR GPL-2.0-only */
++#ifndef BLOODROSE_CPU_RECORD_H
++#define BLOODROSE_CPU_RECORD_H
++#include <linux/types.h>
++
++/* Little endian. One whole snapshot on the second 4 KiB page. */
++#define BR_CPU_MAGIC  0x31504342U
++#define BR_CPU_OFFSET 4096
++#define BR_CPU_MAX    128
++#define BR_CPU_HOTPLUG  1U
++#define BR_CPU_TOPOLOGY 2U
++#define BR_CPU_EMPTY    4U
++#define BR_CPU_CLOCK    8U
++#define BR_CPU_OVERLAP 16U
++
++struct br_cpu_row {
++	__u64 start_ns;
++	__u32 online;
++	__u32 runnable;
++	__u32 span_ns;
++	__u8 core;
++	__u8 issues;
++	__u16 reserved;
++};
++
++struct br_cpu_report {
++	__u32 magic;
++	__u32 count;
++	__u64 last_completion;
++	struct br_cpu_row rows[BR_CPU_MAX];
++};
++#endif
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++#include <linux/cpumask.h>
++#include <linux/sched/stat.h>
++#include <linux/smp.h>
++
++static_assert(NR_CPUS <= 32 && BITS_PER_LONG >= 32);
++static_assert(BR_CPU_MAX == BR_CADENCE_CAP && BR_CPU_OFFSET == PAGE_SIZE);
++static_assert(sizeof(struct br_cpu_row) == 24);
++static_assert(sizeof(struct br_cpu_report) == 3088);
++static struct br_cpu_report br_cpu;
++
++/* Outside br_cadence_lock and outside the timed pixel path. nr_running()
++ * sums the online run queues. Its result is an instantaneous estimate,
++ * not an atomic cross-CPU snapshot or a worker count for any process. */
++static void br_cpu_sample(struct br_cpu_row *row)
++{
++	u64 end;
++	unsigned int cpu, limit;
++	u32 before, after;
++
++	cpu = get_cpu();
++	row->start_ns = ktime_get_ns();
++	limit = nr_cpu_ids;
++	before = (u32)READ_ONCE(cpumask_bits(cpu_online_mask)[0]);
++	row->runnable = nr_running();
++	after = (u32)READ_ONCE(cpumask_bits(cpu_online_mask)[0]);
++	end = ktime_get_ns();
++	put_cpu();
++
++	row->online = before;
++	row->core = (__u8)cpu;
++	if (before != after)
++		row->issues |= BR_CPU_HOTPLUG;
++	if (!limit || limit > NR_CPUS || cpu >= limit ||
++	    !(before & (1U << cpu)) || ((u64)before >> limit))
++		row->issues |= BR_CPU_TOPOLOGY;
++	if (!row->runnable)
++		row->issues |= BR_CPU_EMPTY;
++	if (!row->start_ns || end <= row->start_ns || end - row->start_ns > 0xffffffffULL)
++		row->issues |= BR_CPU_CLOCK;
++	else
++		row->span_ns = (__u32)(end - row->start_ns);
++}
++
++/* Caller holds the cadence lock and has checked both owner and capacity. */
++static void br_cpu_publish(struct br_cpu_row *row, unsigned int index, u64 completion)
++{
++	if (row->start_ns < br_cpu.last_completion || row->start_ns > completion ||
++	    row->span_ns > completion - row->start_ns)
++		row->issues |= BR_CPU_OVERLAP;
++	br_cpu.rows[index] = *row;
++	br_cpu.magic = BR_CPU_MAGIC;
++	br_cpu.count = index + 1;
++	br_cpu.last_completion = completion;
++}
++
++static void br_cadence_copied(struct simpledrm_device *sdev,
++			      const struct br_phase_update *phase)
++{
++	struct br_cpu_row sample = {};
++	unsigned long flags;
++
++	if (!READ_ONCE(sdev->br_cadence_enabled) || READ_ONCE(br_cadence_count) >= BR_CADENCE_CAP)
++		return;
++	br_cpu_sample(&sample);
++	spin_lock_irqsave(&br_cadence_lock, flags);
++	if (sdev == br_cadence_owner && br_cadence_count < BR_CADENCE_CAP) {
++		br_cadence_ns[br_cadence_count] = ktime_get_ns();
++		br_phase_publish(phase, br_cadence_count, br_cadence_ns[br_cadence_count]);
++		br_cpu_publish(&sample, br_cadence_count, br_cadence_ns[br_cadence_count]);
++		WRITE_ONCE(br_cadence_count, br_cadence_count + 1);
++	}
++	spin_unlock_irqrestore(&br_cadence_lock, flags);
++}
++
++static ssize_t br_cadence_show(struct kobject *k, struct kobj_attribute *a, char *out)
++{
++	u64 snapshot[BR_CADENCE_CAP];
++	unsigned long flags;
++	unsigned int i, nr;
++	ssize_t n;
++
++	/* This metric is for recovery's supervising init, never a guest PID 1. */
++	if (task_pid_nr(current) != 1)
++		return -EACCES;
++	spin_lock_irqsave(&br_cadence_lock, flags);
++	nr = br_cadence_count;
++	memcpy(snapshot, br_cadence_ns, nr * sizeof(snapshot[0]));
++	spin_unlock_irqrestore(&br_cadence_lock, flags);
++	n = sysfs_emit(out, "%u", nr);
++	for (i = 0; i < nr; i++)
++		n += sysfs_emit_at(out, n, " %llu", (unsigned long long)snapshot[i]);
++	return n + sysfs_emit_at(out, n, "\n");
++}
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Normal reads retain #18's text and EOF. The optional pread is a whole
++ * snapshot; short reads cannot be combined across different updates. */
++#define BR_FT_OFFSET 2720
++#define BR_FT_WORDS 16
++static_assert(BR_FT_OFFSET >= 4 + BR_CADENCE_CAP * 21);
++static_assert(BR_FT_OFFSET + BR_FT_WORDS * sizeof(u32) <= BR_MOVIE_OFFSET);
++void br_ft3518_status(u32 words[BR_FT_WORDS]);
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Two samples of 28 boolean states supplied by Android init. No control
++ * operations. Each sample latches once and expires with this RAM boot. */
++#define BR_INPUT_OFFSET 2784
++#define BR_INPUT_WORDS 8
++#define BR_INPUT_BITS 28
++static_assert(BR_INPUT_OFFSET >= BR_FT_OFFSET + BR_FT_WORDS * sizeof(u32));
++static_assert(BR_INPUT_OFFSET + BR_INPUT_WORDS * sizeof(u32) <= BR_MOVIE_OFFSET);
++void br_evdev_counts(u32 words[5]);
++static atomic_t br_ui_markers[2] = { ATOMIC_INIT(0), ATOMIC_INIT(0) };
++
++static int br_input_decode(const char *src, size_t len, u32 *result)
++{
++	u32 mask = BIT(31);
++	unsigned int i;
++
++	if (len == BR_INPUT_BITS + 2 && src[len - 1] == '\n')
++		len--;
++	if (len != BR_INPUT_BITS + 1 || (src[0] != 'A' && src[0] != 'B'))
++		return -EINVAL;
++	for (i = 0; i < BR_INPUT_BITS; ++i) {
++		if (src[i + 1] == '1')
++			mask |= BIT(i);
++		else if (src[i + 1] != '0')
++			return -EINVAL;
++	}
++	*result = mask;
++	return src[0] - 'A';
++}
++
++static ssize_t br_input_store(struct kobject *kobj, struct kobj_attribute *attr,
++			      const char *src, size_t len)
++{
++	int index;
++	u32 value;
++
++	if (task_pid_vnr(current) != 1 || task_pid_nr(current) == 1 ||
++	    !uid_eq(current_euid(), GLOBAL_ROOT_UID))
++		return -EACCES;
++	index = br_input_decode(src, len, &value);
++	if (index < 0)
++		return index;
++	if (atomic_cmpxchg(&br_ui_markers[index], 0, (int)value))
++		return -EALREADY;
++	return len;
++}
++
++static struct kobj_attribute br_input_attr =
++	__ATTR(bloodrose_input_status, 0200, NULL, br_input_store);
++static bool br_input_created;
++
++static ssize_t br_phase_read(struct file *file, struct kobject *kobj, struct bin_attribute *attr,
++			     char *dst, loff_t offset, size_t size)
++{
++	unsigned long flags;
++	char *page;
++	ssize_t length;
++
++	if (task_pid_nr(current) != 1)
++		return -EACCES;
++	if (offset == BR_INPUT_OFFSET) {
++		u32 snapshot[BR_INPUT_WORDS] = { 0x42524931 };
++
++		if (size != sizeof(snapshot))
++			return -EINVAL;
++		snapshot[1] = (u32)atomic_read(&br_ui_markers[0]);
++		snapshot[2] = (u32)atomic_read(&br_ui_markers[1]);
++		br_evdev_counts(&snapshot[3]);
++		memcpy(dst, snapshot, sizeof(snapshot));
++		return sizeof(snapshot);
++	}
++	if (offset == BR_FT_OFFSET) {
++		u32 snapshot[BR_FT_WORDS] = {};
++
++		if (size != sizeof(snapshot))
++			return -EINVAL;
++		br_ft3518_status(snapshot);
++		memcpy(dst, snapshot, sizeof(snapshot));
++		return sizeof(snapshot);
++	}
++	if (offset == BR_CPU_OFFSET) {
++		if (size < sizeof(br_cpu))
++			return -EINVAL;
++		spin_lock_irqsave(&br_cadence_lock, flags);
++		memcpy(dst, &br_cpu, sizeof(br_cpu));
++		spin_unlock_irqrestore(&br_cadence_lock, flags);
++		return sizeof(br_cpu);
++	}
++	if (offset == BR_MOVIE_OFFSET) {
++		if (size < sizeof(br_movie))
++			return -EINVAL;
++		spin_lock_irqsave(&br_cadence_lock, flags);
++		memcpy(dst, &br_movie, sizeof(br_movie));
++		spin_unlock_irqrestore(&br_cadence_lock, flags);
++		return sizeof(br_movie);
++	}
++	if (offset == BR_PHASE_OFFSET) {
++		if (size < sizeof(br_phases))
++			return -EINVAL;
++		spin_lock_irqsave(&br_cadence_lock, flags);
++		memcpy(dst, &br_phases, sizeof(br_phases));
++		spin_unlock_irqrestore(&br_cadence_lock, flags);
++		return sizeof(br_phases);
++	}
++	if (offset > BR_PHASE_OFFSET)
++		return 0;
++	/* sysfs_emit expects a page-aligned output buffer. */
++	page = (char *)__get_free_page(GFP_KERNEL);
++	if (!page)
++		return -ENOMEM;
++	length = br_cadence_show(kobj, NULL, page);
++	if (length >= 0)
++		length = memory_read_from_buffer(dst, size, &offset, page, length);
++	free_page((unsigned long)page);
++	return length;
++}
++
++static struct bin_attribute br_cadence_attr =
++	__BIN_ATTR(bloodrose_recovery_cadence, 0400, br_phase_read, NULL, BR_CPU_OFFSET + sizeof(br_cpu));
++
++
++static void br_cadence_unregister(void *context)
++{
++	struct simpledrm_device *sdev = context;
++	unsigned long flags;
++
++	WRITE_ONCE(sdev->br_cadence_enabled, false);
++	spin_lock_irqsave(&br_cadence_lock, flags);
++	br_cadence_owner = NULL;
++	spin_unlock_irqrestore(&br_cadence_lock, flags);
++	if (br_input_created) {
++		sysfs_remove_file(kernel_kobj, &br_input_attr.attr);
++		br_input_created = false;
++	}
++	sysfs_remove_bin_file(kernel_kobj, &br_cadence_attr);
++}
++
++static void br_cadence_register(struct platform_device *pdev, struct simpledrm_device *sdev)
++{
++	unsigned long flags;
++
++	if (sysfs_create_bin_file(kernel_kobj, &br_cadence_attr))
++		return;
++	spin_lock_irqsave(&br_cadence_lock, flags);
++	br_cadence_owner = sdev;
++	memset(&br_cpu, 0, sizeof(br_cpu));
++	memset(&br_movie, 0, sizeof(br_movie));
++	memset(&br_phases, 0, sizeof(br_phases));
++	WRITE_ONCE(br_cadence_count, 0);
++	spin_unlock_irqrestore(&br_cadence_lock, flags);
++	br_input_created = !sysfs_create_file(kernel_kobj, &br_input_attr.attr);
++	if (devm_add_action_or_reset(&pdev->dev, br_cadence_unregister, sdev))
++		dev_warn(&pdev->dev, "Recovery cadence statistic unavailable\n");
++}
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++#include <drm/drm_framebuffer.h>
++
++/*
++ * CPH2205 recovery only. The existing PID 1 display handoff enables
++ * br_cadence_enabled only after the primary plane has been verified.
++ * Leave every other mode, offset, source layout and damage rectangle
++ * to drm_fb_blit. Never touch the final 32 bytes of any scanline.
++ */
++static noinline bool br_opaque_frame(struct simpledrm_device *sdev,
++				    const struct drm_framebuffer *fb,
++				    const struct iosys_map *src, const struct iosys_map *dst,
++				    const struct drm_rect *damage, const struct drm_rect *clip)
++{
++	const u64 opaque = 0xff000000ff000000ULL;
++	const u64 *line;
++	u64 __iomem *out;
++	unsigned int x, y;
++
++	if (!READ_ONCE(sdev->br_cadence_enabled) ||
++	    damage->x1 || damage->y1 || damage->x2 != 1080 || damage->y2 != 2400 ||
++	    clip->x1 || clip->y1 || clip->x2 != 1080 || clip->y2 != 2400 ||
++	    sdev->mode.hdisplay != 1080 || sdev->mode.vdisplay != 2400 ||
++	    sdev->pitch != 4352 || sdev->format->format != DRM_FORMAT_ARGB8888 ||
++	    !sdev->screen_base.is_iomem || !dst->is_iomem || !dst->vaddr_iomem ||
++	    dst->vaddr_iomem != sdev->screen_base.vaddr_iomem ||
++	    !IS_ALIGNED((unsigned long)dst->vaddr_iomem, 8) ||
++	    fb->width != 1080 || fb->height != 2400 || fb->pitches[0] != 4320 ||
++	    fb->offsets[0] || fb->modifier != DRM_FORMAT_MOD_LINEAR ||
++	    fb->format->format != DRM_FORMAT_XRGB8888 || fb->format->num_planes != 1 ||
++	    !fb->obj[0] || fb->obj[0]->import_attach || fb->obj[0]->size < 4320U * 2400U ||
++	    src->is_iomem || !src->vaddr || !IS_ALIGNED((unsigned long)src->vaddr, 8))
++		return false;
++
++	/* As with arm64 __memcpy_toio, use aligned 64-bit I/O writes to WC
++	 * memory. Fold the opaque-alpha transform into the same pass. Load
++	 * four pairs first so each full row takes exactly 135 iterations.
++	 */
++	line = src->vaddr;
++	out = dst->vaddr_iomem;
++	for (y = 0; y < 2400; y++) {
++		for (x = 0; x < 540; x += 4) {
++			u64 a = line[x], b = line[x + 1];
++			u64 c = line[x + 2], d = line[x + 3];
++
++			__raw_writeq(a | opaque, out + x);
++			__raw_writeq(b | opaque, out + x + 1);
++			__raw_writeq(c | opaque, out + x + 2);
++			__raw_writeq(d | opaque, out + x + 3);
++		}
++		line += 4320 / sizeof(*line);
++		out += 4352 / sizeof(*out);
++	}
++	return true;
++}
++
+ static void simpledrm_primary_plane_helper_atomic_update(struct drm_plane *plane,
+ 							 struct drm_atomic_state *state)
+ {
+@@ -489,6 +1086,10 @@ static void simpledrm_primary_plane_helper_atomic_update(struct drm_plane *plane
+ 	struct drm_atomic_helper_damage_iter iter;
+ 	struct drm_rect damage;
+ 	int ret, idx;
++	bool copied = false;
++	struct br_phase_update phase = {};
++	bool timing = READ_ONCE(sdev->br_cadence_enabled) &&
++		      READ_ONCE(br_cadence_count) < BR_CADENCE_CAP;
+ 
+ 	ret = drm_gem_fb_begin_cpu_access(fb, DMA_FROM_DEVICE);
+ 	if (ret)
+@@ -501,14 +1102,32 @@ static void simpledrm_primary_plane_helper_atomic_update(struct drm_plane *plane
+ 	drm_atomic_for_each_plane_damage(&iter, &damage) {
+ 		struct drm_rect dst_clip = plane_state->dst;
+ 		struct iosys_map dst = sdev->screen_base;
++		u64 start_ns = 0;
+ 
+ 		if (!drm_rect_intersect(&dst_clip, &damage))
+ 			continue;
+ 
+ 		iosys_map_incr(&dst, drm_fb_clip_offset(sdev->pitch, sdev->format, &dst_clip));
+-		drm_fb_blit(&dst, &sdev->pitch, sdev->format->format, shadow_plane_state->data,
+-			    fb, &damage);
++		if (timing)
++			start_ns = ktime_get_ns();
++		if (br_opaque_frame(sdev, fb, shadow_plane_state->data, &dst, &damage, &dst_clip)) {
++			if (timing) {
++				br_phase_clip(&phase, start_ns, ktime_get_ns(), 0);
++				if (!phase.invalid && phase.clips == 1)
++					phase.movie_tag = br_movie_sample(shadow_plane_state->data[0].vaddr);
++			}
++		} else {
++			/* Preserve BRCAD for generic work. A zero BRBLIT pair marks
++			 * any update not entirely served by the opaque path.
++			 */
++			phase.invalid = true;
++			drm_fb_blit(&dst, &sdev->pitch, sdev->format->format,
++				    shadow_plane_state->data, fb, &damage);
++		}
++		copied = true;
+ 	}
++	if (copied)
++		br_cadence_copied(sdev, &phase);
+ 
+ 	drm_dev_exit(idx);
+ out_drm_gem_fb_end_cpu_access:
+@@ -863,6 +1482,705 @@ static struct drm_driver simpledrm_driver = {
+  * Platform driver
+  */
+ 
++/* SPDX-License-Identifier: GPL-2.0-only */
++#include <asm/unaligned.h>
++#include <linux/delay.h>
++#include <linux/io.h>
++#include <linux/of_reserved_mem.h>
++
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Register profile observed on the CPH2205, EDK2 physical probe 36. */
++#define BR_PRIMARY_ADDRESS 0x76520000U
++#define BR_PRIMARY_PITCH   4352U
++#define BR_EXTRA_PITCH     4320U
++#define BR_PRIMARY_BYTES   (BR_PRIMARY_PITCH * 2400U)
++#define BR_EXTRA_BYTES     (BR_EXTRA_PITCH * 2400U)
++#define BR_OVL_SOURCE      0x02c
++
++enum br_bank { BR_MM, BR_OVL, BR_BASE, BR_BANKS };
++struct br_field {
++	u16 offset;
++	u32 value;
++};
++struct br_mismatch {
++	u32 bank, offset, expected, observed;
++};
++struct br_io {
++	void *context;
++	u32 (*get)(void *, enum br_bank, u16);
++	void (*set_source)(void *, u32);
++};
++
++static bool br_surface_range(u64 base, u64 resource_bytes, u64 tag_bytes, u64 reserve_bytes)
++{
++	return base == BR_PRIMARY_ADDRESS && resource_bytes == BR_PRIMARY_BYTES &&
++	       tag_bytes <= reserve_bytes && tag_bytes >= BR_PRIMARY_BYTES + BR_EXTRA_BYTES;
++}
++
++static bool br_expect(const struct br_io *io, struct br_mismatch *miss,
++		      enum br_bank bank, u16 offset, u32 mask, u32 expected)
++{
++	u32 observed = io->get(io->context, bank, offset);
++
++	if ((observed & mask) == expected)
++		return true;
++	*miss = (struct br_mismatch){ bank, offset, expected, observed };
++	return false;
++}
++
++static bool br_fields(const struct br_io *io, struct br_mismatch *miss,
++		      enum br_bank bank, const struct br_field *fields, size_t count)
++{
++	size_t i;
++
++	for (i = 0; i < count; ++i)
++		if (!br_expect(io, miss, bank, fields[i].offset, ~0U, fields[i].value))
++			return false;
++	return true;
++}
++
++static bool br_profile(const struct br_io *io, struct br_mismatch *miss, bool retired)
++{
++	static const struct br_field common[] = {
++		{0x00c, 1}, {0x324, 0}, {0x024, 0x07000001}, {0x020, 0x09600438}
++	};
++	static const struct br_field extra_l1[] = {
++		{0x050, 0x000021ff}, {0xf60, BR_PRIMARY_ADDRESS + BR_PRIMARY_BYTES},
++		{0x058, 0x09600438}, {0x05c, 0}, {0x064, 0x21ff10e0}
++	};
++	static const struct br_field base_l0[] = {
++		{0xf40, BR_PRIMARY_ADDRESS}, {0x038, 0x09600438}, {0x03c, 0}
++	};
++	u32 control;
++	/* Never touch the gated third bank, nor the L1 registers once inactive. */
++	if (!br_expect(io, miss, BR_MM, 0x100, 0x00700000, 0x00400000))
++		return false;
++	if (!br_fields(io, miss, BR_OVL, common, ARRAY_SIZE(common)) ||
++	    !br_expect(io, miss, BR_OVL, BR_OVL_SOURCE, ~0U, retired ? 0x10 : 0x12))
++		return false;
++	if (!retired && !br_fields(io, miss, BR_OVL, extra_l1, ARRAY_SIZE(extra_l1)))
++		return false;
++	if (!br_fields(io, miss, BR_BASE, common, ARRAY_SIZE(common)) ||
++	    !br_expect(io, miss, BR_BASE, BR_OVL_SOURCE, ~0U, 1))
++		return false;
++	/* Exact 32-bit primary formats seen on this panel: EDK2 #36 and
++	 * recovery #16. No other control bit or channel arrangement is admitted. */
++	control = io->get(io->context, BR_BASE, 0x030);
++	if (control != 0x000031ff && control != 0x000021ff) {
++		*miss = (struct br_mismatch){ BR_BASE, 0x030, 0x000031ff, control };
++		return false;
++	}
++	/* Linear OVL L_PITCH[15:0] is the byte stride. The packed upper
++	 * bits (including CONST_BLEND) are not a stride extension. Primary
++	 * blending is owned by firmware; this handoff never programs it. */
++	return br_fields(io, miss, BR_BASE, base_l0, ARRAY_SIZE(base_l0)) &&
++	       br_expect(io, miss, BR_BASE, 0x044, 0xffffU, BR_PRIMARY_PITCH);
++}
++
++static const char *br_commit(const struct br_io *io, struct br_mismatch *miss)
++{
++	/* Validate again after sampling the surfaces; compare the sole write
++	 * target immediately beforehand. Clearing bit 1 retains the LC source. */
++	if (!br_profile(io, miss, false) ||
++	    !br_expect(io, miss, BR_OVL, BR_OVL_SOURCE, ~0U, 0x12))
++		return "source-changed";
++	io->set_source(io->context, 0x10);
++	if (!br_expect(io, miss, BR_OVL, BR_OVL_SOURCE, ~0U, 0x10))
++		return "readback-mismatch";
++	return "applied";
++}
++
++struct br_maps {
++	void __iomem *bank[BR_BANKS];
++	bool claimed[BR_BANKS];
++};
++struct br_binding {
++	const char *path, *compatible;
++	u32 address;
++};
++static const struct br_binding br_bindings[] = {
++	{"/soc/clock-controller@14000000", "mediatek,mt6779-mmsys", 0x14000000},
++	{"/soc/disp_ovl0@14008000", "mediatek,mt6779-disp_ovl0", 0x14008000},
++	{"/soc/disp_ovl0_2l@14009000", "mediatek,mt6779-disp_ovl0_2l", 0x14009000},
++	{"/soc/disp_ovl1_2l@1400a000", "mediatek,mt6779-disp_ovl1_2l", 0x1400a000},
++};
++
++static bool br_bindings_match(void)
++{
++	size_t i;
++
++	for (i = 0; i < ARRAY_SIZE(br_bindings); ++i) {
++		const struct br_binding *binding = &br_bindings[i];
++		struct device_node *node = of_find_node_by_path(binding->path);
++		struct resource r;
++		bool ok = of_device_is_available(node) &&
++			  of_device_is_compatible(node, binding->compatible) &&
++			  !of_address_to_resource(node, 0, &r) &&
++			  r.start == binding->address && resource_size(&r) == 0x1000;
++
++		of_node_put(node);
++		if (!ok)
++			return false;
++	}
++	return true;
++}
++
++static bool br_identity(struct platform_device *pdev)
++{
++	static const char panel[] = "oppo20291_samsung_ams643xy01_1080p_dsi_vdo";
++	struct resource *fb = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	struct reserved_mem *reserved;
++	struct device_node *node;
++	const u8 *tag;
++	u32 tag_bytes;
++	int len;
++	bool ok;
++
++	if (!of_machine_is_compatible("mediatek,MT6779") || pdev->dev.of_node ||
++	    strcmp(pdev->name, "simple-framebuffer") || !fb)
++		return false;
++	node = of_find_node_by_path("/chosen");
++	tag = of_get_property(node, "atag,videolfb", &len);
++	ok = tag && len >= 20 + sizeof(panel) && get_unaligned_le32(tag + 8) &&
++	     get_unaligned_le64(tag) == fb->start && !memcmp(tag + 20, panel, sizeof(panel));
++	tag_bytes = ok ? get_unaligned_le32(tag + 16) : 0;
++	of_node_put(node);
++	if (!ok)
++		return false;
++	node = of_find_node_by_path("/reserved-memory/mblock-16-framebuffer");
++	reserved = node ? of_reserved_mem_lookup(node) : NULL;
++	ok = reserved && of_device_is_compatible(node, "mediatek,framebuffer") &&
++	     of_property_read_bool(node, "no-map") && !of_property_read_bool(node, "reusable") &&
++	     reserved->base == fb->start &&
++	     br_surface_range(fb->start, resource_size(fb), tag_bytes, reserved->size);
++	of_node_put(node);
++	return ok && br_bindings_match();
++}
++
++static u32 br_read(void *context, enum br_bank bank, u16 offset)
++{
++	struct br_maps *maps = context;
++
++	return readl(maps->bank[bank] + offset);
++}
++
++static void br_set_source(void *context, u32 value)
++{
++	struct br_maps *maps = context;
++
++	writel(value, maps->bank[BR_OVL] + BR_OVL_SOURCE);
++}
++
++static bool br_map_banks(struct br_maps *maps)
++{
++	size_t i;
++
++	for (i = 0; i < BR_BANKS; ++i) {
++		resource_size_t start = br_bindings[i].address;
++
++		/* The clock provider can own MMSYS. We only ever read its gates.
++		 * Never compete for a display bank already owned by a native driver. */
++		if (i != BR_MM) {
++			if (!request_mem_region(start, 0x1000, "cph2205-recovery-display"))
++				return false;
++			maps->claimed[i] = true;
++		}
++		maps->bank[i] = ioremap(start, 0x1000);
++		if (!maps->bank[i])
++			return false;
++	}
++	return true;
++}
++
++static void br_unmap_banks(struct br_maps *maps)
++{
++	size_t i;
++
++	for (i = 0; i < BR_BANKS; ++i) {
++		if (maps->bank[i])
++			iounmap(maps->bank[i]);
++		if (maps->claimed[i])
++			release_mem_region(br_bindings[i].address, 0x1000);
++	}
++}
++
++/* Fixed, bounded read-only observations from the two validated surfaces.
++ * Hash 16 adjacent pixels at an 8 x 16 grid. The hash describes those
++ * samples; it neither identifies text nor proves what the panel presented. */
++static u32 br_surface_sample(void __iomem *surface, unsigned int pitch)
++{
++	u8 line[64];
++	u32 hash = 2166136261U;
++	unsigned int row, col, i;
++
++	for (row = 0; row < 16; ++row) {
++		for (col = 0; col < 8; ++col) {
++			memcpy_fromio(line, surface + (row * 2399 / 15) * pitch +
++				      (col * (1080 - 16) / 7) * 4, sizeof(line));
++			for (i = 0; i < ARRAY_SIZE(line); ++i)
++				hash = (hash ^ line[i]) * 16777619U;
++		}
++	}
++	return hash;
++}
++
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Strict two-color, binary-alpha signature. In this observed OVL profile
++ * CLRFMT=2, BYTE_SWAP=0, AEN=1 and CONST_BLEND=0. On little-endian ARM64 the
++ * candidate DRM ARGB8888 bytes for opaque yellow are 00 ff ff ff. */
++#define BR_PANEL_W 1080U
++#define BR_PANEL_H 2400U
++#define BR_GLYPH_WORD 0xffffff00U
++struct br_glyph_stats {
++	u32 clear, ink, other, alpha0, alpha255, first, hash;
++	u32 xmin, ymin, xmax, ymax, runs, used_rows;
++};
++
++static void br_scan(const u32 *pixels, struct br_glyph_stats *s)
++{
++	u32 x, y;
++
++	*s = (struct br_glyph_stats){ .xmin = BR_PANEL_W, .ymin = BR_PANEL_H,
++				     .hash = 2166136261U };
++	for (y = 0; y < BR_PANEL_H; ++y) {
++		bool previous = false;
++		u32 prior_ink = s->ink;
++
++		for (x = 0; x < BR_PANEL_W; ++x) {
++			u32 p = pixels[y * BR_PANEL_W + x];
++			bool ink = p == BR_GLYPH_WORD;
++
++			s->hash = (s->hash ^ p) * 16777619U;
++			s->alpha0 += (p >> 24) == 0;
++			s->alpha255 += (p >> 24) == 255;
++			if (!p)
++				++s->clear;
++			else if (ink)
++				++s->ink;
++			else
++				++s->other;
++			if (p && !s->first)
++				s->first = p;
++			if (ink) {
++				if (!previous) ++s->runs;
++				if (x < s->xmin) s->xmin = x;
++				if (x > s->xmax) s->xmax = x;
++				if (y < s->ymin) s->ymin = y;
++				if (y > s->ymax) s->ymax = y;
++			}
++			previous = ink;
++		}
++		s->used_rows += s->ink != prior_ink;
++	}
++}
++
++static bool br_glyph_signature(const struct br_glyph_stats *s)
++{
++	u32 width, height;
++
++	/* The physical photo places the small yellow lines on the left, near
++	 * mid-height. No other color, opaque background, decoration, or UI may
++	 * share the layer. Reject edges/bounds outside the observed area. */
++	if (s->ink < 50 || s->ink > 16000 || s->other ||
++	    s->clear + s->ink != BR_PANEL_W * BR_PANEL_H ||
++	    s->alpha0 != s->clear || s->alpha255 != s->ink ||
++	    s->xmin > 40 || s->ymin < 800 || s->ymax > 1550 || s->xmax > 900 ||
++	    s->runs < 30 || s->used_rows < 5)
++		return false;
++	width = s->xmax - s->xmin + 1;
++	height = s->ymax - s->ymin + 1;
++	return width >= 60 && height <= 180 && s->ink * 2 < width * height;
++}
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Read only the live register contracts described in the prior physical
++ * EDK2 observer. Never dereference the plane addresses in this snapshot. */
++static void br_capture_banks(struct br_maps *maps, char *buf, size_t size)
++{
++	unsigned int bank, slot;
++	size_t n = 0;
++	u32 gate;
++
++	if (!maps->bank[BR_MM]) {
++		strscpy(buf, " cg=unmapped", size);
++		return;
++	}
++	gate = readl(maps->bank[BR_MM] + 0x100);
++	n += scnprintf(buf+n, size-n, " cg=%08x", gate);
++	for (bank = 0; bank < 3; ++bank) {
++		bool extra_map = false;
++		void __iomem *regs = NULL;
++		u32 en, src, ext, path, roi;
++
++		if (readl(maps->bank[BR_MM] + 0x100) & BIT(20 + bank)) {
++			n += scnprintf(buf+n, size-n, " b%u=gated", bank);
++			continue;
++		}
++		if (bank < 2) {
++			regs = maps->bank[bank+1];
++		} else if (request_mem_region(br_bindings[3].address, 0x1000,
++					      "cph2205-display-observe")) {
++			regs = ioremap(br_bindings[3].address, 0x1000);
++			extra_map = true;
++		}
++		if (!regs) {
++			n += scnprintf(buf+n, size-n, " b%u=unmapped", bank);
++			goto release;
++		}
++		if (readl(maps->bank[BR_MM] + 0x100) & BIT(20 + bank)) {
++			n += scnprintf(buf+n, size-n, " b%u=gated", bank);
++			goto release;
++		}
++		en = readl(regs + 0x00c);
++		src = readl(regs + 0x02c);
++		ext = readl(regs + 0x324);
++		path = readl(regs + 0x024);
++		roi = readl(regs + 0x020);
++		n += scnprintf(buf+n, size-n, " b%u=%08x:%08x:%08x:%08x:%08x",
++			       bank, en, src, ext, path, roi);
++		for (slot = 0; (en & 1) && slot < 7; ++slot) {
++			bool extended = slot >= 4;
++			unsigned int i = extended ? slot - 4 : slot;
++			unsigned int control = (extended ? 0x330 : 0x030) + 0x20*i;
++			unsigned int addr = extended ? 0xfb0 + 4*i : 0xf40 + 0x20*i;
++
++			if ((!extended && i >= (bank ? 2 : 4)) ||
++			    !((extended ? ext : src) & BIT(i)))
++				continue;
++			if (readl(maps->bank[BR_MM] + 0x100) & BIT(20 + bank))
++				break;
++			n += scnprintf(buf+n, size-n, " b%u%c%u=%08x:%08x:%08x:%08x:%08x",
++				       bank, extended ? 'e' : 'l', i, readl(regs+control),
++				       readl(regs+addr), readl(regs+control+8),
++				       readl(regs+control+12), readl(regs+control+20));
++		}
++release:
++		if (extra_map) {
++			if (regs) iounmap(regs);
++			release_mem_region(br_bindings[3].address, 0x1000);
++		}
++	}
++}
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++struct br_color_count { u32 word, count; };
++struct br_histogram {
++	struct br_color_count top[4];
++	u32 bins, pixels;
++	bool valid;
++};
++
++static void br_add_color(struct br_histogram *h, u32 word, u32 count)
++{
++	struct br_color_count item = { word, count };
++	unsigned int i;
++
++	if (!count)
++		return;
++	++h->bins;
++	h->pixels += count;
++	for (i = 0; i < ARRAY_SIZE(h->top); ++i) {
++		struct br_color_count prior = h->top[i];
++
++		if (item.count > prior.count ||
++		    (item.count == prior.count && item.word < prior.word)) {
++			h->top[i] = item;
++			item = prior;
++		}
++	}
++}
++
++/* The strictly accepted two-color source remains in its original order.
++ * When other words occur, the text-only RAM operation is already forbidden.
++ * Sort only the nonzero words of that private snapshot, without touching the
++ * scanout. Counts and the four most frequent words are exact even if every
++ * nonzero word differs; no image data leaves the device. */
++static void br_histogram(u32 *snapshot, const struct br_glyph_stats *s, struct br_histogram *h)
++{
++	u32 *scratch, *src, *dst;
++	size_t i, end, used = 0;
++	unsigned int shift;
++
++	if (!s->other) {
++		br_add_color(h, 0, s->clear);
++		br_add_color(h, BR_GLYPH_WORD, s->ink);
++		h->valid = true;
++		return;
++	}
++	for (i = 0; i < BR_PANEL_W * BR_PANEL_H; ++i)
++		if (snapshot[i])
++			snapshot[used++] = snapshot[i];
++	scratch = kvmalloc_array(used, sizeof(u32), GFP_KERNEL);
++	if (!scratch)
++		return;
++	br_add_color(h, 0, s->clear);
++	src = snapshot;
++	dst = scratch;
++	for (shift = 0; shift < 32; shift += 8) {
++		u32 start[256] = {};
++		u32 cumulative = 0;
++
++		for (i = 0; i < used; ++i)
++			++start[(src[i] >> shift) & 255];
++		for (i = 0; i < ARRAY_SIZE(start); ++i) {
++			u32 count = start[i];
++
++			start[i] = cumulative;
++			cumulative += count;
++		}
++		for (i = 0; i < used; ++i)
++			dst[start[(src[i] >> shift) & 255]++] = src[i];
++		swap(src, dst);
++		cond_resched();
++	}
++	for (i = 0; i < used; i = end) {
++		for (end = i + 1; end < used && src[end] == src[i]; ++end)
++			;
++		br_add_color(h, src[i], end - i);
++	}
++	h->valid = true;
++	kvfree(scratch);
++}
++
++/* SPDX-License-Identifier: GPL-2.0-only */
++#include <linux/vmalloc.h>
++
++static bool br_cmdline_one(const char *cmd, const char *key)
++{
++	size_t len = strlen(key);
++	bool found = false;
++
++	while (*cmd) {
++		const char *end;
++
++		cmd = skip_spaces(cmd);
++		end = cmd + strcspn(cmd, " \t\r\n");
++		if (end - cmd >= len && !strncmp(cmd, key, len)) {
++			if (found || end - cmd != len + 1 || cmd[len] != '1')
++				return false;
++			found = true;
++		}
++		cmd = end;
++	}
++	return found;
++}
++
++/* Take a read-only, full snapshot. LK's 4320-byte secondary pitch is
++ * distinct from the primary pitch. The original primary is never written. */
++static void br_read_extra(void __iomem *extra, u32 *snapshot)
++{
++	unsigned int y;
++
++	for (y = 0; y < BR_PANEL_H; ++y) {
++		memcpy_fromio(snapshot + y * BR_PANEL_W, extra + y * BR_EXTRA_PITCH,
++			      BR_EXTRA_PITCH);
++		cond_resched();
++	}
++}
++
++static const char *br_make_transparent(const struct br_io *io, void __iomem *extra,
++				       const u32 *original, u32 *changed)
++{
++	u32 *line = kmalloc(BR_EXTRA_PITCH, GFP_KERNEL);
++	struct br_mismatch miss;
++	unsigned int x, y;
++	const char *state = "surface-changed";
++
++	if (!line)
++		return "no-scratch";
++	/* Compare every byte before altering any pixel; verify the survivor
++	 * and the retired source immediately before changing the secondary RAM. */
++	for (y = 0; y < BR_PANEL_H; ++y) {
++		memcpy_fromio(line, extra + y * BR_EXTRA_PITCH, BR_EXTRA_PITCH);
++		if (memcmp(line, original + y * BR_PANEL_W, BR_EXTRA_PITCH))
++			goto done;
++		cond_resched();
++	}
++	if (!br_profile(io, &miss, true))
++		goto done;
++	for (y = 0; y < BR_PANEL_H; ++y) {
++		for (x = 0; x < BR_PANEL_W; ++x) {
++			void __iomem *word;
++
++			if (original[y * BR_PANEL_W + x] != BR_GLYPH_WORD)
++				continue;
++			word = extra + y * BR_EXTRA_PITCH + x * sizeof(u32);
++			if (readl_relaxed(word) != BR_GLYPH_WORD) {
++				state = *changed ? "partial-content-change" : "surface-changed";
++				goto done;
++			}
++			/* Write the exact transparent background value. */
++			writel_relaxed(0, word);
++			++*changed;
++		}
++		cond_resched();
++	}
++	wmb();
++	state = "transparent-verified";
++	for (y = 0; y < BR_PANEL_H; ++y) {
++		memcpy_fromio(line, extra + y * BR_EXTRA_PITCH, BR_EXTRA_PITCH);
++		if (memchr_inv(line, 0, BR_EXTRA_PITCH)) {
++			state = "clear-readback-mismatch";
++			break;
++		}
++		cond_resched();
++	}
++done:
++	wmb();
++	kfree(line);
++	return state;
++}
++
++static void br_control_execute(struct simpledrm_device *sdev)
++{
++	struct br_maps maps = {};
++	struct br_io io = { &maps, br_read, br_set_source };
++	struct br_mismatch miss = {};
++	struct br_glyph_stats pixels = {};
++	struct br_histogram histogram = {};
++	void __iomem *extra = NULL;
++	u32 *snapshot = NULL;
++	u32 changed = 0, base_hash = 0;
++	const char *outcome, *alpha = "unobserved";
++	bool signature = false, matched;
++	size_t length;
++	int i;
++
++	if (!br_identity(to_platform_device(sdev->dev.dev))) {
++		outcome = "binding-mismatch";
++		goto finish;
++	}
++	if (!br_map_banks(&maps)) {
++		br_capture_banks(&maps, sdev->br_observed, sizeof(sdev->br_observed));
++		outcome = "mapping-failed";
++		goto finish;
++	}
++	br_capture_banks(&maps, sdev->br_observed, sizeof(sdev->br_observed));
++	/* An inactive L1 cannot be used as evidence about its backing storage. */
++	matched = br_profile(&io, &miss, false);
++	if (!matched) {
++		struct br_mismatch post = {};
++
++		outcome = br_profile(&io, &post, true) ? "already-retired" : "profile-mismatch";
++		/* Only a failure in the final primary-bank checks implies all
++		 * secondary fields, address, size and pitch have been verified. */
++		if (miss.bank != BR_BASE)
++			goto finish;
++	}
++	base_hash = br_surface_sample(sdev->screen_base.vaddr_iomem, BR_PRIMARY_PITCH);
++	extra = ioremap_wc(BR_PRIMARY_ADDRESS + BR_PRIMARY_BYTES, BR_EXTRA_BYTES);
++	if (extra)
++		snapshot = kvmalloc(BR_EXTRA_BYTES, GFP_KERNEL);
++	if (snapshot) {
++		br_read_extra(extra, snapshot);
++		br_scan(snapshot, &pixels);
++		signature = br_glyph_signature(&pixels);
++		alpha = signature ? "signature-matched" : "signature-rejected";
++		br_histogram(snapshot, &pixels, &histogram);
++	} else {
++		alpha = extra ? "no-scratch" : "surface-map-failed";
++	}
++	if (!matched)
++		goto finish;
++	/* The register handoff remains available on a matched hardware profile
++	 * even if the secondary pixel format or glyph signature is unproved. */
++	outcome = br_commit(&io, &miss);
++	if (!strcmp(outcome, "applied")) {
++		msleep(40);
++		if (!br_profile(&io, &miss, true)) {
++			outcome = "reasserted";
++			goto finish;
++		}
++		outcome = "applied-stable";
++		if (signature)
++			alpha = br_make_transparent(&io, extra, snapshot, &changed);
++	}
++finish:
++	length = scnprintf(sdev->br_status, sizeof(sdev->br_status),
++		  "outcome=%s alpha=%s changed=%u bank=%u offset=%03x expected=%08x observed=%08x "
++		  "base_sample=%08x extra_hash=%08x zero=%u yellow=%u other=%u alpha0=%u alpha255=%u "
++		  "first=%08x xmin=%u ymin=%u xmax=%u ymax=%u runs=%u rows=%u%s hist_bins=%u hist_pixels=%u hist=",
++		  outcome, alpha, changed, miss.bank, miss.offset, miss.expected, miss.observed,
++		  base_hash, pixels.hash, pixels.clear, pixels.ink, pixels.other, pixels.alpha0,
++		  pixels.alpha255, pixels.first, pixels.xmin, pixels.ymin, pixels.xmax, pixels.ymax,
++		  pixels.runs, pixels.used_rows, sdev->br_observed, histogram.bins, histogram.pixels);
++	if (!histogram.valid)
++		length += scnprintf(sdev->br_status + length, sizeof(sdev->br_status) - length, "unavailable");
++	for (i = 0; i < ARRAY_SIZE(histogram.top) && histogram.top[i].count; ++i)
++		length += scnprintf(sdev->br_status + length, sizeof(sdev->br_status) - length,
++				    "%s%08x:%u", i ? "/" : "", histogram.top[i].word, histogram.top[i].count);
++	scnprintf(sdev->br_status + length, sizeof(sdev->br_status) - length, "\n");
++	kvfree(snapshot);
++	if (extra)
++		iounmap(extra);
++	br_unmap_banks(&maps);
++}
++
++static ssize_t bloodrose_display_handoff_show(struct device *dev,
++					     struct device_attribute *attr, char *buf)
++{
++	struct simpledrm_device *sdev = dev_get_drvdata(dev);
++	ssize_t result;
++
++	mutex_lock(&sdev->br_lock);
++	result = sysfs_emit(buf, "%s", sdev->br_status);
++	mutex_unlock(&sdev->br_lock);
++	return result;
++}
++
++static ssize_t bloodrose_display_handoff_store(struct device *dev,
++					      struct device_attribute *attr,
++					      const char *buf, size_t count)
++{
++	struct simpledrm_device *sdev = dev_get_drvdata(dev);
++	ssize_t result;
++	int idx;
++
++	if (count != sizeof("takeover\n") - 1 || memcmp(buf, "takeover\n", count))
++		return -EINVAL;
++	if (task_pid_nr(current) != 1)
++		return -EPERM;
++	mutex_lock(&sdev->br_lock);
++	if (sdev->br_done)
++		result = -EALREADY;
++	else if (!drm_dev_enter(&sdev->dev, &idx))
++		result = -ENODEV;
++	else {
++		sdev->br_done = true;
++		br_control_execute(sdev);
++		if (str_has_prefix(sdev->br_status, "outcome=applied-stable ") ||
++		    str_has_prefix(sdev->br_status, "outcome=already-retired "))
++			WRITE_ONCE(sdev->br_cadence_enabled, true);
++		drm_dev_exit(idx);
++		result = count;
++	}
++	mutex_unlock(&sdev->br_lock);
++	return result;
++}
++static DEVICE_ATTR(bloodrose_display_handoff, 0600, bloodrose_display_handoff_show,
++		   bloodrose_display_handoff_store);
++static struct attribute *br_control_attributes[] = {
++	&dev_attr_bloodrose_display_handoff.attr, NULL
++};
++static const struct attribute_group br_control_group = { .attrs = br_control_attributes };
++
++static void br_control_register(struct platform_device *pdev, struct simpledrm_device *sdev)
++{
++	if (sdev->mode.hdisplay != BR_PANEL_W || sdev->mode.vdisplay != BR_PANEL_H ||
++	    sdev->pitch != BR_PRIMARY_PITCH || sdev->format->format != DRM_FORMAT_ARGB8888 ||
++	    !sdev->screen_base.is_iomem || !br_cmdline_one(saved_command_line, "cph2205.recovery=") ||
++	    !br_cmdline_one(saved_command_line, "cph2205.lkfb=") || !br_identity(pdev))
++		return;
++	mutex_init(&sdev->br_lock);
++	strscpy(sdev->br_status, "outcome=idle\n", sizeof(sdev->br_status));
++	if (devm_device_add_group(&pdev->dev, &br_control_group))
++		dev_warn(&pdev->dev, "CPH2205 recovery display control unavailable\n");
++	else
++		br_cadence_register(pdev, sdev);
++}
++
+ static int simpledrm_probe(struct platform_device *pdev)
+ {
+ 	struct simpledrm_device *sdev;
+@@ -884,6 +2202,7 @@ static int simpledrm_probe(struct platform_device *pdev)
+ 		color_mode = sdev->format->depth; // can be 15 or 16
+ 
+ 	drm_fbdev_generic_setup(dev, color_mode);
++	br_control_register(pdev, sdev);
+ 
+ 	return 0;
+ }
+diff --git a/drivers/i2c/busses/i2c-mt65xx.c b/drivers/i2c/busses/i2c-mt65xx.c
+index 0191adef3cb01d23006529d0ee712c80b43d9139..b1f730ee08fbb7caabf0c164b6e7fa95e333094f 100644
+--- a/drivers/i2c/busses/i2c-mt65xx.c
++++ b/drivers/i2c/busses/i2c-mt65xx.c
+@@ -1016,7 +1016,8 @@ static int mt6779_i2c_do_transfer(struct mtk_i2c *i2c,
+ 	parent_rate = clk_get_rate(i2c->clocks[I2C_MT65XX_CLK_MAIN].clk);
+ 	ret = mt6779_i2c_calculate_timing(parent_rate, i2c->clk_src_div,
+ 		i2c->speed_hz, native->hs_only, &timing);
+-	mt6779_i2c_trace_timing(i2c, "transfer", parent_rate, ret);
++	if (ret)
++		mt6779_i2c_trace_timing(i2c, "transfer", parent_rate, ret);
+ 	if (ret)
+ 		return ret;
+ 	native->timing = timing;
+diff --git a/drivers/input/evdev.c b/drivers/input/evdev.c
+index 95f90699d2b17b4e42e067bf44b6deac611fdb8b..5fc9191dc37e652ecf35a3e0ead35525eca5da4f 100644
+--- a/drivers/input/evdev.c
++++ b/drivers/input/evdev.c
+@@ -555,6 +555,74 @@ static int evdev_fetch_next_event(struct evdev_client *client,
+ 	return have_event;
+ }
+ 
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Recovery #30. Count copies to userspace, never retain a position, a PID,
++ * a contact identifier, timing, unrelated input or a pointer to a client.
++ */
++static DEFINE_SPINLOCK(br_dispatch_lock);
++static u32 br_dispatch[5];
++
++void br_evdev_counts(u32 words[5]);
++
++void br_evdev_counts(u32 words[5])
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&br_dispatch_lock, flags);
++	memcpy(words, br_dispatch, sizeof(br_dispatch));
++	spin_unlock_irqrestore(&br_dispatch_lock, flags);
++}
++
++static void br_evdev_note(u32 counts[5], unsigned int type, unsigned int code,
++			  int value, u32 reader)
++{
++	counts[0] |= reader;
++	if (type == EV_SYN) {
++		if (code == SYN_REPORT)
++			counts[1]++;
++		else if (code == SYN_DROPPED)
++			counts[2]++;
++	} else if (type == EV_KEY && code == BTN_TOUCH) {
++		if (value == 1)
++			counts[3]++;
++		else if (!value)
++			counts[4]++;
++	} else if (type == EV_ABS) {
++		if (code == ABS_MT_TRACKING_ID)
++			counts[0] |= value < 0 ? BIT(5) : BIT(4);
++		else if (code == ABS_MT_POSITION_X)
++			counts[0] |= BIT(6);
++		else if (code == ABS_MT_POSITION_Y)
++			counts[0] |= BIT(7);
++	}
++}
++
++static void br_evdev_copied(struct evdev_client *client,
++			    const struct input_event *event)
++{
++	const struct input_dev *dev = client->evdev->handle.dev;
++	unsigned long flags;
++	char comm[TASK_COMM_LEN];
++	u32 reader = BIT(0);
++
++	if (!dev || dev->id.bustype != BUS_I2C || !dev->name || !dev->phys ||
++	    strcmp(dev->name, "touchpanel") || strcmp(dev->phys, "i2c-0/0038/input0"))
++		return;
++	if (uid_eq(current_uid(), KUIDT_INIT(1000)))
++		reader |= BIT(1);
++	get_task_comm(comm, current);
++	if (!strcmp(comm, "InputReader"))
++		reader |= BIT(2);
++	if (READ_ONCE(client->clk_type) == INPUT_CLK_MONO)
++		reader |= BIT(3);
++	if ((reader & 6U) == 6U)
++		reader |= BIT(8);
++	spin_lock_irqsave(&br_dispatch_lock, flags);
++	br_evdev_note(br_dispatch, event->type, event->code, event->value, reader);
++	spin_unlock_irqrestore(&br_dispatch_lock, flags);
++}
++
+ static ssize_t evdev_read(struct file *file, char __user *buffer,
+ 			  size_t count, loff_t *ppos)
+ {
+@@ -588,6 +656,7 @@ static ssize_t evdev_read(struct file *file, char __user *buffer,
+ 			if (input_event_to_user(buffer + read, &event))
+ 				return -EFAULT;
+ 
++			br_evdev_copied(client, &event);
+ 			read += input_event_size();
+ 		}
+ 
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+index 62bd24f3ac8e0d382d041325c0de3c53e1cbc118..471f5a60d3affb4aeb248d32bd2aca406a20b870 100644
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -118,3 +118,5 @@ obj-$(CONFIG_TOUCHSCREEN_IQS5XX)	+= iqs5xx.o
+ obj-$(CONFIG_TOUCHSCREEN_IQS7211)	+= iqs7211.o
+ obj-$(CONFIG_TOUCHSCREEN_ZINITIX)	+= zinitix.o
+ obj-$(CONFIG_TOUCHSCREEN_HIMAX_HX83112B)	+= himax_hx83112b.o
++
++obj-$(CONFIG_INPUT_TOUCHSCREEN) += ft3518_touch.o
+diff --git a/drivers/input/touchscreen/ft3518_touch.c b/drivers/input/touchscreen/ft3518_touch.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..7399b240803d4afbe578e75719fc7febafb3387d
+--- /dev/null
++++ b/drivers/input/touchscreen/ft3518_touch.c
+@@ -0,0 +1,903 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Derived from #30 (f58e76bc4884e6a5). CPH2205 FT3518 x4, ACK 6.6, recovery only.
++ * Frame format derived from the FT3518 driver, Copyright (C) 2018-2020 Oplus.
++ * Reuses verified frame-01, input-01, transport-01 and identity-02.
++ */
++#include <linux/atomic.h>
++#include <linux/delay.h>
++#include <linux/errno.h>
++#include <linux/gpio.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/input.h>
++#include <linux/input/mt.h>
++#include <linux/jiffies.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/of_gpio.h>
++#include <linux/slab.h>
++#include <linux/spinlock.h>
++#include <linux/string.h>
++#include <linux/workqueue.h>
++
++#define FT3518_PROBE_COMPATIBLE "bloodrose,cph2205-ft3518-touch"
++
++#define FT3518_SLOT_COUNT 10U
++#define FT3518_SLOT_MASK ((1U << FT3518_SLOT_COUNT) - 1U)
++#define FT3518_PREFIX_BYTES 15U
++#define FT3518_FRAME_BYTES 62U
++#define FT3518_X4_WIDTH 4320U
++#define FT3518_X4_HEIGHT 9600U
++
++enum ft3518_frame_result {
++	FT3518_FRAME_TOUCH = 0,
++	FT3518_FRAME_IDLE,
++	FT3518_FRAME_RESET,
++};
++
++enum ft3518_wire_event {
++	FT3518_DOWN = 0,
++	FT3518_UP = 1,
++	FT3518_CONTACT = 2,
++};
++
++/* #31. One controller per boot. This independent, pointer-free snapshot
++ * outlives driver detach. Only the counters below are visible to cadence.
++ * Native u32 is little-endian on this target. Stop and registration latch.
++ */
++enum br_ft_word {
++	BR_FT_MAGIC, BR_FT_VERSION, BR_FT_OPENS, BR_FT_CLOSES,
++	BR_FT_POLLS, BR_FT_IDLE, BR_FT_TOUCH, BR_FT_ACTIVE,
++	BR_FT_DOWN, BR_FT_UP, BR_FT_ERRORS, BR_FT_FIRST_ERRNO,
++	BR_FT_STOP, BR_FT_REGISTERED, BR_FT_FF_WAITS, BR_FT_ID_RECHECKS,
++};
++
++enum br_ft_reason {
++	BR_FT_RUNNING = 0,
++	BR_FT_REPORT = 1,
++	BR_FT_POLL_LIMIT = 2,
++	BR_FT_DEADLINE = 3,
++	BR_FT_SHUTDOWN = 4,
++	BR_FT_PROBE = 5,
++	BR_FT_REGISTRATION = 6,
++};
++
++enum br_ft_idle_form {
++	BR_FT_STANDARD,
++	BR_FT_ZERO_PREFIX,
++	BR_FT_EMPTY_PREFIX,
++	BR_FT_WAIT_FF,
++	BR_FT_WAIT_VERIFIED,
++};
++
++static DEFINE_SPINLOCK(br_ft_stats_lock);
++static u32 br_ft_stats[16] = { [BR_FT_MAGIC] = 0x42525431, [BR_FT_VERSION] = 2 };
++
++void br_ft3518_status(u32 words[16]);
++
++void br_ft3518_status(u32 words[16])
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&br_ft_stats_lock, flags);
++	memcpy(words, br_ft_stats, sizeof(br_ft_stats));
++	spin_unlock_irqrestore(&br_ft_stats_lock, flags);
++}
++
++/* Called after a completed poll and all associated input releases. Idle
++ * includes accepted FF waits. ID_RECHECKS is a subset of FF_WAITS. An
++ * unaccepted reset marker uses 65535 instead of errno.
++ * UP includes a forced release on close, stop, error or the idle deadline.
++ */
++static void br_ft_note_poll(int ret, enum br_ft_idle_form form, bool was_active,
++			    bool active)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&br_ft_stats_lock, flags);
++	br_ft_stats[BR_FT_POLLS]++;
++	if (ret == FT3518_FRAME_TOUCH) {
++		br_ft_stats[BR_FT_TOUCH]++;
++		br_ft_stats[BR_FT_ACTIVE] += active;
++	} else if (ret == FT3518_FRAME_IDLE) {
++		br_ft_stats[BR_FT_IDLE]++;
++		br_ft_stats[BR_FT_FF_WAITS] += form == BR_FT_WAIT_FF ||
++						  form == BR_FT_WAIT_VERIFIED;
++		br_ft_stats[BR_FT_ID_RECHECKS] += form == BR_FT_WAIT_VERIFIED;
++	} else {
++		br_ft_stats[BR_FT_ERRORS]++;
++		if (!br_ft_stats[BR_FT_FIRST_ERRNO])
++			br_ft_stats[BR_FT_FIRST_ERRNO] = ret == FT3518_FRAME_RESET ?
++						       65535U : 0U - (u32)ret;
++	}
++	br_ft_stats[BR_FT_DOWN] += !was_active && active;
++	br_ft_stats[BR_FT_UP] += was_active && !active;
++	spin_unlock_irqrestore(&br_ft_stats_lock, flags);
++}
++
++static void br_ft_note_state(enum br_ft_word word, enum br_ft_reason reason,
++			     bool released)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&br_ft_stats_lock, flags);
++	if (word == BR_FT_STOP)
++		br_ft_stats[BR_FT_STOP] = reason;
++	else if (word == BR_FT_REGISTERED)
++		br_ft_stats[BR_FT_REGISTERED] = 1;
++	else
++		br_ft_stats[word]++;
++	br_ft_stats[BR_FT_UP] += released;
++	spin_unlock_irqrestore(&br_ft_stats_lock, flags);
++}
++
++struct ft3518_point {
++	__u16 x;
++	__u16 y;
++	__u8 event;
++	__u8 pressure;
++	__u8 major;
++};
++
++struct ft3518_frame {
++	struct ft3518_point slots[FT3518_SLOT_COUNT];
++	__u16 present;
++	__u16 active;
++	__u16 pressed;
++	__u16 released;
++	__u8 irq_type;
++	__u8 reported_count;
++};
++
++struct ft3518_input {
++	struct input_dev *dev;
++	__u16 active;
++};
++
++struct ft3518_i2c {
++	struct i2c_client *identified;
++};
++
++enum {
++	REPORT_HEADER_BYTES = 2,
++	CONTACT_BYTES = 6,
++	SHORT_MARKER_INDEX = FT3518_PREFIX_BYTES - 1,
++	SHORT_RECORDS = (SHORT_MARKER_INDEX - REPORT_HEADER_BYTES) / CONTACT_BYTES,
++};
++
++static int ft3518_decode_x4(const __u8 *report, size_t length, __u16 previous_active,
++		     struct ft3518_frame *out)
++{
++	struct ft3518_frame next = { 0 };
++	unsigned int records = FT3518_SLOT_COUNT;
++
++	if (!report || !out || (previous_active & ~FT3518_SLOT_MASK))
++		return -EINVAL;
++	if (length != FT3518_PREFIX_BYTES && length != FT3518_FRAME_BYTES)
++		return -EMSGSIZE;
++
++	if (report[0] == 0xff && report[2] == 0xff) {
++		if (report[1] == 0)
++			return FT3518_FRAME_IDLE;
++		if (report[1] == 0xff)
++			return FT3518_FRAME_RESET;
++	}
++
++	if (report[SHORT_MARKER_INDEX] == 0xff) {
++		size_t i;
++
++		/* Stock leaves the unread tail of a short report initialized to FF. */
++		for (i = FT3518_PREFIX_BYTES; i < length; i++)
++			if (report[i] != 0xff)
++				return -EPROTO;
++		records = SHORT_RECORDS;
++	} else if (length != FT3518_FRAME_BYTES) {
++		return -EMSGSIZE;
++	}
++
++	next.irq_type = report[0];
++	next.reported_count = report[1];
++	if (next.reported_count > FT3518_SLOT_COUNT)
++		return -EPROTO;
++
++	for (unsigned int index = 0; index < records; index++) {
++		const __u8 *record = report + REPORT_HEADER_BYTES + CONTACT_BYTES * index;
++		unsigned int slot = record[2] >> 4;
++		struct ft3518_point *point;
++		__u16 bit;
++
++		if (slot >= FT3518_SLOT_COUNT)
++			break;
++		bit = (__u16)(1U << slot);
++		if (next.present & bit)
++			return -EPROTO;
++		point = &next.slots[slot];
++		point->event = record[0] >> 6;
++		if (point->event > FT3518_CONTACT)
++			return -EPROTO;
++		next.present |= bit;
++
++		/* The two coordinate fractions share the high nibble of byte 4. */
++		point->x = (__u16)(4U * (((record[0] & 15U) << 8) | record[1]) +
++				   (record[4] >> 6));
++		point->y = (__u16)(4U * (((record[2] & 15U) << 8) | record[3]) +
++				   ((record[4] >> 4) & 3U));
++		point->pressure = record[4] & 15U;
++		point->major = record[5];
++		if (point->event == FT3518_UP)
++			continue;
++		if (point->x >= FT3518_X4_WIDTH || point->y >= FT3518_X4_HEIGHT)
++			return -ERANGE;
++		next.active |= bit;
++	}
++
++	if (!next.present || (!next.reported_count && next.active))
++		return -EPROTO;
++	next.pressed = next.active & (__u16)~previous_active;
++	next.released = previous_active & (__u16)~next.active;
++	*out = next;
++	return FT3518_FRAME_TOUCH;
++}
++
++static int ft3518_input_setup(struct ft3518_input *state, struct input_dev *dev)
++{
++	int ret;
++
++	if (!state || !dev)
++		return -EINVAL;
++	if (state->dev || dev->mt)
++		return -EBUSY;
++
++	input_alloc_absinfo(dev);
++	if (!dev->absinfo)
++		return -ENOMEM;
++	input_set_abs_params(dev, ABS_MT_POSITION_X, 0, FT3518_X4_WIDTH - 1, 0, 0);
++	input_set_abs_params(dev, ABS_MT_POSITION_Y, 0, FT3518_X4_HEIGHT - 1, 0, 0);
++	input_set_abs_params(dev, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
++
++	ret = input_mt_init_slots(dev, FT3518_SLOT_COUNT, INPUT_MT_DIRECT);
++	if (ret)
++		return ret;
++	state->dev = dev;
++	state->active = 0;
++	return 0;
++}
++
++static void ft3518_input_emit(struct ft3518_input *state, const struct ft3518_frame *frame)
++{
++	struct input_dev *dev = state->dev;
++
++	for (unsigned int slot = 0; slot < FT3518_SLOT_COUNT; slot++) {
++		unsigned int bit = 1U << slot;
++		const struct ft3518_point *point = &frame->slots[slot];
++
++		if (!(bit & (frame->active | frame->released)))
++			continue;
++		input_mt_slot(dev, (int)slot);
++		if (!(bit & frame->active)) {
++			input_mt_report_slot_state(dev, MT_TOOL_FINGER, false);
++			continue;
++		}
++		input_mt_report_slot_state(dev, MT_TOOL_FINGER, true);
++		input_report_abs(dev, ABS_MT_POSITION_X, point->x);
++		input_report_abs(dev, ABS_MT_POSITION_Y, point->y);
++		input_report_abs(dev, ABS_MT_TOUCH_MAJOR, point->major);
++	}
++	/* On INPUT_MT_DIRECT, the MT core emits aggregate BTN_TOUCH here. */
++	input_mt_sync_frame(dev);
++	input_sync(dev);
++	state->active = frame->active;
++}
++
++static int ft3518_input_report(struct ft3518_input *state, const __u8 *report, size_t length)
++{
++	struct ft3518_frame frame;
++	int ret;
++
++	if (!state || !state->dev)
++		return -EINVAL;
++	ret = ft3518_decode_x4(report, length, state->active, &frame);
++	if (ret == FT3518_FRAME_TOUCH)
++		ft3518_input_emit(state, &frame);
++	return ret;
++}
++
++static void ft3518_input_release_all(struct ft3518_input *state)
++{
++	struct ft3518_frame release = { 0 };
++
++	if (!state || !state->dev || !state->active)
++		return;
++	release.released = state->active;
++	ft3518_input_emit(state, &release);
++}
++
++enum {
++	FT3518_ADDRESS = 0x38,
++	FT3518_CHIP_ID_HIGH_REG = 0xa3,
++	FT3518_CHIP_ID_LOW_REG = 0x9f,
++	FT3518_CHIP_ID_HIGH = 0x54,
++	FT3518_CHIP_ID_LOW = 0x52,
++	FT3518_TOUCH_PREFIX_REG = 0x01,
++	FT3518_TOUCH_CONTINUATION_REG = 0x10,
++	FT3518_TOUCH_LAST_REG = 0x3e,
++};
++
++enum br_ft_bus_error {
++	BR_FT_BUS_OK,
++	BR_FT_TRANSFER_FAILED,
++	BR_FT_END_FAILED,
++};
++
++static int ft3518_read(struct i2c_client *client, __u8 reg, __u8 *bytes, __u16 length)
++{
++	struct i2c_msg messages[] = {
++		{ .addr = client->addr, .len = 1, .buf = &reg },
++		{ .addr = client->addr, .flags = I2C_M_RD, .len = length, .buf = bytes },
++	};
++	int ret = i2c_transfer(client->adapter, messages, 2);
++	if (ret < 0)
++		return ret;
++	return ret == 2 ? 0 : -EIO;
++}
++
++static int ft3518_i2c_identify(struct ft3518_i2c *bus, struct i2c_client *client)
++{
++	__u8 id_high, id_low;
++	int ret;
++
++	if (!bus || !client || !client->adapter || client->addr != FT3518_ADDRESS ||
++	    (client->flags & I2C_CLIENT_TEN))
++		return -EINVAL;
++	if (bus->identified)
++		return -EBUSY;
++	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C))
++		return -EOPNOTSUPP;
++
++	ret = ft3518_read(client, FT3518_CHIP_ID_HIGH_REG, &id_high, 1);
++	if (ret)
++		return ret;
++	ret = ft3518_read(client, FT3518_CHIP_ID_LOW_REG, &id_low, 1);
++	if (ret)
++		return ret;
++	if (id_high != FT3518_CHIP_ID_HIGH || id_low != FT3518_CHIP_ID_LOW)
++		return -ENODEV;
++
++	bus->identified = client;
++	return 0;
++}
++
++/* Polling may run before any IRQ. Accept only exact, full-length prefix
++ * patterns incapable of expressing an active contact or an UP record.
++ * Preserve the stock FF 00 FF idle and FF FF FF reset in the decoder.
++ * A short report's final byte has already been read when required.
++ */
++static enum br_ft_idle_form br_ft_poll_idle(const __u8 prefix[FT3518_PREFIX_BYTES])
++{
++	bool zero = prefix[0] == 0;
++	bool empty = prefix[0] != 0xff;
++	unsigned int i;
++
++	if (prefix[1])
++		return BR_FT_STANDARD;
++	for (i = REPORT_HEADER_BYTES; i < FT3518_PREFIX_BYTES; i++) {
++		zero &= prefix[i] == 0;
++		empty &= prefix[i] == 0xff;
++	}
++	if (zero)
++		return BR_FT_ZERO_PREFIX;
++	return empty ? BR_FT_EMPTY_PREFIX : BR_FT_STANDARD;
++}
++
++static int ft3518_i2c_report(const struct ft3518_i2c *bus, struct ft3518_input *input,
++			     enum br_ft_idle_form *form, enum br_ft_bus_error *bus_error)
++{
++	__u8 report[FT3518_FRAME_BYTES];
++	int ret;
++
++	if (!bus || !bus->identified || !input || !input->dev)
++		return -EINVAL;
++	ret = ft3518_read(bus->identified, FT3518_TOUCH_PREFIX_REG, report,
++			   FT3518_PREFIX_BYTES);
++	if (ret) {
++		*bus_error = BR_FT_TRANSFER_FAILED;
++		return ret;
++	}
++
++	/* Match the stock end-of-report read. FF 00 FF returns immediately.
++	 * FF FF FF always consumes 0x3e, even if the short marker is absent.
++	 * Other short prefixes consume it once before any input is emitted.
++	 * Long reports already include 0x3e in the 0x10..0x3e continuation.
++	 */
++	if (report[0] == 0xff && report[1] == 0 && report[2] == 0xff)
++		return FT3518_FRAME_IDLE;
++	if ((report[0] == 0xff && report[1] == 0xff && report[2] == 0xff) ||
++	    report[SHORT_MARKER_INDEX] == 0xff) {
++		__u8 discard;
++
++		ret = ft3518_read(bus->identified, FT3518_TOUCH_LAST_REG, &discard, 1);
++		if (ret) {
++			*bus_error = BR_FT_END_FAILED;
++			return ret;
++		}
++	}
++
++	*form = br_ft_poll_idle(report);
++	if (*form != BR_FT_STANDARD)
++		return FT3518_FRAME_IDLE;
++
++	/* Only an extended report needs the second register window. */
++	ret = ft3518_input_report(input, report, FT3518_PREFIX_BYTES);
++	if (ret != -EMSGSIZE)
++		return ret;
++
++	ret = ft3518_read(bus->identified, FT3518_TOUCH_CONTINUATION_REG,
++			   report + FT3518_PREFIX_BYTES,
++			   FT3518_FRAME_BYTES - FT3518_PREFIX_BYTES);
++	if (ret) {
++		*bus_error = BR_FT_TRANSFER_FAILED;
++		return ret;
++	}
++	return ft3518_input_report(input, report, FT3518_FRAME_BYTES);
++}
++
++static bool ft3518_node_is_at(const struct device_node *node, const char *path)
++{
++	struct device_node *expected = of_find_node_by_path(path);
++	bool matches = expected && node == expected;
++
++	of_node_put(expected);
++	return matches;
++}
++
++static int ft3518_validate_client(struct i2c_client *client)
++{
++	struct device_node *node = client->dev.of_node;
++	struct device_node *bus = client->adapter->dev.of_node;
++	struct device *controller = client->adapter->dev.parent;
++	const char *chip;
++
++	if (!node || !bus || !controller || node->parent != bus || client->addr != 0x38 ||
++	    (client->flags & I2C_CLIENT_TEN) ||
++	    !ft3518_node_is_at(node, "/soc/i2c0@11007000/Focaltech@38") ||
++	    !of_device_is_compatible(node, FT3518_PROBE_COMPATIBLE) ||
++	    !of_device_is_compatible(bus, "mediatek,mt6779-i2c") ||
++	    strcmp(dev_name(controller), "11007000.i2c0") ||
++	    strcmp(dev_driver_string(controller), "i2c-mt65xx") ||
++	    of_get_available_child_count(bus) != 1 ||
++	    of_property_read_string(node, "chip-name", &chip) || strcmp(chip, "FT3518") ||
++	    of_property_present(node, "vcc_1v8-supply") || of_property_present(node, "vdd_2v8-supply") ||
++	    of_property_present(node, "enable1v8_gpio"))
++		return -ENODEV;
++	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C) ||
++	    client->adapter->retries || client->adapter->timeout != 2 * HZ)
++		return -EOPNOTSUPP;
++	return 0;
++}
++
++static int ft3518_validate_pin(struct device_node *node, const char *property,
++			       u32 pin, u32 flags)
++{
++	struct of_phandle_args ref;
++	int status = of_parse_phandle_with_args(node, property, "#gpio-cells", 0, &ref);
++	if (status)
++		return status;
++	bool matches = ref.args_count == 2 && ref.args[0] == pin && ref.args[1] == flags &&
++		       ft3518_node_is_at(ref.np, "/soc/pinctrl@10005000");
++	of_node_put(ref.np);
++	return matches ? 0 : -ENODEV;
++}
++
++static int ft3518_request_pin(struct device *dev, const char *property, struct gpio_desc **out)
++{
++	int gpio = of_get_named_gpio(dev->of_node, property, 0);
++	if (gpio < 0)
++		return gpio;
++	int status = devm_gpio_request(dev, gpio, property);
++	if (status)
++		return status;
++	*out = gpio_to_desc(gpio);
++	if (!*out)
++		return -ENODEV;
++	int direction = gpiod_get_direction(*out);
++	if (direction < 0)
++		return direction;
++	int level = gpiod_get_raw_value_cansleep(*out);
++	if (level < 0)
++		return level;
++	return !direction && !level ? 0 : -EBUSY;
++}
++
++/* CPH2205 recovery-only driver. Appended to the reviewed x4/Type B transport. */
++#define BR_FT_POLL_MS 16
++#define BR_FT_WAIT_MS 32
++#define BR_FT_WAIT_LIMIT_MS 180000
++#define BR_FT_CHECK_MS 2000
++#define BR_FT_ERROR_MS 100
++#define BR_FT_MAX_BAD 4
++#define BR_FT_MAX_ERRORS 16
++#define BR_FT_MAX_POLLS 40000
++#define BR_FT_EXPIRE_MS 660000
++
++static atomic_t br_ft_attempted = ATOMIC_INIT(0);
++
++struct br_ft3518 {
++	struct i2c_client *client;
++	struct ft3518_i2c bus;
++	struct ft3518_input input;
++	struct gpio_desc *reset;
++	struct gpio_desc *enable;
++	struct mutex lock;
++	struct delayed_work poll;
++	struct delayed_work expire;
++	unsigned int bad;
++	unsigned int errors;
++	unsigned int idle;
++	unsigned int polls;
++	bool opened;
++	bool stopped;
++	bool first_event;
++	bool first_open;
++	bool saw_report;
++	bool waiting;
++	unsigned long wait_deadline;
++	unsigned long next_check;
++};
++
++/* Exact boot tokens, ignoring values of unrelated properties. */
++static bool br_ft_token(const char *cmd, const char *expected)
++{
++	size_t key = strcspn(expected, "=") + 1;
++	bool found = false;
++
++	while (*cmd) {
++		size_t n;
++
++		cmd += strspn(cmd, " \t\n");
++		n = strcspn(cmd, " \t\n");
++		if (n >= key && !strncmp(cmd, expected, key)) {
++			if (found || n != strlen(expected) || strncmp(cmd, expected, n))
++				return false;
++			found = true;
++		}
++		cmd += n;
++	}
++	return found;
++}
++
++static int br_ft_platform(struct i2c_client *client)
++{
++	struct device_node *node = client->dev.of_node;
++	struct device_node *pins;
++	const char *cmd;
++	u32 size[2];
++	bool correct;
++	int err = ft3518_validate_client(client);
++
++	if (err)
++		return err;
++	if (!of_chosen || of_property_read_string(of_chosen, "bootargs", &cmd) ||
++	    !br_ft_token(cmd, "cph2205.recovery=1") ||
++	    !br_ft_token(cmd, "androidboot.dtb_idx=0") ||
++	    !br_ft_token(cmd, "androidboot.dtbo_idx=9") ||
++	    !br_ft_token(cmd, "androidboot.prjname=20295"))
++		return -ENODEV;
++	if (client->adapter->nr != 0 || client->irq ||
++	    of_property_present(node, "interrupts") || of_property_present(node, "interrupts-extended") ||
++	    !of_property_present(node, "high_resolution_support") ||
++	    of_property_present(node, "high_resolution_support_x8") ||
++	    of_property_read_u32_array(node, "touchpanel,panel-coords", size, 2) ||
++	    size[0] != FT3518_X4_WIDTH || size[1] != FT3518_X4_HEIGHT ||
++	    of_property_read_u32_array(node, "touchpanel,display-coords", size, 2) ||
++	    size[0] != 1080 || size[1] != 2400 ||
++	    of_property_read_u32(node, "touchpanel,max-num-support", size) ||
++	    size[0] != FT3518_SLOT_COUNT)
++		return -ENODEV;
++	pins = of_parse_phandle(node->parent, "pinctrl-0", 0);
++	correct = ft3518_node_is_at(pins, "/soc/pinctrl@10005000/i2cmode_default");
++	of_node_put(pins);
++	if (!correct)
++		return -ENODEV;
++	err = ft3518_validate_pin(node, "reset-gpio", 58, 0);
++	return err ?: ft3518_validate_pin(node, "enable2v8_gpio", 4, 1);
++}
++
++static int br_ft_raw(struct gpio_desc *pin, int level)
++{
++	int err = gpiod_direction_output_raw(pin, level);
++	int observed;
++
++	if (err)
++		return err;
++	observed = gpiod_get_raw_value_cansleep(pin);
++	if (observed < 0)
++		return observed;
++	return observed == level ? 0 : -EIO;
++}
++
++/* Only one power-up and identification attempt per recovery boot. The
++ * original driver uses raw GPIO levels despite the flag on enable2v8_gpio.
++ * Neither supply has a controllable regulator in this device's verified DT.
++ */
++static int br_ft_power_and_identify(struct br_ft3518 *ts)
++{
++	int err = br_ft_raw(ts->reset, 0);
++
++	if (err)
++		return err;
++	msleep(1);
++	err = br_ft_raw(ts->enable, 1);
++	if (err)
++		return err;
++	msleep(10);
++	err = br_ft_raw(ts->reset, 1);
++	if (err)
++		return err;
++	msleep(200);
++	return ft3518_i2c_identify(&ts->bus, ts->client);
++}
++
++/* Caller holds lock, or has not registered the input device yet. */
++static void br_ft_halt(struct br_ft3518 *ts, enum br_ft_reason reason, int err)
++{
++	static const char * const names[] = {
++		[BR_FT_REPORT] = "report",
++		[BR_FT_POLL_LIMIT] = "poll-limit",
++		[BR_FT_DEADLINE] = "deadline",
++		[BR_FT_SHUTDOWN] = "shutdown",
++		[BR_FT_PROBE] = "probe",
++		[BR_FT_REGISTRATION] = "registration",
++	};
++	bool released;
++	int reset, rail;
++
++	if (ts->stopped)
++		return;
++	released = ts->input.active != 0;
++	ts->stopped = true;
++	ts->opened = false;
++	ft3518_input_release_all(&ts->input);
++	br_ft_note_state(BR_FT_STOP, reason, released);
++	ts->bus.identified = NULL;
++	reset = br_ft_raw(ts->reset, 0);
++	rail = br_ft_raw(ts->enable, 0);
++	dev_info(&ts->client->dev,
++		 "BR_FT3518 stop=%s errno=%d reset_restore=%d rail_restore=%d\n",
++		 names[reason], err, reset, rail);
++}
++
++/* #30 observed FF FF FF immediately after a valid contact. Do not
++ * translate the marker into a press or cut a drag at a single gap.
++ * The first marker in a burst requires a fresh chip ID after the LAST
++ * read. Keep the normal three-idle release limit, even if ID is valid.
++ * Only live contacts extend the silence budget. Expiry and total poll
++ * count are independent and cannot be extended by any input.
++ */
++static int br_ft_wait_report(struct br_ft3518 *ts, enum br_ft_idle_form *form)
++{
++	struct ft3518_i2c verified = { 0 };
++	int ret;
++
++	if (time_after_eq(jiffies, ts->wait_deadline))
++		return FT3518_FRAME_RESET;
++	if (!ts->waiting || time_after_eq(jiffies, ts->next_check)) {
++		ret = ft3518_i2c_identify(&verified, ts->client);
++		if (ret)
++			return ret;
++		if (time_after_eq(jiffies, ts->wait_deadline))
++			return FT3518_FRAME_RESET;
++		ts->next_check = jiffies + msecs_to_jiffies(BR_FT_CHECK_MS);
++		ts->waiting = true;
++		*form = BR_FT_WAIT_VERIFIED;
++	} else {
++		*form = BR_FT_WAIT_FF;
++	}
++	return FT3518_FRAME_IDLE;
++}
++
++/* All queueing is serialized with close, expiry, shutdown and remove.
++ * No coordinates, raw bytes or slot identifiers are ever logged.
++ */
++static void br_ft_poll(struct work_struct *work)
++{
++	struct br_ft3518 *ts = container_of(to_delayed_work(work), struct br_ft3518, poll);
++	enum br_ft_idle_form form = BR_FT_STANDARD;
++	unsigned int delay = BR_FT_POLL_MS;
++	enum br_ft_bus_error bus_error = BR_FT_BUS_OK;
++	bool was_active, fatal = false;
++	int ret;
++
++	mutex_lock(&ts->lock);
++	if (ts->stopped || !ts->opened)
++		goto out;
++	if (ts->polls >= BR_FT_MAX_POLLS) {
++		br_ft_halt(ts, BR_FT_POLL_LIMIT, 0);
++		goto out;
++	}
++	ts->polls++;
++	was_active = ts->input.active != 0;
++	ret = ft3518_i2c_report(&ts->bus, &ts->input, &form, &bus_error);
++	if (ret == FT3518_FRAME_RESET) {
++		ret = br_ft_wait_report(ts, &form);
++		fatal = ret != FT3518_FRAME_IDLE;
++		if (!ts->saw_report)
++			delay = BR_FT_WAIT_MS;
++	}
++	if (ret == FT3518_FRAME_TOUCH) {
++		if (ts->input.active)
++			ts->wait_deadline = jiffies + msecs_to_jiffies(BR_FT_WAIT_LIMIT_MS);
++		ts->saw_report = true;
++		ts->waiting = false;
++		ts->bad = 0;
++		ts->idle = 0;
++		if (!ts->first_event && ts->input.active) {
++			ts->first_event = true;
++			dev_info(&ts->client->dev, "BR_FT3518 first_contact=reported\n");
++		}
++	} else if (ret == FT3518_FRAME_IDLE) {
++		/* A tolerated reset must not erase a malformed-frame streak. */
++		if (form != BR_FT_WAIT_FF && form != BR_FT_WAIT_VERIFIED)
++			ts->bad = 0;
++		if (ts->input.active && ++ts->idle >= 3)
++			ft3518_input_release_all(&ts->input);
++	} else {
++		/* Invalid frame cannot move an existing contact or start a new one. */
++		ft3518_input_release_all(&ts->input);
++		ts->idle = 0;
++		if (!ts->errors)
++			dev_warn(&ts->client->dev, "BR_FT3518 first_read_error=%d\n", ret);
++		ts->errors++;
++		ts->bad++;
++		fatal = fatal || bus_error == BR_FT_END_FAILED ||
++			(ts->waiting && bus_error == BR_FT_TRANSFER_FAILED) ||
++			ret == FT3518_FRAME_RESET || ret == -ETIMEDOUT || ret == -EIO ||
++			ts->bad >= BR_FT_MAX_BAD || ts->errors >= BR_FT_MAX_ERRORS;
++		delay = BR_FT_ERROR_MS;
++	}
++	br_ft_note_poll(ret, form, was_active, ts->input.active != 0);
++	if (fatal) {
++		br_ft_halt(ts, BR_FT_REPORT, ret);
++		goto out;
++	}
++	queue_delayed_work(system_freezable_wq, &ts->poll, msecs_to_jiffies(delay));
++out:
++	mutex_unlock(&ts->lock);
++}
++
++static int br_ft_open(struct input_dev *input)
++{
++	struct br_ft3518 *ts = input_get_drvdata(input);
++	int err = 0;
++
++	mutex_lock(&ts->lock);
++	if (ts->stopped) {
++		err = -ENODEV;
++	} else {
++		ts->opened = true;
++		br_ft_note_state(BR_FT_OPENS, BR_FT_RUNNING, false);
++		if (!ts->first_open) {
++			dev_info(&ts->client->dev, "BR_FT3518 input_opened=yes\n");
++			ts->wait_deadline = jiffies + msecs_to_jiffies(BR_FT_WAIT_LIMIT_MS);
++			ts->first_open = true;
++		}
++		queue_delayed_work(system_freezable_wq, &ts->poll, 0);
++	}
++	mutex_unlock(&ts->lock);
++	return err;
++}
++
++static void br_ft_close(struct input_dev *input)
++{
++	struct br_ft3518 *ts = input_get_drvdata(input);
++
++	mutex_lock(&ts->lock);
++	ts->opened = false;
++	br_ft_note_state(BR_FT_CLOSES, BR_FT_RUNNING, ts->input.active != 0);
++	ft3518_input_release_all(&ts->input);
++	mutex_unlock(&ts->lock);
++	cancel_delayed_work_sync(&ts->poll);
++}
++
++static void br_ft_expire(struct work_struct *work)
++{
++	struct br_ft3518 *ts = container_of(to_delayed_work(work), struct br_ft3518, expire);
++
++	mutex_lock(&ts->lock);
++	br_ft_halt(ts, BR_FT_DEADLINE, 0);
++	mutex_unlock(&ts->lock);
++	cancel_delayed_work_sync(&ts->poll);
++}
++
++static void br_ft_shutdown(struct i2c_client *client)
++{
++	struct br_ft3518 *ts = i2c_get_clientdata(client);
++
++	if (!ts)
++		return;
++	mutex_lock(&ts->lock);
++	br_ft_halt(ts, BR_FT_SHUTDOWN, 0);
++	mutex_unlock(&ts->lock);
++	cancel_delayed_work_sync(&ts->expire);
++	cancel_delayed_work_sync(&ts->poll);
++}
++
++static int br_ft3518_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	struct br_ft3518 *ts;
++	struct input_dev *input;
++	int err;
++
++	err = br_ft_platform(client);
++	if (err)
++		return dev_err_probe(dev, err, "BR_FT3518 rejected=platform\n");
++	ts = devm_kzalloc(dev, sizeof(*ts), GFP_KERNEL);
++	if (!ts)
++		return -ENOMEM;
++	ts->client = client;
++	mutex_init(&ts->lock);
++	INIT_DELAYED_WORK(&ts->poll, br_ft_poll);
++	INIT_DELAYED_WORK(&ts->expire, br_ft_expire);
++
++	err = ft3518_request_pin(dev, "reset-gpio", &ts->reset);
++	if (!err)
++		err = ft3518_request_pin(dev, "enable2v8_gpio", &ts->enable);
++	if (err)
++		return dev_err_probe(dev, err, "BR_FT3518 rejected=gpio-before\n");
++
++	input = devm_input_allocate_device(dev);
++	if (!input)
++		return -ENOMEM;
++	input->name = "touchpanel";
++	input->phys = "i2c-0/0038/input0";
++	input->id.bustype = BUS_I2C;
++	input->open = br_ft_open;
++	input->close = br_ft_close;
++	input_set_drvdata(input, ts);
++	err = ft3518_input_setup(&ts->input, input);
++	if (err)
++		return dev_err_probe(dev, err, "BR_FT3518 rejected=input-setup\n");
++
++	if (atomic_xchg(&br_ft_attempted, 1))
++		return -EBUSY;
++	err = br_ft_power_and_identify(ts);
++	if (err) {
++		br_ft_halt(ts, BR_FT_PROBE, err);
++		return dev_err_probe(dev, err, "BR_FT3518 rejected=power-or-id\n");
++	}
++	dev_info(dev, "BR_FT3518 id=54:52\n");
++	i2c_set_clientdata(client, ts);
++	err = input_register_device(input);
++	if (err) {
++		i2c_set_clientdata(client, NULL);
++		br_ft_halt(ts, BR_FT_REGISTRATION, err);
++		return dev_err_probe(dev, err, "BR_FT3518 rejected=registration\n");
++	}
++	br_ft_note_state(BR_FT_REGISTERED, BR_FT_RUNNING, false);
++	queue_delayed_work(system_freezable_wq, &ts->expire, msecs_to_jiffies(BR_FT_EXPIRE_MS));
++	dev_info(dev, "BR_FT3518 registered=touchpanel type=B poll_ms=%d\n", BR_FT_POLL_MS);
++	return 0;
++}
++
++static const struct of_device_id br_ft_match[] = {
++	{ .compatible = FT3518_PROBE_COMPATIBLE },
++	{}
++};
++MODULE_DEVICE_TABLE(of, br_ft_match);
++
++static struct i2c_driver br_ft_driver = {
++	.driver = {
++		.name = "bloodrose-ft3518-touch",
++		.of_match_table = br_ft_match,
++		.probe_type = PROBE_FORCE_SYNCHRONOUS,
++		.suppress_bind_attrs = true,
++	},
++	.probe = br_ft3518_probe,
++	.remove = br_ft_shutdown,
++	.shutdown = br_ft_shutdown,
++};
++builtin_i2c_driver(br_ft_driver);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("BloodRose CPH2205 bounded FT3518 Type B recovery input");
++

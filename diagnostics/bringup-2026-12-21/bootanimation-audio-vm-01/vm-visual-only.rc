@@ -1,0 +1,3 @@
+# Diagnostic for the full-product VM. Its Android /data lives in guest RAM.
+on early-init && property:ro.boot.hardware=bloodrose_virt
+    setprop persist.sys.bootanim.play_sound false

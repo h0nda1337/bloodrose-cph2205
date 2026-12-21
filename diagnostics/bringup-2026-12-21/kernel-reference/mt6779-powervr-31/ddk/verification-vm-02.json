@@ -1,0 +1,64 @@
+{
+  "target": "virt ARM64 no GPU",
+  "driver": "1.13@5776728",
+  "first_attempt": {
+    "console": "fbb67cff91cd0e09aba1efd123c90d56c8eabb638b7c2ecbc9e9c5bae2f9d61c",
+    "module": "0ca802db62b21f99ed7dd86e9009c5561a2e18f269c32e6ea2f883d95f3f654f",
+    "failure": "OSAllocMem+0x16c in DIInit"
+  },
+  "fix": "kmalloc_size_roundup(size + stats_padding) on both tracked allocations",
+  "boots": [
+    {
+      "run": "vm-ddk-02",
+      "label": "probe-02",
+      "kernel": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e",
+      "module": "b8765fc6a72a2d752264244a07816a5aeb7592f7b4e9d2f0f0d51c4f05236c0a",
+      "version": "1.13@5776728",
+      "vm_init": "58201dec130d698a8e8e286ce202fe68b76b7b38086346a18e4c0b78cae793b4",
+      "console": "edfee0b60ca052a87f054a6c6b0b8765eac4610e822256fd7edc0e9089e14103",
+      "returncode": 0,
+      "missed": [],
+      "faults": [],
+      "hardware": false,
+      "firmware_started": false,
+      "verified": true,
+      "memory": "1536M",
+      "cores": "4"
+    },
+    {
+      "run": "vm-ddk-02small",
+      "label": "probe-02",
+      "memory": "768M",
+      "cores": "2",
+      "kernel": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e",
+      "module": "b8765fc6a72a2d752264244a07816a5aeb7592f7b4e9d2f0f0d51c4f05236c0a",
+      "version": "1.13@5776728",
+      "vm_init": "58201dec130d698a8e8e286ce202fe68b76b7b38086346a18e4c0b78cae793b4",
+      "console": "d59904e0ad44d909268fc3d0e95d18b35beb8566c45365af567113efd0b613b9",
+      "returncode": 0,
+      "missed": [],
+      "faults": [],
+      "hardware": false,
+      "firmware_started": false,
+      "verified": true
+    },
+    {
+      "run": "vm-ddk-02wide",
+      "label": "probe-02",
+      "memory": "4096M",
+      "cores": "8",
+      "kernel": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e",
+      "module": "b8765fc6a72a2d752264244a07816a5aeb7592f7b4e9d2f0f0d51c4f05236c0a",
+      "version": "1.13@5776728",
+      "vm_init": "58201dec130d698a8e8e286ce202fe68b76b7b38086346a18e4c0b78cae793b4",
+      "console": "3aadc14fe3759cd9c7d6ccfd087a56b9bd00a00ab6a60873cff9d544ccc0689c",
+      "returncode": 0,
+      "missed": [],
+      "faults": [],
+      "hardware": false,
+      "firmware_started": false,
+      "verified": true
+    }
+  ],
+  "hardware": false
+}

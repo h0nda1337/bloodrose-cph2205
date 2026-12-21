@@ -1,0 +1,49 @@
+{
+  "kernel": 31,
+  "arch": "arm64",
+  "upstream": "https://android.googlesource.com/kernel/common",
+  "commit": "ebbf6177d5ae521e9902af2816ef56ff366bccfa",
+  "intermediate_tree": "33cfe67a37fee98da211a6e4c0ee45464ffdd37a",
+  "composed_source_tree": "456517fb687353d0417ad39808d91cf3f94e6f9b",
+  "series": [
+    "0001-ack-to-base.patch",
+    "0002-screen-i2c-input.patch"
+  ],
+  "config": "cph2205-31.config",
+  "sha256": {
+    "0001-ack-to-base.patch": "784b453a232294caffe34fbda097eef20f3137d624e436e6530d8b0f9919fe87",
+    "0002-screen-i2c-input.patch": "f61510d163b65d6458a03feb7aa958e9a1ea12c3acb7c2c3f01b92182a2b99e9",
+    "cph2205-31.config": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10"
+  },
+  "source_files": {
+    "drivers/gpu/drm/tiny/simpledrm.c": {
+      "sha256": "f5f62ac2938cb113eb3dcb5e5a76b396fb0326fb390750a0dabecdac446721f3",
+      "bytes": 66186
+    },
+    "drivers/input/evdev.c": {
+      "sha256": "7e692c94c88b02acf67082485a97568d237f5487c17598de45ca4749fac67406",
+      "bytes": 35204
+    },
+    "drivers/input/touchscreen/ft3518_touch.c": {
+      "sha256": "f43f133a90a56992521767e8002ee45808c345b897297ace1aa7295dbd1648d7",
+      "bytes": 26454
+    },
+    "drivers/input/touchscreen/Makefile": {
+      "sha256": "5e8c490341d8c380ce0d62c94f4164d6462bcfe3aa04458ee374a1e3699dad3d",
+      "bytes": 5892
+    },
+    "drivers/i2c/busses/i2c-mt65xx.c": {
+      "sha256": "9e5e81a944c98f27c5f86f3a39550a95f3c472d5a8ab2418eb19493e4cb88425",
+      "bytes": 62780
+    }
+  },
+  "reference_image": {
+    "sha256": "7afdddeff0f14502d0bbde72d0d69a5df169c50d44535ff62506b27f9a76ab1e",
+    "bytes": 34720256
+  },
+  "image_included": false,
+  "recompiled_for_publication": false,
+  "patch_replay_verified": true,
+  "byte_identical_rebuild_claimed": false,
+  "version": "6.6.89-cph2205-lab-gebbf6177d5ae-dirty"
+}

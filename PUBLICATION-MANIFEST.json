@@ -76,16 +76,16 @@
     },
     {
       "path": "NOTICE.md",
-      "bytes": 1209,
-      "sha256": "3ec4efa0e16d9a4647f2fbd3b8f1aa8980cd6e97400671220d4fd662c91edb89",
-      "git_blob_sha1": "4ac93e361c9f81bc4145874c04da59e51fe32943",
+      "bytes": 1790,
+      "sha256": "12eb81295d96d8623c5354ff48ae023faf942ec0b458b97134298a5126b8ec82",
+      "git_blob_sha1": "7024e5bf7138eb8d52794521e271457c148fe0a8",
       "mode": "100644"
     },
     {
       "path": "README.md",
-      "bytes": 6050,
-      "sha256": "be8b52ad4964136a372c18d63b3c2423a50d375b9ba97e9f897593d48dc76035",
-      "git_blob_sha1": "d203540b4bf2b8e563ad3c64213b7460e47d2e70",
+      "bytes": 4418,
+      "sha256": "ae5d1357ccf0168b39ed7c219515b285bdd8b6b3a172946e3e40abf344cc07fe",
+      "git_blob_sha1": "f32d5743b03be467e8e7fcb96d9706f736023811",
       "mode": "100644"
     },
     {
@@ -537,6 +537,3737 @@
       "mode": "100644"
     },
     {
+      "path": "diagnostics/bringup-2026-12-21/README.md",
+      "bytes": 3043,
+      "sha256": "3d40ad76bc340a8e2b3cded87f7cecbb904e6d7095f2293e5791f77acdd41ec2",
+      "git_blob_sha1": "0a2b9d35d0d175eb41cbdf5b386ef7c3ab2f384b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/audit_labels.py",
+      "bytes": 1881,
+      "sha256": "69a2b8f1bdcaf67eddbcfa7e1e554d043de7745bcc78cd5ff667d7047609a7e2",
+      "git_blob_sha1": "1a4002f2c974a7780ebc5a77d126f1752958c2b3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/build_cpu.py",
+      "bytes": 4697,
+      "sha256": "9e63898d4e23e671a6e243ac2d1c9f5746a9b89410a9ae6d24ab33ee0895bd6f",
+      "git_blob_sha1": "aed2e9fa12adb8397f7c6d76d5b77db281b053c2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/compare_cpu.py",
+      "bytes": 5689,
+      "sha256": "3a0e4d855a6f7e76876bfd12038120587cd81959d51cd0a9125714b9fcb68e09",
+      "git_blob_sha1": "1dad42bf9d7eced15f603e95c5b5b48b1c94a8ec",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/intro.py",
+      "bytes": 2536,
+      "sha256": "a9230ce381515fdb02d1e199302d6d401c735a09fe257ca27630ad19f10da9de",
+      "git_blob_sha1": "b23d27af7ee3b9ad50940af73f4de35f974bc3b3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/observe-vm.rc",
+      "bytes": 992,
+      "sha256": "8e26a0220a26cbc6a8e2ca74f271642e504034d85519aaafce3467440d9a9141",
+      "git_blob_sha1": "8b4e7efeff7472d1fca23825466381b91cfff779",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/prepare_vm.py",
+      "bytes": 3401,
+      "sha256": "ba25ca563beb12d434ea6ee12deb4cdad8d531d53eee21f1c4b1ae734d52d3a5",
+      "git_blob_sha1": "fd1e1c76bddff16c6e5c296fd4648857bd302d53",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/profiles.py",
+      "bytes": 7068,
+      "sha256": "22893dae9a6cf80b0d2a0451f0c6e65b6e03f11cf2d720813ea374f1288a9ec5",
+      "git_blob_sha1": "073f85b739f894ca7602c16e036a1643a8482c7a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/rehearse.py",
+      "bytes": 4279,
+      "sha256": "b291c2d02fb3acd5ae51213e4f93f279a5218245608f5d1a3642c1d25847680c",
+      "git_blob_sha1": "3ed41f22bd87538616c9aa916102d5ba3e08f800",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/test_compare_cpu.py",
+      "bytes": 3776,
+      "sha256": "7606e1100f3c1844e13e6cc991d51a93d5a353cdf740c5b0df02cec143be7d81",
+      "git_blob_sha1": "8de919fdb54e0bb0935c7c5398a69749fc5b14f2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/test_membership.py",
+      "bytes": 1893,
+      "sha256": "9e841b0c67e5472f2d8c8f11353b86aaa8d54a681c4a616a31412f9d28279fc4",
+      "git_blob_sha1": "eaccb1942c1c205b54a50e932e4e2ab539bc9660",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/android-cpu-groups-01/verify_vm.py",
+      "bytes": 7658,
+      "sha256": "566faf331a74a19a8f43a38b4ec22ecb312aa9d451e58acaf6b6608e9e721d0e",
+      "git_blob_sha1": "e5f9427cf1184f021dab5ad091abed1b96335084",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-audio-vm-01/verify_audio.py",
+      "bytes": 8439,
+      "sha256": "c7205342ad7c8dcd541bd6abb3683d545a785d9da013bc93ec0fe2b320d5feff",
+      "git_blob_sha1": "d167a0e48e5e99749533dac7562897afa5a1d78f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-audio-vm-01/vm-visual-only.rc",
+      "bytes": 184,
+      "sha256": "6e77bd1cc5af1ce87fe0929c79e151e49c721161e65be042dcc043ce76b511ee",
+      "git_blob_sha1": "79f4d6575f4533e9422b36da93dbf0d21d8c0d67",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-buffer-return-vm-01/compare.py",
+      "bytes": 3853,
+      "sha256": "f175ace7b1039b03c8ad59a894366e3f40ae900bdfbc310c69613a4259b94904",
+      "git_blob_sha1": "99137490e26851ad9ffe4ca7c000fd5c07739e91",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-buffer-return-vm-01/observer.h",
+      "bytes": 1624,
+      "sha256": "0b328e6732fe2f8f2ebbdd60ed1aea017f88a16f6132f7c37505015ab0ab2d1d",
+      "git_blob_sha1": "e49b2495cbea71b428cdf8d1ed308e62f6a68562",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-buffer-return-vm-01/parcel_events.py",
+      "bytes": 3415,
+      "sha256": "bf1ce936b0f9ad091d23b3484f34b14e5402cac5b7b4495685bb670ddceff481",
+      "git_blob_sha1": "57fcb95c5f134d69907d09dd50f6b0a74631ae69",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-buffer-return-vm-01/parcel_report.py",
+      "bytes": 1773,
+      "sha256": "a1c40cf36b6a91f8fb07e5ff65d9220322afe5caa7d3ce68da19dbd89cbd32d7",
+      "git_blob_sha1": "426082708b5dd211dd09d97c3f31c4af69463a51",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-buffer-return-vm-01/prepare.py",
+      "bytes": 9353,
+      "sha256": "052be32f0428d388b95d76a209ae0014f9475b766f98857b1deb90e45741ff2b",
+      "git_blob_sha1": "64a636f1d7a076e4c8317495dbb588fd66105a37",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-buffer-return-vm-01/run_long.py",
+      "bytes": 3267,
+      "sha256": "c84b86f35af365ec09dc08950184f4dc670cdfce3fc1be0e057e71c92cac7e2a",
+      "git_blob_sha1": "a7029703e54cd6451ec62c478343655dd70ad58f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-buffer-return-vm-01/summarize.py",
+      "bytes": 5219,
+      "sha256": "6619ea98661551eef3c8c3accd691e0f921a7ccf19f90f9773a3766fa518ec40",
+      "git_blob_sha1": "f5ab68a51d15c462df2194df155e712488317235",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-callback-abi-01/build_private_overlay.py",
+      "bytes": 3859,
+      "sha256": "4bba10f629976c3b7b19f448f63ad7f67fc22b9762ea404dc1684ae0bf9cddf9",
+      "git_blob_sha1": "6d291273a111ecff6c9ff136d2dfff3793884493",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-callback-abi-01/build_writer.py",
+      "bytes": 4492,
+      "sha256": "9bf4d827b67ed6d19b8e572fce16e62e6bdd48f1ea76986b827d9b66df08c77d",
+      "git_blob_sha1": "14db5a169ed8e3a73f3a104dadb694a5f4d1cd71",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-callback-abi-01/inspect_local.py",
+      "bytes": 2365,
+      "sha256": "6c99a4cbb2471ce14be64e91bf6ca334e5eb6983454af57bc8611328be0bff1b",
+      "git_blob_sha1": "581f4f209e1a7318a28ec1128f9e81a492a47136",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-callback-abi-01/test_wire.py",
+      "bytes": 6525,
+      "sha256": "7bb0f741a781f591cc46a293c17d3bda10df55ec59d68a7c48338a5a6f0cd556",
+      "git_blob_sha1": "f80a4e266f9afd4ce283da0095f5de1d369b3e61",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/android.c",
+      "bytes": 1589,
+      "sha256": "9a4fa3593c8eb2ba0d11be0ac4311488485db610c00364d116d8b2fd4471dcf0",
+      "git_blob_sha1": "2ad594ef2b72f9e2799afd23fa301ec6a35b4294",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/build.py",
+      "bytes": 3358,
+      "sha256": "68460884230bf6a7c4826bdbdf626319fca6ca81ca96c3bdaa152b9147ccd89c",
+      "git_blob_sha1": "6b54a22af24ca4c7b75657e8eb5343a32a48122a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/build_native.py",
+      "bytes": 3920,
+      "sha256": "4b275e3a89ad72d78f007de324323f75ae2fd66c022103f517a7c963ee110d1c",
+      "git_blob_sha1": "673a19f4470a68b05beb66dcc460eb72484f5a89",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/compare.py",
+      "bytes": 5478,
+      "sha256": "bf022d25812379e7ae0ab5956ca62aa0297f207d76d96785cad9ae8686db6af7",
+      "git_blob_sha1": "b1c4de486683077cf3c6d8c76e99724d79765642",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device-01/surface.cpp",
+      "bytes": 4886,
+      "sha256": "5713bf6d14edaadfebb18b0fe655e505774d188e0c8ca123162a72d89e347000",
+      "git_blob_sha1": "43867f80234f94ccaf247eaf68a18ea34a3d8b18",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device-check/check_player.py",
+      "bytes": 11981,
+      "sha256": "1f7355f57c64a0d8e0e163f09fecfaea54ce988d709f62ecfee57cb9be4260d7",
+      "git_blob_sha1": "606dc5cd12b234711564d0df857da72ace30aa8c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device-check/segments.py",
+      "bytes": 5316,
+      "sha256": "87d76238be43096f28bbca80e85c73825ff2b60fc33deeb11246d39fef8755f1",
+      "git_blob_sha1": "35202bfcd9892b4ddb39c84f558d38f2937bc2d1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device-check/startup.py",
+      "bytes": 3054,
+      "sha256": "dd5104839eacf91386ff9bf2602939e3ec6397abd77af19c18f983d2042860bf",
+      "git_blob_sha1": "d6e238480287b78617e18c263134a787da2c84f6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device-check/test_check_player.py",
+      "bytes": 7820,
+      "sha256": "7688c097c159d71eb6800f3cf6ce3fa5d197d9315d5dff75c2f3acc02c3f4849",
+      "git_blob_sha1": "6c2803577ade360a29fe7f32a6ff868839aacda6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device-overlay/build_device_overlay.py",
+      "bytes": 11192,
+      "sha256": "8f35bd58b87c378ba8797c6db57f3caa34ccb20a5f70e4a44373876c9f1b7c20",
+      "git_blob_sha1": "5359aa5dd6924843efb91a799c4bdea189979f18",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device-overlay/test_device_overlay.py",
+      "bytes": 4802,
+      "sha256": "1a00da604ed9df60a63ec8045df003357d12fae2468f55a7307586307ff48c58",
+      "git_blob_sha1": "75a7afb8ff9c7e4e1ba7cc5bf0f1d38aaeb1c218",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device_build.py",
+      "bytes": 6320,
+      "sha256": "2fc502a497fa10c13b99d4db9c6c43688cd267843eb800ddd4ede4d6c09bc9ac",
+      "git_blob_sha1": "93457b490a1a98a96596ee3f840f7f1f192dcb70",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/device_launcher.py",
+      "bytes": 6433,
+      "sha256": "067a628d708357d3a6b8ac9720fecc16ddb5eeedadbe73c67645c550f20e41c7",
+      "git_blob_sha1": "ee5fce6f1f71e30b404dfbce86a47abb1463561e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/fast-verify/guest_fast.py",
+      "bytes": 4620,
+      "sha256": "e4f4ad86be5ed85a46a879d9410791c141ee51df068dd8319f3c2253de41323a",
+      "git_blob_sha1": "bfb0d34cb57255f3e2e129cf2dbade116a601ba2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/fast-verify/overlay/build_fast.py",
+      "bytes": 13209,
+      "sha256": "608e3184fb7671f7bf002b0702ea6c0b5b79f62c450e4da50f8951846723fe7c",
+      "git_blob_sha1": "c687e4b6294c11537bb935523464a90d7fed346c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/fast-verify/overlay/test_fast.py",
+      "bytes": 4538,
+      "sha256": "5a49000066284180cf90c152fa429d83e7e4521de1dafe7d08924edc0781380c",
+      "git_blob_sha1": "cdec9740848d02c992b17495e137212154f6b0ce",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/fast-verify/sha256_libcrypto.h",
+      "bytes": 800,
+      "sha256": "766cc52b76e37d37b67a9a2b51fa23ea42121d161d44bdd87feb663615d9fc81",
+      "git_blob_sha1": "caa3d250ed32561b87cc44bd3b858929a28c2af0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/fast-verify/start_times.py",
+      "bytes": 4873,
+      "sha256": "b6dd30b533a65a5ad779008a3d7260d5b37367416fc4114f8cb434d776686920",
+      "git_blob_sha1": "3a45377fb4405511d10d8df19bb04c55625194d5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/fast-verify/test_faults.c",
+      "bytes": 2145,
+      "sha256": "36c1205b6c65bd788b166625c1b125e59a3e537b0ba915153eaf056abaa67192",
+      "git_blob_sha1": "52e8e2e1a63d725ad55068d73ccf57819525c607",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/fast-verify/verify.py",
+      "bytes": 12969,
+      "sha256": "7de97bc1eadaa03ccb6f4d554117c22a8aeb099a589d64eea72a18e08fee71ea",
+      "git_blob_sha1": "59474e0882d8075c43fadfd99c899fd16612bd75",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/first_updates.py",
+      "bytes": 2418,
+      "sha256": "3b9b424bf055e947ba3c3fe2516096ab6593a7cd3cd24b835ec5a303216ae760",
+      "git_blob_sha1": "a583d75f6b20b8b6b5f654755caa83acf586c7a3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/guest-check/test_verify_cpu.py",
+      "bytes": 6380,
+      "sha256": "e3b2b119c6a8f9199babab7037d523ed22a7e4f55b4386d7896001c133fa4c3c",
+      "git_blob_sha1": "7ec421afd05c0a0e0773f5a71388a034ce3b8331",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/guest-check/verify_cpu.py",
+      "bytes": 9067,
+      "sha256": "799b1f58d81d73c761974eae06249b34a6d3de2649b381a5d2405265facf7183",
+      "git_blob_sha1": "76ad4b70d102b4e78da4b231f89bc03bd9a88fe3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/guest.py",
+      "bytes": 9241,
+      "sha256": "be76929bd309a5d426a2aa2754ef2785d4dad5e4403db3c1c0ce6f9c71bb69a7",
+      "git_blob_sha1": "0ef8b8dddb45662e4370638aa416c0aec26d78bc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/overlay/build_overlay.py",
+      "bytes": 13256,
+      "sha256": "4d29fa399cc88adffb5ed8b7b4ce59460ad1bea0d5d18fd1c0293b1eb7fa1744",
+      "git_blob_sha1": "bc9e942e8c9f7f15e16736896569f5a766eb90b5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/overlay/test_overlay.py",
+      "bytes": 4445,
+      "sha256": "553e3bcb75f7e7b47e0f815d9dba4b27f35657b6ea1e53ac3117823403435e3e",
+      "git_blob_sha1": "2acd492f377134941e58718e2ac62ba83733f0ae",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/packed-check/check_pack.py",
+      "bytes": 11558,
+      "sha256": "0b48f798784fe0a25be65bbcdf8ccc5e544640005efe00ab425b130fe6a3c78c",
+      "git_blob_sha1": "32dcdfa580810541536f5ab718aa7e2b8d74787f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/packed-check/test_pack.py",
+      "bytes": 8846,
+      "sha256": "9790156695b8824b6c120e5075e94c27592d2020774587a6ec63aad0968958b8",
+      "git_blob_sha1": "d96a42c60b1779f1d0f372d88885a965d6e34210",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/packed_launcher.py",
+      "bytes": 8844,
+      "sha256": "7b4070898a3618f6278101aa188363325a94ae8532431029c735bc77a9825d1a",
+      "git_blob_sha1": "589c557d6e6ba550bc4f602b5053b9889ac92993",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/pipeline.c",
+      "bytes": 5678,
+      "sha256": "cc6ae2bdade7b8a1f431874d62f21f6de437ba49321b183d36a87a4f36aad76a",
+      "git_blob_sha1": "c4a94f16c8713dd349a1c6af0541bec8bfe9eb77",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/pipeline.h",
+      "bytes": 1135,
+      "sha256": "1eb23f94a914969dcfff3998fc232d1c5079644dd2b986c1f7de5a72c2e2915c",
+      "git_blob_sha1": "fab0ef5874c28493df2adb9cd8ba09d7674d54c2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/rehearse_device.py",
+      "bytes": 4748,
+      "sha256": "768c10dab2fe89c2412439586002d5b3c14521f6e1c17c6a2deeec1251be77ba",
+      "git_blob_sha1": "262a0dfca5c6cfcc47cf3df520d65d6275ba4e67",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/rehearse_pack.py",
+      "bytes": 4995,
+      "sha256": "2480a3bf9587fdfbb2c57e92c6a79e21bd80947aa66f614fa2137796dd0ca667",
+      "git_blob_sha1": "1eb133801d79946a1f52fd35d35e8d6d3476bfa7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/source-movie/check_movie.py",
+      "bytes": 4375,
+      "sha256": "4cfd5a1e2ab561e7019d251be5a4b90a98506603dab72c6d56e4dc5b97e47e94",
+      "git_blob_sha1": "0135c487fadbae9e80f5f1e5b76c23850d51c9ba",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/source-movie/generate.py",
+      "bytes": 4114,
+      "sha256": "5712df45290f870fbdd6180daed18feac6d9a65be178779560703314b7834c29",
+      "git_blob_sha1": "79d2a80da23ef8323b130f1098c503401d6d05ec",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/source-movie/movie.c",
+      "bytes": 1516,
+      "sha256": "857ef46945b66108c91ae9d332956bf441ab903e374c1aaa4b11462f9280b0e6",
+      "git_blob_sha1": "a46be9131ceed2dfad5ed29451b122c3699d0650",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/source-movie/movie.h",
+      "bytes": 892,
+      "sha256": "97ffcff3ad8162ca944c3822e67a67f852001d67d81be17394738b690e78f055",
+      "git_blob_sha1": "ae52ce2253647ba2ada1a78ab4a86440fd11f287",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/source-movie/movie_sha.inc",
+      "bytes": 2872,
+      "sha256": "45ebc2b6496e6f563a77e6c0c6ba383c803020052a2ef7185ccfa08300a1e5b8",
+      "git_blob_sha1": "e55377449525195bfa27208a06305254afd44bc4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/source-movie/movie_table.inc",
+      "bytes": 3439,
+      "sha256": "bf674174dd00ad7170741a92f32b0bfa4ff38e53bc4a59f06903b32560ef95d8",
+      "git_blob_sha1": "cb25119a46fa0ed3036d1ff177eacb7c385c8e7f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/source-movie/test_movie.c",
+      "bytes": 2988,
+      "sha256": "11ec5b878f2a51d84f4fdad512c2d808f115e59dfc07ace33d1edc15b55560b7",
+      "git_blob_sha1": "10649f809556d54440b46dc7337c7dcbdb878a84",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/surface.cpp",
+      "bytes": 4776,
+      "sha256": "5e5649f239b8c3876c2f90074d6694c6f05bec6f6db3c228cc9dfabd2f6693fb",
+      "git_blob_sha1": "0bcc0fba6a74425bdc0bff236333b05f34907896",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/test_compare.py",
+      "bytes": 1181,
+      "sha256": "fca039eead1bca353f027b20f891e731aa4ad734a8e7579527cfc6402569c2a4",
+      "git_blob_sha1": "688475d8b8334dfce262cce128dff21b0117c861",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/test_queue.c",
+      "bytes": 3383,
+      "sha256": "f93fe61bced9a182119c0e1c3b16b3b890d7e10b9f8798c0bea4473e138eb96c",
+      "git_blob_sha1": "2ec294c3f7b8758e15f7c2e2a76df12870057b38",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/verify.py",
+      "bytes": 7611,
+      "sha256": "16bbcd6fbe935f630dd273e343925e8aa6d89352364c2734ed1b51516e586e4c",
+      "git_blob_sha1": "0ea22387f9dc7a5fd6fdc02c5f3c0acf6ac7bc47",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/window/center.c",
+      "bytes": 1529,
+      "sha256": "457b18d4c4848ac0a97c9a88f2ba1330d3be499a77983b1ca92e757c4586953a",
+      "git_blob_sha1": "eabfea306e146bcdf2c4179b0dd8ee9843c35afa",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/window/check_window.py",
+      "bytes": 6558,
+      "sha256": "cfd51640982df44a96f090c6da0b13e255a86b74b066d685c6bfd2edaade0daa",
+      "git_blob_sha1": "9176325ddd0e269dbb2b6139201958c26d7791d2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/window/test_window.c",
+      "bytes": 7328,
+      "sha256": "5fabb7212db1fb8a295585e0385de3901b8fa9b49f3a8e249434fa70e3860984",
+      "git_blob_sha1": "6a2082b10ca5efdef4f242df9856c8dde14dcd3c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/window/test_window_api.h",
+      "bytes": 1523,
+      "sha256": "06cb740a0c70cbe41d305dc12501f23cc24abde17dcb19873fd3cd927cd4df9c",
+      "git_blob_sha1": "9428deadf93a8ed6912bdbd7a2c435a58df1fcfb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/window/window.c",
+      "bytes": 2933,
+      "sha256": "91d8202494d9060eb25a3b103f229056dfbde4da8a8ed4fa7bd5dfe40285e233",
+      "git_blob_sha1": "7996eea58a172a31ef1f5b207dff5db1b9755549",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-cpu-pipeline-01/window/window.h",
+      "bytes": 970,
+      "sha256": "30e094b306e400d41922542abea5297d2c8310aa97a08d77d6a78de0a1b4fe68",
+      "git_blob_sha1": "0531e9327bde029cbbf05ca00e63d530fe1e414a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-decode-01/benchmark.py",
+      "bytes": 5062,
+      "sha256": "c1ba4d3174b568025c3c96c06dd8a24c3cbf8c7042e5d71bdce051390c670e6c",
+      "git_blob_sha1": "e29d93e750de166b1dae48b1b4d5370350356ed1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-decode-01/build_early.py",
+      "bytes": 4752,
+      "sha256": "fc5068eea9a9031d70a3a665e2093625534210ff06a0867c0dc1b00dbd254237",
+      "git_blob_sha1": "4413c9b0105270841b3fa55e75f752802fe79a1a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-decode-01/rehearse_early.py",
+      "bytes": 7874,
+      "sha256": "ec78bd0cc39b9609b493199b51dcc3449bb9c381c000eca9eea4a05faeee29ba",
+      "git_blob_sha1": "9237e63e69ed4f2ec8fb44bf2a60b4dab4d399bf",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-decode-01/repack.py",
+      "bytes": 9806,
+      "sha256": "c068b82db0791b5f73db041254f791ac6c80371e2f94e9f2e4f4954e4097dbb9",
+      "git_blob_sha1": "5feda03df534153f7a162f0cd709ee6f0415deb0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-media-01/build.py",
+      "bytes": 5345,
+      "sha256": "06cc9e8f290e16da49d434d3609113fc9d86b26a7eb0279c4ed55309c657b167",
+      "git_blob_sha1": "33b21f1262bd2732f3a4d986eaaf389cc91c1418",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-media-01/cost_graphics.py",
+      "bytes": 1448,
+      "sha256": "79a77e506a0718d67f3f95d7ad137cac3c7ce91468ab5be4067a29bb583a3fc5",
+      "git_blob_sha1": "7a16a2a9bbcf77784e0b9bfafa35f7d087cef6c1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-media-01/frame_times.py",
+      "bytes": 4828,
+      "sha256": "d56325b3ff2ff0d03a620bd428074891216e8ded9c87ee0db8e6757e20aaec2b",
+      "git_blob_sha1": "107cafa3cfe8e55b5ca31456f6e1bfc163183693",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-media-01/startup.py",
+      "bytes": 4519,
+      "sha256": "2331eae4cf509be21147f6fa53f9c25f79d2ad48008cdc365ab2ec1872ecdf49",
+      "git_blob_sha1": "38eea1421a8f26e21272662185954d80ff861326",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-early-media-01/test_frame_times.py",
+      "bytes": 1671,
+      "sha256": "0aa1da3d28cde748d6fc6af28332e6dfd2d4a26bfed96417454e44bdce0b1cc7",
+      "git_blob_sha1": "fc5c02332d85a45819d8427de24220182a6ed0d6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-texture-study-01/audit_donor.py",
+      "bytes": 9108,
+      "sha256": "52730eb5b410f78adfa65afda7f469a7e91a5ffe790fd855d3697f98b83ba38d",
+      "git_blob_sha1": "5b323ea6917443d8f39ab45000e8e349236146b4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-texture-study-01/prepare_timing.py",
+      "bytes": 5279,
+      "sha256": "bd7fb80b3e6b85fa4ce3368fbcd11dd69b80757a8e64ae39af2ed8928c547b4d",
+      "git_blob_sha1": "3a3ca521b8eec2747bf8d803a08e1f178e2cc2eb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-texture-study-01/read_timing.py",
+      "bytes": 4503,
+      "sha256": "36bc17d7b2cbdb601d903ad17e7d974bd8a597b669103915f88eeca455136cd8",
+      "git_blob_sha1": "9cec62b2e8ce0c4a3a7f86ff94e70267de4cfae1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-texture-study-01/test_timing.py",
+      "bytes": 2428,
+      "sha256": "097d467bd93309e3ccd089216c94db002192a5c0660dd9ca3ae2f3196e82c265",
+      "git_blob_sha1": "02753a64546d7b821d70dd646eea293c9df9f5df",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-texture-study-01/verify_timing.py",
+      "bytes": 3928,
+      "sha256": "63f6507d5ffcbd2443eb213dcdf91c8076d02eac1533421000aa89f33a6adc70",
+      "git_blob_sha1": "8ec0a3afb458ddf961f20d7c700d81542b37b208",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/bootanimation-texture-study-01/vm-timing.rc",
+      "bytes": 174,
+      "sha256": "9fe74533a4a2bd2ac48f53a9422655b33bc4d2f761235ebb3d096baca37b6b0e",
+      "git_blob_sha1": "36cd23a42ff9c52c3dba98a64557f80052da55bd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/brightness-donor-rro-01/inspect_overlay.py",
+      "bytes": 9535,
+      "sha256": "6f481b0e8f5f3bf3060b8d03fc2e0a988aaab2c231a30e53d6a2368bd4224dfa",
+      "git_blob_sha1": "2359247ea2df7c5c65e32d65d6104f4331c0c4ed",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/brightness-donor-rro-01/scan.py",
+      "bytes": 2803,
+      "sha256": "20358fa607869b57d466e75b581c4713a110582b98282c769631648e1981f4d5",
+      "git_blob_sha1": "0792a9ba9365db6d8c9c7e997d4200356a0a026f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/capture.py",
+      "bytes": 9020,
+      "sha256": "8f03f45782cef70d90a4e863ee8274be406bd28fdebc2aec9a32c2b68af49093",
+      "git_blob_sha1": "53765f558871bfc6b809815be69f89c22f564acd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/check_access.py",
+      "bytes": 3612,
+      "sha256": "d8ffdd17068de192136c6cd0b51ca2092753267ded354eaaf21e3b0afafc93b7",
+      "git_blob_sha1": "d2ff09162a6718c3536d0e9a2e7a495d927ad968",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/check_object.py",
+      "bytes": 2491,
+      "sha256": "64a0db4694f703cfd561836756e23ca62f2359451baa5216f371463f74c6fe7d",
+      "git_blob_sha1": "ffbe84f1dae01e12970cdc068fd61f48ce71f7ef",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/compare.py",
+      "bytes": 2429,
+      "sha256": "ba2d8df3dc47ebe3ebe7ca576ace2eb54599629352d91e67b059dedc4e91287e",
+      "git_blob_sha1": "5df682a8ee0f77d4e464694f0eacc5f1672da716",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/driver.h",
+      "bytes": 2468,
+      "sha256": "92d02d43a38cd7aef22e919f0f94a953b2f38c2b663df597a8b572422f598c47",
+      "git_blob_sha1": "dcf4ac89534d7b10a394ab728c94d472f978a50a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/graphics.py",
+      "bytes": 4897,
+      "sha256": "d18fde712f3c0df072dd52b0bd898682c7cd8b5d659b61967f384b9079ef9a4c",
+      "git_blob_sha1": "9472573f8165dc0b3f74a4d9bf41b5e985ad9b54",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/launcher.py",
+      "bytes": 5505,
+      "sha256": "c4a9eb7c437e05143a575ca5779a533f45c479578d25d6a95133d4a75ba8dd2d",
+      "git_blob_sha1": "2206f81d0827185aaee89e70c5cfa96cf1752130",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/observer.h",
+      "bytes": 6622,
+      "sha256": "195e40cfcb4555567a920c67fff592547027b4e40df73d14348c79b2c2bdac88",
+      "git_blob_sha1": "cd482b330326b2bf3a86ad7b750204686ba5319e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/package_pair.py",
+      "bytes": 8427,
+      "sha256": "f9c38ee87ea5df2c04af1e710962f861b73ef73fff6ba5a966b8e42f0f0a0de9",
+      "git_blob_sha1": "6b6e1852f9361efe9fca81b3485970c0b1399cd3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/policy.py",
+      "bytes": 3721,
+      "sha256": "dde26cb4bd999993dc931888ebab755b7e92bf6c3662c71d8459952262c56d4c",
+      "git_blob_sha1": "8991a074940d372458ef48a90e08c455e2120c8e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/prepare_run.py",
+      "bytes": 11056,
+      "sha256": "43fa8f1a801a1c971ae69a7cd76437ea219fbb4b695a15e21f1402bc2c635714",
+      "git_blob_sha1": "5d6952a1fbbdd9658dc6e5629da3c0c9810ac0dc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/receive.py",
+      "bytes": 4313,
+      "sha256": "9101dfcf039036411fc3012a2a87c29c6a8aef84cea8fc99ebcaca2ff185ccfc",
+      "git_blob_sha1": "980131f1e5630cce43b05b7983adf518fcb03b7b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/render.py",
+      "bytes": 2147,
+      "sha256": "13c473ffb45c881e1c3ab9173cc4d2a685ddfb26ad46018f3a2bb3b3e82c1b03",
+      "git_blob_sha1": "769321f0437e584ec9e9e76f88cee71b3d8d5e6e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/test_observer.c",
+      "bytes": 2221,
+      "sha256": "ee5eabc5397634267459a11dd0458fd0816f03fb8beff5848daaea02ebc6ea13",
+      "git_blob_sha1": "4c5a5b00177a1bb2be8946006720108d029eaaff",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cadence-01/test_offline.py",
+      "bytes": 5872,
+      "sha256": "e4d00eee2c97d84e293d789d84f4eee879dd71ccc8e3fb523cb69fb2db56e41d",
+      "git_blob_sha1": "d97bb39ce25b46ca076532dfdfdaf8443300465a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-observer-01/build_launcher22.py",
+      "bytes": 5584,
+      "sha256": "93a9fab7dd36198b1dd1115e519d6006b5d93dafd7906d6877cee0e088fb7557",
+      "git_blob_sha1": "7857519cdcfca439791b0ee0103e6b72dec1c019",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-observer-01/compare22.py",
+      "bytes": 2152,
+      "sha256": "8fab6747618a10c05dbf869aeb10dbc0e2bc9399a0b82873c7fad053e708add5",
+      "git_blob_sha1": "02b00d5fe1c920bf4197ef8821c90583a42ad0bd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-observer-01/cpu_receive.py",
+      "bytes": 6328,
+      "sha256": "5e32312ab02b6c4a7df397076e733ffddbe63b1064fb2ee6acfe7b2417e90fad",
+      "git_blob_sha1": "cc5122be5110d36ccb4506c8391bc27a5b7637f5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-observer-01/cpu_usb.h",
+      "bytes": 5026,
+      "sha256": "a2d910c981573efb1218c4eba37242ac2e9ea3c2d58e54bbdbbae3ee07d71971",
+      "git_blob_sha1": "e7addffc2bfc8c0e08d719b1f239913b68dbf6da",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-observer-01/rehearse22.py",
+      "bytes": 5209,
+      "sha256": "611d38953d04e9babcb1fc7d49e3587ab7dd862c5962c64c5a1550dc1210af89",
+      "git_blob_sha1": "105c020fcf3d072ef4e7dc32604a9efab0045919",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-observer-01/render_cpu_observer.py",
+      "bytes": 2191,
+      "sha256": "09ccd27bc7e4649924fde6db30f863f0391605a03a332cfb61c448af8fbe8854",
+      "git_blob_sha1": "3368d1a3cdd8d7f0c349c3ef33a01f8b204ba808",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-observer-01/test_cpu_observer.py",
+      "bytes": 8738,
+      "sha256": "1c241617d9f69807327f04e66b61440e492f0300acbc632c812b04ccf2955e09",
+      "git_blob_sha1": "bc6e861f31ec1ab325ec6c626fe293e03d9f542b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-observer-01/test_cpu_send.c",
+      "bytes": 5533,
+      "sha256": "7b03dd9c4d19c1b3cd9df1dea2870a45859106f85c9bbfb1bb2c58c0fc5d814e",
+      "git_blob_sha1": "9316e834aa1b34aab6cd7e91266425b8e0868b1b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-probe-01/check_cpu.py",
+      "bytes": 6069,
+      "sha256": "42d52a246f6352c151040c40269f5014c7429e128d0dd3c8ec38eecd1b7614c8",
+      "git_blob_sha1": "44f709028d30a49abf57d9ef743cbb30cc1374b9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-probe-01/cpu_record.h",
+      "bytes": 691,
+      "sha256": "79168fdfcd62467affabf22af80ca3729f83f0f8580893856bc04cd7dd01c27d",
+      "git_blob_sha1": "8eb29090f4401f6be4ba8630d36854ac7ae35e83",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-probe-01/cpu_sample.h",
+      "bytes": 1892,
+      "sha256": "eecd6b0eafed5b24dd9f76cde8d638611542a2093bc42282e0d4ad8944844af5",
+      "git_blob_sha1": "4a3d29be4d35b7dd2ef05df16efcca3f62fe35b1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-probe-01/render_cpu.py",
+      "bytes": 2528,
+      "sha256": "b86aa089cbcb6002f54bb3228b40ab1667e27ea50d36f651a188f7294929318b",
+      "git_blob_sha1": "bf3ff44cc67d09e9c2928325b2bc69bb276bbfb0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-cpu-probe-01/test_host.c",
+      "bytes": 6520,
+      "sha256": "96d9009eca2d527b7017d4baaee3c22b10b0832c5233c6f67a842af48ae8e456",
+      "git_blob_sha1": "63518e02e802336898736168fe057dfd6cc52e8a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-observer-01/build_launcher21.py",
+      "bytes": 5278,
+      "sha256": "7601159f1a17f13da4355aba194fcf20866b95e0b0c36929ff8efa7bb0b6b1b2",
+      "git_blob_sha1": "6563981881a2d689a2316de551e81bd33dd84ad8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-observer-01/movie_receive.py",
+      "bytes": 3513,
+      "sha256": "8f99dae6eaf934a7ffe09ffaa511a9e50ded0afaee85aab79aa3e27356b5240d",
+      "git_blob_sha1": "f0ed58e91e8e959a10f56ea4a43a981300898a98",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-observer-01/movie_usb.h",
+      "bytes": 1867,
+      "sha256": "7ac06e05492b1d895263f6e3bf61d5529a93dae9a400c65999623d3e8365c83b",
+      "git_blob_sha1": "bdb2a586a612259a3b926b0c5173a66cc753da57",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-observer-01/render_observer.py",
+      "bytes": 1164,
+      "sha256": "2f34a275320262846862b6e967899af526cba8f8288255618400acc40f8dd7e9",
+      "git_blob_sha1": "4072a7a05f148f288fb135b0cff21aaa4c336bbc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-observer-01/test_movie.py",
+      "bytes": 4935,
+      "sha256": "1ea8a068d3e5e3ddbf03bd6e82de9f9bedec50ffb6b3f146dae0f2e264528dca",
+      "git_blob_sha1": "b8194b8e9311c71a43afd7359978c39e0064c5e5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-observer-01/test_send.c",
+      "bytes": 2789,
+      "sha256": "457c2d52d46176fccfbbee126828d4523d5ab86b11acc5a31deda7180d998e38",
+      "git_blob_sha1": "ac3b3bb54f73db43b9bd3966abff0b2fa8119b0c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-probe-01/check_probe.py",
+      "bytes": 3580,
+      "sha256": "9a39ee3727afc0ee028e531b418ccafd3e9daf4f3484fe74f8865023715817c7",
+      "git_blob_sha1": "7af010609844908df410c1116b7d892321e6b675",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-probe-01/check_samples.h",
+      "bytes": 2252,
+      "sha256": "4fca861cbccfe7c1de272f54782767e8f664702c65f5feb206872c4d4304e5e1",
+      "git_blob_sha1": "15483401b10c51a1480b4ad6f37bd97f02809b72",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-probe-01/identify.py",
+      "bytes": 3913,
+      "sha256": "b2db92f58a48e4e1e0099cc3271be680177b6cfae7ec216253d208443cde5355",
+      "git_blob_sha1": "9368a87dd41e2dc10b5f57d49a068ff9eb3398f3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-probe-01/movie_record.h",
+      "bytes": 428,
+      "sha256": "6297e0ce62e360ec6f8f5dc0ef8fb3b4b7713d029e892075bdafbeef3a7b1382",
+      "git_blob_sha1": "3071b21c575a086821c386c649333b551a7cf610",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-probe-01/movie_sample.h",
+      "bytes": 1066,
+      "sha256": "708bcaed9de895e834a1ae2882d02d2e40b6ecd299ae4002835f90cc74cce9cb",
+      "git_blob_sha1": "5d8aa17ea1e156cd97b0bb4a7ba9db2aaa556368",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-probe-01/rehearse_movie.py",
+      "bytes": 5776,
+      "sha256": "4d527d20477d631f127da63e9d028c7c6dda691a4e201f9f27d5bcb85c70faf8",
+      "git_blob_sha1": "c6f5d4be5f86ce6276cfd4f00828968b7a9040bb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-probe-01/render_probe.py",
+      "bytes": 2618,
+      "sha256": "08600fca18b1b9b8979b1e96a2b6338d88315a15dbaaa1c16844661f0c02adc3",
+      "git_blob_sha1": "dcaf94b8c53340a87511b2ae96b316f6714c1e44",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-movie-probe-01/test_movement.py",
+      "bytes": 1543,
+      "sha256": "c347035e07a717f830c54b25a66fd593eee585ba087747c83476a842ed492698",
+      "git_blob_sha1": "e9ca37b5bb57d078c76c3a41488ab9f8e71f40ad",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-copy-01/build_launcher20.py",
+      "bytes": 4000,
+      "sha256": "f7d01ad1efab288d0c857a5727cdf0334d6008dab4aa28ff70e306cd86cd8909",
+      "git_blob_sha1": "f475c8867db604c99c15aadcb04c9b2251e7edb5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-copy-01/opaque.h",
+      "bytes": 2278,
+      "sha256": "3212fa92505e2e2720d3101320554761e35f8859038430013c0acef75714fab2",
+      "git_blob_sha1": "1d21c81709eb652ddbbdf4aba6871858cb858383",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-copy-01/opaque_receive.py",
+      "bytes": 2160,
+      "sha256": "b3ab655e34e021e4adb374ed84e8c55b2e4ae18c7ddd878ea542c67999ede38f",
+      "git_blob_sha1": "75847522962b79a905737dd9825d20c7345c4e94",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-copy-01/rehearse_opaque.py",
+      "bytes": 7279,
+      "sha256": "ac7f3216df0e57a2ec3bc0909958d9feb548f9bfd87a8e194c5fa979d805afe8",
+      "git_blob_sha1": "ae609e4cd7453cd8aa45ce9413f75aa54c3649a3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-copy-01/render.py",
+      "bytes": 1432,
+      "sha256": "54735f18e198a062bf0befe4302cfbff934783affb13a113b8fc3bfecf372754",
+      "git_blob_sha1": "f7276ea6cf6cda1fbfa16a14d7e7d1f54ba94e9a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-copy-01/test_host.c",
+      "bytes": 8258,
+      "sha256": "70d13bbba38be4342be42e2ff25362708c3f9eeda996062752281836821c4aa3",
+      "git_blob_sha1": "68d02f66f0355dccb23075eccc2173dde818ca44",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-copy-01/test_report20.py",
+      "bytes": 3593,
+      "sha256": "f8f9892eadb71177306732ff028ec85058cdc62e69b3c1cd6892d11860767d12",
+      "git_blob_sha1": "aac920893b056244448fe145ff9a262837c65008",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-copy-01/verify.py",
+      "bytes": 4557,
+      "sha256": "f68ff5341a1870e3b0cd42e852c4a16c601e1166c0c67e33cc9e575b6ef47009",
+      "git_blob_sha1": "3cf364f1c8f102df45b495bca54135f8b0bca04a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-stripes-01/evidence.py",
+      "bytes": 2365,
+      "sha256": "f341494250bce370e2f98247d00a4b100fc686679f66e61097926855d502523d",
+      "git_blob_sha1": "a364ef7468e5b438e0799c856eac4626ce76f4d8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-stripes-01/render.py",
+      "bytes": 2342,
+      "sha256": "918a23e5f573585c16f5b500ad298b1d8847a14ad8bacc7b7692dfdc5ec71e98",
+      "git_blob_sha1": "00f74156e76f427ea1bb7885511daa5d9869e968",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-stripes-01/stress.h",
+      "bytes": 2890,
+      "sha256": "c396c0019a76ef256286454e97fdd35aa489319fd5462f26cb10fd0057e96afd",
+      "git_blob_sha1": "946203af418fcc4196ad1af0700b45eed2b177b9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-stripes-01/stripes.h",
+      "bytes": 3367,
+      "sha256": "21e1c03c2365a355f7f733a9532130d3a7b8d709f6ad2cef92862fe1dd43f07e",
+      "git_blob_sha1": "c1e09f4ae34a15c2c2710248fab01c18eeb6a1fb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-stripes-01/thread_mock.h",
+      "bytes": 4370,
+      "sha256": "e9d6bea5b6a07e8a72c8222ade69a04eacb63ea4b2e446da6d95f38388f34165",
+      "git_blob_sha1": "3ec0e67fe5db164c93a4efb2d555ec0c1887bd1e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-opaque-stripes-01/verify.py",
+      "bytes": 6279,
+      "sha256": "99179042108e3b146454119aeba8b0303f3716ffa8e2c1bee012b48882e3d130",
+      "git_blob_sha1": "af65f48989feac8d614bde29cf216074dfd5da7b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/build_launcher.py",
+      "bytes": 4127,
+      "sha256": "7b8d24f74f2b747b9bf4185824f6535393074db725c783c73aa205feb410b659",
+      "git_blob_sha1": "c333026f48c57bd4c7eec8e06971adacbf143778",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/build_vector.py",
+      "bytes": 4743,
+      "sha256": "fbd12a53e738fb0d3aa02e0779b19ca89a27839e6072a43be4bd018f95cc4982",
+      "git_blob_sha1": "9a877a1caf528ee6b76a23c657e9a835844096ca",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/measure.py",
+      "bytes": 3175,
+      "sha256": "f9eec0ee50a06ecbe0dfece9aaf3bc62b961c74e455a09fa45643ed055f06d61",
+      "git_blob_sha1": "31059943bfaa2d0b67cd872279f133d475a3ddae",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/phase_kernel.h",
+      "bytes": 1643,
+      "sha256": "fdaee38b36b5fd8cb5a218bc0024a4e6b35ecdc92542abba2e97beebcd6a519f",
+      "git_blob_sha1": "6234c6c2b350f9c45c29f29ca2d0af1fbf514a03",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/phase_read.h",
+      "bytes": 1183,
+      "sha256": "3d84d627b05fe2ab2680b8d8423d542a933c98f7ad9b2e9c4e67cd8222c20d4c",
+      "git_blob_sha1": "3ae887dcb78315e01ded7614557bee19b2093be5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/phase_receive.py",
+      "bytes": 2645,
+      "sha256": "cf3d9942ae8323adbe8247472bc0bd810a64b3740149fab54690ee59de63774b",
+      "git_blob_sha1": "796240176df038b002abc53254c9ca100b92395b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/phase_record.h",
+      "bytes": 671,
+      "sha256": "7005d9523a59785fabbe74dc07b598383c743e1b55f02386dbfaa4cfde8d1076",
+      "git_blob_sha1": "7958a8fb20058c03c791df51b92805042329d444",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/phase_usb.h",
+      "bytes": 1303,
+      "sha256": "7380099683a171f103f5c713b79fb977ac657697a1971cd2cb732e3d31b66359",
+      "git_blob_sha1": "4a1c87390b90afab8b94dea73d5ae2c3448f222b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/rehearse.py",
+      "bytes": 8194,
+      "sha256": "221ae0de26a5790886166cfcad003bfab8050d284d66512f11559b5945dd3682",
+      "git_blob_sha1": "882994c5fa05478bf5f8d97e140a3eaf97b27374",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/rehearse_vector.py",
+      "bytes": 5212,
+      "sha256": "f3f78d9773606cb1d7a3be3e06ae1d5ee4d44fd88a2137f1ef1a32f2300eb8cb",
+      "git_blob_sha1": "8df8191f42e84b8ca6418d971bc4a00dcb0b02fa",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/render.py",
+      "bytes": 3433,
+      "sha256": "b211b8125d4f1e6519d2db6081d5df04ee1bf55f6ec71d7d4326e193eedf7a60",
+      "git_blob_sha1": "7b5bf099f878e75c4555d3b8ad4e779b761b59a7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/test_host.c",
+      "bytes": 4775,
+      "sha256": "65ac7a9e223e963078bd183d3b1b72a2d75d3ef37ad2e5252c2366ab7462a175",
+      "git_blob_sha1": "2b5dae8f49abdf454b55b347d50d157ccfa92cdd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/drm-phase-cost-01/verify.py",
+      "bytes": 9992,
+      "sha256": "3feaa4a6d80cb5a51519e0e02a24d8542ba448be6e02da7b5ffe8d6c2e77f658",
+      "git_blob_sha1": "65ce71ee5e65939137231f460bd6430a58164065",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/health-donor-01/audit.py",
+      "bytes": 6406,
+      "sha256": "c62deb017e85d3094a05304ca428a3184d476186e23699f16f4f0c2031722947",
+      "git_blob_sha1": "83a43e119f2c79fd9011a99a4dddf8ead20fdc8e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/health-donor-01/build.py",
+      "bytes": 7197,
+      "sha256": "ad109ee53417c07457c1e09126a4c825e79d1ecf09b86386a4296c1f1d89286e",
+      "git_blob_sha1": "0a395ed9efcfa5feec0282221c1d3c890d7f695a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/health-donor-01/health_policy.py",
+      "bytes": 2790,
+      "sha256": "2248817d33354eb0b445bce1a7db2d61ba50456fb856f503271d8ed58116173e",
+      "git_blob_sha1": "90a7db1abed64a267253bab4f47a160a0bcf7835",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/health-donor-01/inspect_coloros.py",
+      "bytes": 5190,
+      "sha256": "819b8f8f762c5f29c70d73a2dfa3fda28a40be93d9772092ba92242597c5bde8",
+      "git_blob_sha1": "2e5daf37120ae24f9db195afd8808ddf82973159",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-01/handoff.h",
+      "bytes": 6906,
+      "sha256": "f7f690472120ff229a55cef13a8f017307d571a63cad79cba668f80d287f96ca",
+      "git_blob_sha1": "dde7a36614dc91adc211f95a23021236e5154c23",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-01/profile.h",
+      "bytes": 3159,
+      "sha256": "456d5b1477f8f98f61ee8580fd68b0499b6c5f0100f78a659e45d19ad0e09ea5",
+      "git_blob_sha1": "9349fc96a35df38ebd1a708550ad05540571ce4a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-01/render.py",
+      "bytes": 1329,
+      "sha256": "ec665b6a31e9d02c59745a2b41031452049ec5f4e418d9c3077ff2d3fd6ef8c8",
+      "git_blob_sha1": "aaf07c47f0ce165c40166d8bdb87667292f2ebfc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-01/test_host.py",
+      "bytes": 3675,
+      "sha256": "0df261ab2f0e97ff852a4c69c69a1797f8fcfa94c2447503eb5aeabb0fa80dc0",
+      "git_blob_sha1": "41964621c361ab629942e1d99ecc8084660717c2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-01/test_profile.c",
+      "bytes": 3673,
+      "sha256": "e5eb777d0928f85d9011360d9580313e091b0b060fe7c822becc02ff483a17ad",
+      "git_blob_sha1": "de92d244990e16f9f6af24affbd611b6b8ba2548",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-02/control.h",
+      "bytes": 6709,
+      "sha256": "d63940840c84117015a371d42aceefcfbae5489669b4499ca61e73c65c669ff0",
+      "git_blob_sha1": "0cc5143b2e29d9ba87df94317e18f88ddee7c469",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-02/glyph.h",
+      "bytes": 2067,
+      "sha256": "fdbc5085dae22f139ca56759c0c548935aed38f22f568c9960490f93f1c8151f",
+      "git_blob_sha1": "93475318abf30946e9928a2b45693059998e79cd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-02/render.py",
+      "bytes": 1738,
+      "sha256": "9395b15b804848ad3ccca896450b3639e43112f5134959e8036e22810a5e98bd",
+      "git_blob_sha1": "2e05dbcfff380cc684804161d06405139cf1e7c3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-02/test_control.c",
+      "bytes": 4083,
+      "sha256": "2fa91e709caa585bcf48c78888c2c28cb245a71ef4a7bc6808f4bff3178c2028",
+      "git_blob_sha1": "92d7238ad9b03a1bce5df96d92e308bc6d723ad5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-02/test_host.py",
+      "bytes": 2480,
+      "sha256": "29301c4d660e032fc3f8b86b73fc5c1594ac4ec3d9c10e15dbc19f90ae1d841a",
+      "git_blob_sha1": "5bd662d45c2b591401e4b19c65bd7b9fb70e0b0c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-03/control.h",
+      "bytes": 7720,
+      "sha256": "cb2d83d5104087761314f755177c7e8c02b7d8fa325a937600c035592cfcc0e4",
+      "git_blob_sha1": "b0073010decf2410f6540120de80ae9aa9964287",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-03/histogram.h",
+      "bytes": 2088,
+      "sha256": "63960bd9f5c9df89536bc344ca177f4c793b9f07d083e0697d545080b7ff30f0",
+      "git_blob_sha1": "9e9d0f560e267d802da5cc46913ec2da90df136b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-03/observe.h",
+      "bytes": 2250,
+      "sha256": "8985e817f2686378da5361e38beac85c7f80b47bd836c887893fa93eb2658c06",
+      "git_blob_sha1": "1870ce4e3a902c5c6c594f30304390a483ad50ed",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-03/profile.h",
+      "bytes": 3756,
+      "sha256": "8c9aa6cca5d8f2349373583066836addc518cf8086ee2b9bf42e1998681a0520",
+      "git_blob_sha1": "25a2716d713c22f12800ff3651ec9dbfc5371de3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-03/render.py",
+      "bytes": 1898,
+      "sha256": "debb2200d993f69ce15d1b3c9a5d0c0fa35d684409d659a3e578d2a74e045c58",
+      "git_blob_sha1": "b207fff0f6ad33db51f981fc07f34bef163e932e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-03/test_extended.c",
+      "bytes": 5803,
+      "sha256": "1c0d10c23704713d461cea45e261be6b12f1c20738eb0099256a56381d31377c",
+      "git_blob_sha1": "e22541c2451e93934c1037f298870d18ed6283eb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-display-takeover-03/test_host.py",
+      "bytes": 2812,
+      "sha256": "d8509a3611ffcac7bc6943f7e406c933a3a0e2d9fa31f1b549683bdd8d3bb100",
+      "git_blob_sha1": "0353ff88b53b6ff0fbf8b52d6740bcad4e48a8f6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-ft3518-report-end-01/verify_report_end.py",
+      "bytes": 5884,
+      "sha256": "fc0c19d4b5d335e864e8e0f4faf6148bc84f306da00ddaa6e0589f0ddbae5c4f",
+      "git_blob_sha1": "0895fca3a01bbb9418cef7b65565c9791f23b595",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-ft3518-touch-08/ft3518_touch.c",
+      "bytes": 26454,
+      "sha256": "f43f133a90a56992521767e8002ee45808c345b897297ace1aa7295dbd1648d7",
+      "git_blob_sha1": "7399b240803d4afbe578e75719fc7febafb3387d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-ft3518-touch-08/mock_bus.h",
+      "bytes": 975,
+      "sha256": "dbfa604803aeb2e0f785b0cbb07a1bbe44cebf8722bfb4a9640b95adaf190f19",
+      "git_blob_sha1": "4433640103fc3e05263610735069e887b8773514",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-ft3518-touch-08/mock_status.c",
+      "bytes": 18038,
+      "sha256": "9d8b54058c74a2591b494745f0eccc37a87a1bb98accf3adb1c053f4b945d353",
+      "git_blob_sha1": "70a43081a01a87ede50f13d6d6bb5d546826c7d4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-ft3518-touch-08/verify.py",
+      "bytes": 7997,
+      "sha256": "2ae8eff225b812e7f4711d29b9ab0be9da4d84bb1f0a1e6028348fb6bfb4b6df",
+      "git_blob_sha1": "865f64f06c463860608945624cfa4fd25443ca34",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-ft3518-touch-dt-04/prepare_touch_overlay.py",
+      "bytes": 10606,
+      "sha256": "0549e8e7c370e4e64c8348f78e55b2b4445fdeb25731e551d2a478014451d940",
+      "git_blob_sha1": "1224cfd85ed67320e455b092cf6386b5749bf3a6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-ft3518-touch-dt-04/test_touch_overlay.py",
+      "bytes": 2730,
+      "sha256": "255ef7331380dffb47cf0ab3e3fad6fea61687057d3963de56104ba4d55263f7",
+      "git_blob_sha1": "e76b81470e9a2f04d2fc3b67b18f0f0324eb1aa0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-mt6359-batadc-01/0001-iio-mt6359-batadc.patch",
+      "bytes": 6464,
+      "sha256": "dea438c256cdd20d6ed4fac1710082e4582dc11370843cae063ff2fa5d6b5093",
+      "git_blob_sha1": "e6e017e4e87a686f12b649c2e89cf4d73f2fa2fa",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-mt6359-batadc-01/mt6359-batadc-sample.h",
+      "bytes": 1148,
+      "sha256": "31b8197c92f950b1e77e7c14198ddcfc861b6eb571c759a95ca8b104033a64a6",
+      "git_blob_sha1": "e9bb022a664e81e678d7a3b1705d52b88b7405e2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-mt6359-batadc-01/mt6359-batadc.c",
+      "bytes": 3299,
+      "sha256": "a5ebad29d2970017b17be8b69f594b351273fea33ee2a9f6031eb01666e5cd2f",
+      "git_blob_sha1": "5d9b294466edfd2abdfbeac4007778e29b88058c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-mt6359-batadc-01/test_sample.c",
+      "bytes": 3142,
+      "sha256": "ea19950eb88d3b868e4731c21ad86c190a5de84dc05d08b91bfdccb02053a5c7",
+      "git_blob_sha1": "7badeef207dba17185347476e71776ae089e155c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/cph2205-mt6359-batadc-01/verify.py",
+      "bytes": 8833,
+      "sha256": "6ddb423eb5ccd402c2f4c86cda95c1fec385cee4bbfda3cd02e10562437b4219",
+      "git_blob_sha1": "64e6695065f689ec14502056f9b1499d75350f77",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/README.md",
+      "bytes": 1429,
+      "sha256": "266b71151757f6413ef9ffdfa93376bb0f8e8be22ef79b685f968073c6ea6773",
+      "git_blob_sha1": "a09fe644e0e9c12a7d8977976e5ad7c9ad4d7161",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/build.py",
+      "bytes": 11871,
+      "sha256": "651b0875a2480a004786898065044da800686cd1841c7895f27189c7ef59fa59",
+      "git_blob_sha1": "3fd4a011dda6990e20e8af7ada4eaabfc852b0a0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk-tables/README.md",
+      "bytes": 735,
+      "sha256": "7e3d265a8cb1457689e5892a5dbeaee82cd869a3e3ed785bf82ec30ad2320328",
+      "git_blob_sha1": "1fe1256a3e4d788be263e4bf9d66ab900cc618cf",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk-tables/integration-wip.patch",
+      "bytes": 1724,
+      "sha256": "09f14fcc11a1301ac850e92cde25857ee18f590dcfa027c3df09d770bd677a93",
+      "git_blob_sha1": "68675f6c8b6af90c1fccc5922db290a61c9c3976",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk-tables/table_layout.py",
+      "bytes": 3952,
+      "sha256": "d8aec4b0a3a1bbd6e618df66396bfeee8f2e761060bc23027fe078850235c37f",
+      "git_blob_sha1": "57610fd69e35c8b2b1318e53cc1aa5b1dcf2bc84",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/board_overlay.py",
+      "bytes": 4807,
+      "sha256": "016164801db4016b0910292a46caedb444299a5ae2ed7bcc83bcfa97eb14190e",
+      "git_blob_sha1": "34456c1b824ee502ace8dcad0f207dd1e03a2763",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/br_mfg.c",
+      "bytes": 7014,
+      "sha256": "7e373b877c7f93bbeda03e1941c65b0cc49d2b8a7934dbff51ed7cbf2af5a5b3",
+      "git_blob_sha1": "12a8f5aae7527712657cd25c3642aa4d46901f86",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/br_trace.h",
+      "bytes": 472,
+      "sha256": "7b39a6b6d65d2bb87549564eed9203ab3b02a96e6c4075350ed1d8cc37f6e134",
+      "git_blob_sha1": "6a4763eafd8e6f3d6a5660079cae46df34326366",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/build_driver.py",
+      "bytes": 8639,
+      "sha256": "1fea9f21354823d9eb638242b6caef3fc0595ed6b562f8e7fc420ba180240071",
+      "git_blob_sha1": "c1320608553ebd5e9271316ddeb71e65d19fc458",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/build_guest.py",
+      "bytes": 4736,
+      "sha256": "084259ab2952ea18a75580a1b8256a359cc14bfcecf8f80f7b424f2978c97caf",
+      "git_blob_sha1": "87ff9f66972078f69af3a9fcecc4f22687dc948c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/guest.c",
+      "bytes": 8771,
+      "sha256": "ee47aa1191e680ad38906422372acd464a433f3c7d625b0e3d8eb15e5af526e3",
+      "git_blob_sha1": "d234d27e2bb4f249a3a5db70cd67bf1b9a226336",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/test_guest.c",
+      "bytes": 3191,
+      "sha256": "e2a88276c7b03d086b4d68df50b5142a26704cae049c4e620f18b0b5d1df2391",
+      "git_blob_sha1": "f2e0808f5177b7f36ab3c2e0445d50aa7b035c7a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/verification-board-03.json",
+      "bytes": 7108,
+      "sha256": "33b220609587894ecd184211966325c036170876dc9bbb712963f9b432e717c0",
+      "git_blob_sha1": "310754051f524b378301d80c21864b190f48733e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/verification-vm-02.json",
+      "bytes": 2306,
+      "sha256": "9d720ddc42f3e2a6dd9466090dae6708df8d00b1bbb08aace208d9309420be03",
+      "git_blob_sha1": "9cf0e8e42a2029422db8b7b3ecbf5964a14984eb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/vm_board.py",
+      "bytes": 6171,
+      "sha256": "041de61a8f59b1ef801eacbf592ce78e34e686740b75fb56ab8e79ee1ad6389f",
+      "git_blob_sha1": "18921442d80dd98b93c7aac22c715c1e984badf5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/vm_init.c",
+      "bytes": 1567,
+      "sha256": "58201dec130d698a8e8e286ce202fe68b76b7b38086346a18e4c0b78cae793b4",
+      "git_blob_sha1": "644c9ecb9a492c1c86d528324663db0f3fa111a5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/ddk/vm_test.py",
+      "bytes": 3605,
+      "sha256": "793f290739b35a6011e85e016bb9fe0a55a5f7d4d1e1180d27cc8aa18f52b027",
+      "git_blob_sha1": "6154bde958817bcce54f271de5c351a24435e285",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/lorne-6.6-ccf.patch",
+      "bytes": 41149,
+      "sha256": "3267dc48884de49122d054fe71d827d67a6301191d0123cb89e2cb9228290f1c",
+      "git_blob_sha1": "d9a7702908623b37b928ef04ca0d2574181e7799",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/lorne-6.6-fw.patch",
+      "bytes": 46389,
+      "sha256": "761ceddbfce21bb1500ef9a682dc7aa69cbe0afa1ff5231ddca87c97a4625acf",
+      "git_blob_sha1": "97b212547902de1bc2924704212c46774353319e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/power/br_gpu_ident.c",
+      "bytes": 2165,
+      "sha256": "352e12b993baeec7ecd9105fd1d7137cea748d9f2c6432481c8db8461291ea4f",
+      "git_blob_sha1": "9c491717519684ccef0b27fddda85809f1179967",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/power/build_ident.py",
+      "bytes": 6125,
+      "sha256": "7ab7b91dd2c377e222fff2392daf9050dfc6043ef41c490003e06777b1dc0d49",
+      "git_blob_sha1": "b44fa44eee6b1664eb03f904896dfd851b43708e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/power/lorne_board.h",
+      "bytes": 6854,
+      "sha256": "a906408eb224e6a4fec1209d7c9b4875826bd6b219f6beea9f19562f07dd870d",
+      "git_blob_sha1": "9bb2bd13ed63454b1e363608190a26f7fb356ea6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/power/lorne_domains.h",
+      "bytes": 7137,
+      "sha256": "e933f72c3eab072ac162fbfe77eaa94b588b6e15980475b1fabdc48b9e69c8ba",
+      "git_blob_sha1": "44bb78187f66a21f4b4915e4265bc98c466afa0e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/power/test_domains.c",
+      "bytes": 5785,
+      "sha256": "6015c01818e6ae5eee736377957967999400f9ce3b3ba2045b2fb2a0f35d51f8",
+      "git_blob_sha1": "bfe8a50bd9345ad13dfa6093e0d72e00ae58eadd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/survey/br_gpu_survey.c",
+      "bytes": 5121,
+      "sha256": "f62ceb1d17b115a5f4b467081e283ee0c4d5a29409aa836762b40729061f6bc8",
+      "git_blob_sha1": "4ea888f16db48cba846b092cf6b4dddc57763900",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/survey/build_survey.py",
+      "bytes": 7173,
+      "sha256": "df26f187697c8f9f483b39e0fea42ea1117388e57fb617c338a5eecd6ba99102",
+      "git_blob_sha1": "1772dc2ed17c80cff868f0033ef006168461cca3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/survey/init.c",
+      "bytes": 6431,
+      "sha256": "504a1c5bbbabaf55467a2d63cbd6e4149825488869cb973056905816f552dd3d",
+      "git_blob_sha1": "51b6473dab444ea09c8c006f9b4712f930fcf02a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/test_fw.c",
+      "bytes": 2823,
+      "sha256": "806db49639c183ca2594a75f14531849b588fb0a860e7d00af863458e499fb78",
+      "git_blob_sha1": "8b859ba6abeb2fabd5eb507ec6c46f189e181b91",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/test_power.c",
+      "bytes": 3262,
+      "sha256": "826aeb01453f1866a82bf84d66768c637d633187e68df3732a3845d77f940a26",
+      "git_blob_sha1": "009791a81c799b2efd5babb772c833008da3a1b8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/vulkan/build_vk.py",
+      "bytes": 4735,
+      "sha256": "70d5b39df0c2bc8c51c58df06d5473c0a9be0b79722300127a02a8a1abb2dfee",
+      "git_blob_sha1": "71ec3560a32fc0a6619eb654340329f79203891f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/vulkan/quad.vert",
+      "bytes": 155,
+      "sha256": "7b5e7aab46374dfb04428c3db5232aa67a2b925a96f6ddc57cea446492a0b33c",
+      "git_blob_sha1": "2f120990cccaa04c3cce7f371868be00eb9f6be6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/vulkan/rose.frag",
+      "bytes": 394,
+      "sha256": "69bf5b85d544fc2b57902947ed25e1ed26d6fe39f0061d3a4a18797df9dbdc03",
+      "git_blob_sha1": "aa0d8de2c54765b10d2ce870e527a6511108c9f0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/vulkan/verification.json",
+      "bytes": 1448,
+      "sha256": "5a084f527bb58a83764b96f70dd3630841f8861fc3e2211194b83686fdc108a0",
+      "git_blob_sha1": "cc06409b78aba05b63c9b326a449a46b47f0c753",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/kernel-reference/mt6779-powervr-31/vulkan/verify.c",
+      "bytes": 15103,
+      "sha256": "4a16f3c9fb3f90b3329ed72a2192aa57cc1209e567ec96ce1ab4203c6cd12a09",
+      "git_blob_sha1": "98b3447d2059865d07dfc6ab1f8ed1fb39ca3f03",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-capacity-01/capacity.py",
+      "bytes": 10638,
+      "sha256": "4ffe6055f66f217adfc8b179419d72f247ba2d6aaa5f4a2269bf02e1ce42cd97",
+      "git_blob_sha1": "34badaa3e5a4b9f3c2bf53b9b67734f1f9de0390",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-capacity-01/rootfs_budget.h",
+      "bytes": 5998,
+      "sha256": "1daf808b06a0d915568bad56f15217dec61d64c41a6a0718ae6df1b034ac20a7",
+      "git_blob_sha1": "4e399e017bb9019a8adffcff320b8e486490050b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-capacity-01/test_budget.c",
+      "bytes": 7193,
+      "sha256": "2361f6db2c0ea42140130f49e9884075a6bb0236c49c1a986750808e918cb5eb",
+      "git_blob_sha1": "d7ddeff84022e114feb2c55545589ccaa858b7bb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-capacity-01/test_budget.py",
+      "bytes": 5987,
+      "sha256": "f86a83c7ef4cf8adee8e95393fb3bea240f34ceef9e542094653a379282b5ad0",
+      "git_blob_sha1": "5aba6c899586874e0232c4e55aff037be8a7c9cd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-capacity-01/test_transport.py",
+      "bytes": 8571,
+      "sha256": "06ba441033592b982b434d032c36922e7fe68acaac8e6b39ef0456e42c3c9d68",
+      "git_blob_sha1": "c83d807c13da8338aa20780e6a849e6c0c20ff1b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-capacity-01/ui_volumes.py",
+      "bytes": 8064,
+      "sha256": "42102eb8de6195ef3e855d8ba1eb1af074fdbda82ce116f28b9228956b1de20f",
+      "git_blob_sha1": "4d85ac1225676b03c3d495b7dfea0ba321021fe8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-contrast-31f/build_contrast.py",
+      "bytes": 3396,
+      "sha256": "0abef60ea0c74f7decfaccf556b0abaee57f9a3dd72d899d0fd037ba226d7f55",
+      "git_blob_sha1": "06dc66b1499060fcdf4620eec0f1e25c2f62f3ea",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-contrast-31f/build_graphics.py",
+      "bytes": 5574,
+      "sha256": "afb64f408e7912814c9d24adc07b27fbfaa7ab94f8c103313b0b7504db9aaaee",
+      "git_blob_sha1": "443b4fd9d5d44e04bf67002427f32944141d7c0b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-contrast-31f/profile31.py",
+      "bytes": 6914,
+      "sha256": "b43c4ce136a2452ff0ee3f5198f4e0832410b6da209c0bbc2cbcf79cbcf63016",
+      "git_blob_sha1": "992235833c22da7b50ed2e34bcf58881ed4bbb3a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-contrast-31f/receive31.py",
+      "bytes": 9831,
+      "sha256": "b29a4f6f5fc526d4b3eb9398a6cdba928d97777ace1780e23ea1b1ea7b148f87",
+      "git_blob_sha1": "88d7afe8cffbc69d497518dbf05004b1f0de9f23",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-contrast-31f/test_manual.py",
+      "bytes": 6567,
+      "sha256": "6c59ee68cc59e0c24da54a88cd1eed173a11433cb058c974b0a5d95f54755d7d",
+      "git_blob_sha1": "3c645cacd97a8bcdbf9529960349ac335fd247c9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-contrast-31f/test_wait.py",
+      "bytes": 2840,
+      "sha256": "4a95debb6779ae5700ef7242ccf9ce6db6c5511376fe4b470b4236be17689f0c",
+      "git_blob_sha1": "71b37ccd25361e11b8a8015f26066fd86e4b4f59",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-contrast-31f/verify_contrast.py",
+      "bytes": 4417,
+      "sha256": "f4ed5421671c84fd58e67fe2505527e766c4d91ef83c2cc20a7771bc4abe9a3a",
+      "git_blob_sha1": "6d906aa4bdf11a909f371581e5ca37654cbad6fc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-contrast-31f/verify_run31.py",
+      "bytes": 6142,
+      "sha256": "7a4c0f4a0e8ec8c24a227c9fba8fa54ea5edb38bb469ec23bc4cf57bf8a79554",
+      "git_blob_sha1": "7d55a1ea50d0430fea0022223e813d6cca99ee6c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-graphics-01/audio/build_physical_audio.py",
+      "bytes": 11914,
+      "sha256": "9ac2b2c6e0a6701c8667edf16cf43eed446743c2b32386a87a3f6307e3647bc2",
+      "git_blob_sha1": "cf492645cbdeeefbb79130265e8afaa23009d426",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-graphics-01/audio/test_physical_audio.py",
+      "bytes": 4176,
+      "sha256": "e2e2fc8cc42873846f10985cf8108dcecffe8a5dab83bada9575ef436604a558",
+      "git_blob_sha1": "820e952012f04e59fb0170b2078a5620ed6dec96",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-graphics-01/audit.py",
+      "bytes": 7360,
+      "sha256": "bc4d4c543842ebd8596f25a2d066db554bfad4ee74f751093305a437e6d6b448",
+      "git_blob_sha1": "f4d8a7518dd8f6e298650d2128f0075e88ed193f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-graphics-01/build_ui.py",
+      "bytes": 10965,
+      "sha256": "02fc4b4ddb8544b6e9b042f1889b19574da2e6f252682c4761d244b6dbde86c9",
+      "git_blob_sha1": "0fa951b9e58a420eed9d551ace1da5677fe4065c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-keymint-25/build.py",
+      "bytes": 12852,
+      "sha256": "89ce82213cd81fa2b7d054e7ef25235c650844c067288bab586e049d0ec95960",
+      "git_blob_sha1": "1672e789ea757a391193802e9148b47030dfce36",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/build_manual.py",
+      "bytes": 2791,
+      "sha256": "3f245bc74937e4c170a52886a8f8304d9b48cf3df7cfa4573ffc4db0b209084a",
+      "git_blob_sha1": "c277f8bc0c00af4aca44a00645aaedeb2da11cd1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/manual_mode.py",
+      "bytes": 4536,
+      "sha256": "53a072c69f1a59a486038d27331cc80147cd83115c11d44200979e7d769f63e9",
+      "git_blob_sha1": "a772f72671402d612d123e4d98fee6a7a6155d10",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/profile31.py",
+      "bytes": 4871,
+      "sha256": "8d9aa1eb5fd3f3f12da1b493e773a96128bc9e99d838eeed1f03519b9e26b027",
+      "git_blob_sha1": "638f291b5c1a22c9f78ab8bd13188c5c5d52be98",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/receive31.py",
+      "bytes": 9831,
+      "sha256": "c82e7c67af6e2e2acc99c8daa025a76574221346833f3bbdf51178974caa0f11",
+      "git_blob_sha1": "2038889516b7ad1f9734641848ea7a416a463516",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/test_manual.py",
+      "bytes": 4979,
+      "sha256": "f8a0f8cdd3600348c3cca042b859fbcb24bb335518ea57c59e1f94d6a1ad92e7",
+      "git_blob_sha1": "a5a9329aad6271bfd5dd4c01c5254e30c2c3f9d7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/test_wait.py",
+      "bytes": 1965,
+      "sha256": "55333821660f8e17b2a124ddaf48ddb20e057c143fc43b7c659782d507351255",
+      "git_blob_sha1": "17c3f098aa2d04d0fce70714adb718052d046de4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/verify_manual.py",
+      "bytes": 2508,
+      "sha256": "f69d7eee9e59ba25618f22e239907234cd272ac1f58d227d7c6d7709f1969b5d",
+      "git_blob_sha1": "864ad3a5149a70bf91672eb805197a2e7d69a705",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/verify_run31.py",
+      "bytes": 6140,
+      "sha256": "2639df305432fd68c76aa168e643a9e634e7b0779b96b2170458eb5df0a3e1f9",
+      "git_blob_sha1": "42370b35d98abe2f3f39fc79c7ba758adac55e90",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-manual-31d/wait_test.c",
+      "bytes": 2020,
+      "sha256": "baf357158aeba15eeb68672177f0f5fd677a25c03a6b5ed2de9451478dfe96e2",
+      "git_blob_sha1": "8e45068c540491c8c20e3f6e1e7532a149eb1e2c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/build_observe.py",
+      "bytes": 4062,
+      "sha256": "5617dfcea81d07f187a4ff55de0574e65c15c64a56b06400de1900ee12ed6640",
+      "git_blob_sha1": "557f1169f22fe31a12c68b836719a4503c78dc7c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/profile31.py",
+      "bytes": 5856,
+      "sha256": "7e75a27c4a2b74fcc77ee6df855358d1773719d38986394ab3098b6607ae7371",
+      "git_blob_sha1": "33972a9294a0fa279f79b99439a4daca788d74c9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/receive31.py",
+      "bytes": 9829,
+      "sha256": "e04a5f4c9840e886804e2cca0d2355d060d2d6e4192f18dacd7ec13941e4763e",
+      "git_blob_sha1": "4d28687277622018d4761c06fb48fac9bb396be6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/screen_flags.py",
+      "bytes": 4088,
+      "sha256": "bfbaa90daa4e15f668e00a26e4c75cc78235e889a376bcce2e091146e2400d77",
+      "git_blob_sha1": "239de7e68ea7bc71972371b07dec43328583ae5d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/screen_report.py",
+      "bytes": 2060,
+      "sha256": "257fbc19cec2635f71df7aaba3e3daa0f6931a3e8a2d5935109532d68260135a",
+      "git_blob_sha1": "1d45ff9ec559e461dd2db912ef9a8827d5f5881a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/screen_test.c",
+      "bytes": 2764,
+      "sha256": "e538c81880c48ebe101b4844291b19351f82c853cfd9d159eedd63b27f64446a",
+      "git_blob_sha1": "7449ca9ee4741310c1f44171dce1bdcb251a7e4e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/screen_wait.h",
+      "bytes": 1028,
+      "sha256": "8f98e920dda1eb7094381cc797fc7ff0b27914b44dc7ef90c493009f037e6171",
+      "git_blob_sha1": "72f75e4eaae45dfcba17c67202e6287361c656bc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/source_delta.py",
+      "bytes": 2658,
+      "sha256": "a701c9a35404830a6b74830235b26d3b67413bcc25814431374361aff1afdf36",
+      "git_blob_sha1": "0d10aeb680b1f77794ae43bd205ef228dccccf26",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/test_manual.py",
+      "bytes": 5375,
+      "sha256": "eefe6907cf48166afb845d81d879f3dc7550d1083255b72ac5e3e3982dbb563e",
+      "git_blob_sha1": "78ada8ef4d848ca06e406266b50445a7f6d56ebf",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/test_screen.py",
+      "bytes": 6716,
+      "sha256": "8fb165d0df7c1819c37cd0417f1173a146d540485c1ea1bb7656814145e8d12c",
+      "git_blob_sha1": "f9b16bb71145d5f6029b9326e2e3f0c4c977987f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/test_wait.py",
+      "bytes": 2266,
+      "sha256": "c99fccdeea712c919c3bde2e15dbb003c40a5a106ffddee1411472ae35897939",
+      "git_blob_sha1": "0eb46226b62e5f0bcb5ed3cd1774136e0b5cce81",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/verify_observe.py",
+      "bytes": 3265,
+      "sha256": "34be8666dcf8945469d624e58fe7fb8592394e8e012c965a0d06f3477887bd8f",
+      "git_blob_sha1": "97fe933e0c8083519658b032ec9d941b31458001",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-observe-31e/verify_run31.py",
+      "bytes": 6139,
+      "sha256": "63745a393608c1a54634539392ec93e0e6fcd34bf1515f4d292b14e54594b51a",
+      "git_blob_sha1": "9445af4238a0f05a9ba9f17fdb7de1c1a4cae57a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-pack-25/rehearse25.py",
+      "bytes": 21546,
+      "sha256": "5764a21f7d3c2b55e720acf74ad2772deb2c3e51030b68531991e9e4926eb3ce",
+      "git_blob_sha1": "cb059b1975a02c2316259b592a4c4de61bc8ffbc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-pack-25/test_pack25.py",
+      "bytes": 3731,
+      "sha256": "ec74db5da91b5e734d4176cb104a8eae63b678b5a8c82823d0294b47c9b1eb4a",
+      "git_blob_sha1": "7cc2abdd1d062bc1b776d97e8512f3ef54a95622",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-palette-25/build_ui.py",
+      "bytes": 6631,
+      "sha256": "49be053152f03a847a5c49ff0a60264bdd147f6f379c94e02cf339481b93928b",
+      "git_blob_sha1": "ceb40de57bb44a9ce484628146de18547485a453",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-palette-25/test_themed.py",
+      "bytes": 2335,
+      "sha256": "cb03daab369008451a9274ca3f1ee8451543bedcf3b5a8628c400d8e8d59538b",
+      "git_blob_sha1": "ef68d7d109a26f666fb498a87516e3e9c77af4db",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-palette-25/themed.py",
+      "bytes": 4890,
+      "sha256": "c9343aab77d76e2ab22b02e875a797110531de1c84c3c05dc2e6b6deb8bbfbfa",
+      "git_blob_sha1": "fbbdc51a3fd1b6ba258f603c28b94f999793e954",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-preview-01/rehearse.py",
+      "bytes": 4874,
+      "sha256": "f6b63e0700580553edb1739d3443507ee2470751b0171a3e619653eff660c17e",
+      "git_blob_sha1": "293c028a3e5bdae82e098d68cd78f8257be1076d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-preview-01/review_ui.py",
+      "bytes": 5101,
+      "sha256": "c56279373cc86cd57036c3755043c5e5db32657274f1f0618d1eccce83afbcce",
+      "git_blob_sha1": "a95fa2065cc27220117253e60eeb79beda000e68",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-ram-25/physical_areas.h",
+      "bytes": 9522,
+      "sha256": "c4168b96c6a9a4e52540d394719e4f18c1bd7fe3bb0946b4cd8b67260f121353",
+      "git_blob_sha1": "28fc6cf576716f5af44a2c9ff5594a57ad025876",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-ram-25/physical_ram.py",
+      "bytes": 5906,
+      "sha256": "2a7853bce567acd5060b2570ac3769a9329e6a11b851263c2d946f54b92bad1c",
+      "git_blob_sha1": "d6b4516f6f921bf7003adac84f6539c5fd933367",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-ram-25/test_ram.py",
+      "bytes": 6050,
+      "sha256": "e7f2c0e4fc548467905ff0d2b8503cc7511941d2b24d1ec13cfaa22ed1c030ba",
+      "git_blob_sha1": "03d234ebb2cbad38974085286cd13ede04b7ca47",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/audio/generate_audio.py",
+      "bytes": 7749,
+      "sha256": "4fad7f6fdb14741d936533b6760f1b234dc345fa7ef425a940838787300828d0",
+      "git_blob_sha1": "0657c767b5bd332701d1fc47fbc1c706639bf090",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/audio/inspect_selectors.py",
+      "bytes": 6479,
+      "sha256": "daf6a83a4d50f4896f28f58b8c5202bb848cb0a9f372b5c0bf8ecaeb686779f8",
+      "git_blob_sha1": "83751b614d6f012b0c4c6a1eaebc989c926c2191",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/audio/test_audio.py",
+      "bytes": 3622,
+      "sha256": "c2050bc33c4e6c188ee17f3603f210809b67eae5d5bdc7052052df22b2aac095",
+      "git_blob_sha1": "2ff22949c4015e3d67104cf20b295313baf8cace",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/generate.py",
+      "bytes": 11752,
+      "sha256": "2362184c18a0b230f3a737c3c3c0bfb71f262f108ee0406c1ba259f0fd72aca3",
+      "git_blob_sha1": "6f584bca3fbe5c68ee31b4982fda440b7fde0877",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/heap/generate_heap.py",
+      "bytes": 4588,
+      "sha256": "46925dfb93aab69c6877a86a69acaa9534c0fa30c7d1ad5df58ab4526fafccd8",
+      "git_blob_sha1": "1a684d880da193130d3b44d230fc5419d66dd78e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/heap/test_heap.py",
+      "bytes": 4007,
+      "sha256": "ed756de03c911df7076f76abdaa760bc254c4505d0fa9a75af0eadda5c9023a9",
+      "git_blob_sha1": "e35b495d7d22d6a8347999c5de755cdd85ec2874",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/mirror/generate_mirror.py",
+      "bytes": 4562,
+      "sha256": "0d5f86744a1206a4eecf297951de1c8334b8e26dc0db90fe3672bc22d585e9e4",
+      "git_blob_sha1": "e2710e5640ecfef459e0b61454ae2c7dbc951292",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/mirror/test_mirror.py",
+      "bytes": 5831,
+      "sha256": "f5c0826a55b817a8ef04da68ce6aab6da07b25e134f7717ea81efa1243c615f1",
+      "git_blob_sha1": "d1271ddc6661ac771f40cf3d21e2a04226fe7187",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/storage-env/generate_storage_env.py",
+      "bytes": 4963,
+      "sha256": "c393650d88dedae167550ea89beca3c9ce8a1d0e8f292a7be81439ae16054cd0",
+      "git_blob_sha1": "47d1a26cd3a755bf645425726921a8ef32c544ab",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/storage-env/test_storage_env.py",
+      "bytes": 4024,
+      "sha256": "7d75dee8e9487dfb30a9d1ea636f6ab31300f813f43b66c8dcc46d16994653d4",
+      "git_blob_sha1": "5dfbe25b9dc19637102f6b3eec81c72eae950a73",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/test_generate.py",
+      "bytes": 5214,
+      "sha256": "3c7c2f3799c5fdf345aba5bc20f3e630cf467a55a4bc2391dc98b656a00f8f22",
+      "git_blob_sha1": "eac2ec830db7ec43fcfdbb32a4ce0ec0a432d30e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/user0/generate_user0.py",
+      "bytes": 4438,
+      "sha256": "50fa8e278ba1175e121527ab692d366dc60d5ffbc7c9651ab7af4bfcfe82c708",
+      "git_blob_sha1": "0445e56e5d01a030a646ac95e693f8b180aa5559",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-rc-01/user0/test_user0.py",
+      "bytes": 3715,
+      "sha256": "f74814d181ff2bd9d7be8e4544547b7de7938e78b1dbba52d9aac5c08e46e5c8",
+      "git_blob_sha1": "7e99c50a5a66b58219b9571495a0bd1448c36f01",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-receive-25/receive25.py",
+      "bytes": 12579,
+      "sha256": "7b3a679f85ec41d675d4feb4c5ef0bfb04d3bd193d0a8b11f19a2a7e6eafba78",
+      "git_blob_sha1": "4b3317b1a610973235ba2e69f7f72f44f1bd8146",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-receive-25/test_receive25.py",
+      "bytes": 10343,
+      "sha256": "25d6f29cf80bbf46029b02e71e9f7b57d8d457ad2455a7bd6b9190c4fe4329c7",
+      "git_blob_sha1": "3c5c0ddecc136f041bee279c9be806826b29f711",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/build_ui31.py",
+      "bytes": 10702,
+      "sha256": "0e933792ac6280e4400f41e5844c1d33448ae144e628eb8bf7604fd6b96e76a9",
+      "git_blob_sha1": "d004ebc1a171ea199a8b1e13ade3e83c1036a3f6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/client_volumes.py",
+      "bytes": 1511,
+      "sha256": "1e5011f8360a3b1ccfbfd3fc9be196ab554e980372932928421f8745939f537c",
+      "git_blob_sha1": "67b85651edd10f27a3b4aaabce99f77995279daf",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/dispatch_report.py",
+      "bytes": 2062,
+      "sha256": "e124a07789956220b9b989711c62b05ac7dfbe62da8c3cb5165a09d48d54c59c",
+      "git_blob_sha1": "933e5645c4778740595d9a0effa7b2af08489034",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/input_flags.py",
+      "bytes": 4053,
+      "sha256": "afcaec9b5709b13c45e94e1d965e7017fc724a792594578e6a3cbb784919527a",
+      "git_blob_sha1": "c1ce9b93ea7c5bd17620bd714f66bd02ad394ba2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/input_record.h",
+      "bytes": 1407,
+      "sha256": "d10a77884c8ee3e42a75f4a844eff2f0f0cb5746000a9662e108251e1c867e37",
+      "git_blob_sha1": "50a0298b122997a48bb5629008cf4201e2307e2a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/inspect_route_flags.py",
+      "bytes": 2864,
+      "sha256": "6dccc5863e9b8716a9be2bc870f46de0d86d7a2b393fc5dc4c6d5a34d6f0c97c",
+      "git_blob_sha1": "db7de412c3ef48a8b71d1e3e7fd77e3bec716a8b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/package31.py",
+      "bytes": 5592,
+      "sha256": "2a86a0dbc4da83a8945bfb0b9a39efa77015732cacf34d079654508f606929be",
+      "git_blob_sha1": "c1f2c67f89e494218f9d7e488e11b2fcd8ceac64",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/profile31.py",
+      "bytes": 11584,
+      "sha256": "75c1fafb817fc90943d7a331b32b4c971a880017868baafd9e70e8584fb8468b",
+      "git_blob_sha1": "f2b69a821928af30a4705cd9996aad74bb80673d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/receive31.py",
+      "bytes": 9829,
+      "sha256": "5bef6b004b8d226bddbb933ffac29cb4f51466e92a0a667eed32a8ac95e545ae",
+      "git_blob_sha1": "0537a479ebf031fbdfc79f9542427bc6b91a2698",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/test_bindings.py",
+      "bytes": 3806,
+      "sha256": "9010c90fad1005f94943065be16d7f1a38e6643e5c6c4ffeab5d04cc6f6423e1",
+      "git_blob_sha1": "24edbad36896cf74480c4389313bd2eb7829b1f3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/test_input_status.py",
+      "bytes": 2839,
+      "sha256": "7ea3463ed9ba63447826613a210bfe21e7935c696e462fa412ff827a432477c4",
+      "git_blob_sha1": "086123f696bc0c8d5aee67f4aa181ad808fa8f3c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/test_route.py",
+      "bytes": 3701,
+      "sha256": "821a225e041398e018ff2c0de27594073368bd4722404bb7c70c4aa8828bfecd",
+      "git_blob_sha1": "cc4ac86535dd540caf3195912589113178a37ec1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/test_touch_report.py",
+      "bytes": 1986,
+      "sha256": "f0c6fd92b1cae14b82700ce50738733de2216c196b6b31d010a10e4b868918b4",
+      "git_blob_sha1": "7793f05ae73fe89784e4e263482010adea40ab67",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/touch_report.py",
+      "bytes": 2004,
+      "sha256": "82d45f81449f6185ac3c213c8d4a3d6a137a2654ccc1032f8bb388fdbcd5e8f9",
+      "git_blob_sha1": "ab097c4ecada4d4e6ebdd0f65a5fd3688b72d58d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-route-31c/verify_run31.py",
+      "bytes": 6077,
+      "sha256": "b1fa49d9a53256a7bf03137dedefde9b541ee2c16aae31e8785915c954061b32",
+      "git_blob_sha1": "ffe733a7a8e2f4664b25e17ef8d6cc58ee93c0b2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/build_contrast.py",
+      "bytes": 3402,
+      "sha256": "7c4651ff1cae0ea826fcc3c4dce9e0b37523976779a1eb208b2efc774bcd2475",
+      "git_blob_sha1": "3fd2d0e63cbd4728adec5566834b286266ead500",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/build_graphics.py",
+      "bytes": 5605,
+      "sha256": "6c6527c98d5d58ac2c1e44ecaeed7aa133ea5322166492c362c50cef739319d6",
+      "git_blob_sha1": "75d666b0ca7b1a2cf2874aace0244a7b32d88ead",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/bootstrap.h",
+      "bytes": 15349,
+      "sha256": "e6077bba785ab6fd07cb3b3899b7d374ec7ddf62ed2d6d4172ffcfd278a80b98",
+      "git_blob_sha1": "bd27ba157941dfd430af6162e74bfd3a86ff41cd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/layout.h",
+      "bytes": 4974,
+      "sha256": "9c7af034c9fe35afd9d107e56f9f8c6392666f63dc4b592d5d69a1665d55f43c",
+      "git_blob_sha1": "c299056ada5a003abe7a8e50c1b0807027c4d916",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/ram14/namespace_root.h",
+      "bytes": 516,
+      "sha256": "ed0af62c65b9307c8902bdb84c87c9277c776b6115a3e95bd72abac18d970d24",
+      "git_blob_sha1": "e5e1e337c4aadd170436c2b660ecf3e5254fe492",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/ram14/observer.h",
+      "bytes": 21016,
+      "sha256": "ef8a6d52731cdb68c82419d2db88a2d8292485e55361b79d0d9ce113444a01a0",
+      "git_blob_sha1": "924dd50552d7309923a4f643dd52eb934734b7fd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/ram14/physical_handoff16.h",
+      "bytes": 7058,
+      "sha256": "1ba924b6e00f7d464592084bb516136330daa68f3daded117a6b975d2c2367ba",
+      "git_blob_sha1": "f1f926e2b662740e50049bf1a715839984c73471",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/ram14/physical_main.h",
+      "bytes": 3654,
+      "sha256": "0d452b43441910eb1cd112534eadb9072a9068ccc29966dcba38aec4fa63473e",
+      "git_blob_sha1": "63dc722be760e1c5216ba621ec833da4f680d631",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/ram14/physical_simpledrm.h",
+      "bytes": 1175,
+      "sha256": "a03375c5f8249addd752f4fdf2175e9daeb007086137ccc46bc403dd9b62f500",
+      "git_blob_sha1": "23d444f6c1175e4a89a80eddbb6ff8b8d7b07c97",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/ram14/rootfs_budget.h",
+      "bytes": 5998,
+      "sha256": "1daf808b06a0d915568bad56f15217dec61d64c41a6a0718ae6df1b034ac20a7",
+      "git_blob_sha1": "4e399e017bb9019a8adffcff320b8e486490050b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/supervisor.h",
+      "bytes": 2240,
+      "sha256": "16cd7ed354d8f167f4ea941cd9961ebe6a44d9ab740f28762b01c683e9905e51",
+      "git_blob_sha1": "d7712ceaef10375f76869290384424d7308d312d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/transition/transition.c",
+      "bytes": 14569,
+      "sha256": "a2671c800f295dcb2305e20153abefaeab1ce38423489d72fa049a95105fbb9f",
+      "git_blob_sha1": "15c988e5b9fb18d14850d73b8da86e8f671c4511",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/handoff/transition/transition.h",
+      "bytes": 982,
+      "sha256": "a46fdc93117ea98e0c081bed28802f915074007b98faea3522977f16eb6e0086",
+      "git_blob_sha1": "8a2136c71b7f3a75932d65a78cb256e5cfbc1787",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/ram_volumes.h",
+      "bytes": 18603,
+      "sha256": "cccb42e79c1fa7aba12e5b1ad9015effc8bce748d8cf7bac2b441940df507c51",
+      "git_blob_sha1": "aa7e30ef53b972fe1ddc277927eb200d0c1f4ebb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/sha256.h",
+      "bytes": 2872,
+      "sha256": "45ebc2b6496e6f563a77e6c0c6ba383c803020052a2ef7185ccfa08300a1e5b8",
+      "git_blob_sha1": "e55377449525195bfa27208a06305254afd44bc4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/launcher-01/source/volume_pins.h",
+      "bytes": 838,
+      "sha256": "85261d4adfbfb9a6e8c9bae8a25a139e2f5c2ce18e8293f55d18b054e45688b1",
+      "git_blob_sha1": "cac5e9ed35437b940bed0f39accffad4e58040a6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/profile31.py",
+      "bytes": 6948,
+      "sha256": "8c3dacf3c2052de580bcf3e80ca5610f137d6e8a2047712d1afc828c02e0a03e",
+      "git_blob_sha1": "c66efed170db1add1725b0cf7ad431b7985be9cd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/receive31.py",
+      "bytes": 9821,
+      "sha256": "4730966b1822d4653f456848592e46b98cbb573879ad0e26bc84407b3bd88ecb",
+      "git_blob_sha1": "9efe8e7b300f7e82de4d238bce448d16de53591a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/replay_ui.py",
+      "bytes": 2930,
+      "sha256": "f2adff75943c89e6a8f38c88b3268a7a3b2aa3e7bf629f6703778d7989998237",
+      "git_blob_sha1": "0a32ea919b96d35276bfc3d0a2c78977e730a90d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/test_manual.py",
+      "bytes": 6564,
+      "sha256": "2a233356c50d0ae0152c36af1cd4225362a5fb3687656e6d1f612631b8093864",
+      "git_blob_sha1": "8763783f03756ed1c8b90f7e5a5103783e84c6f1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/test_wait.py",
+      "bytes": 2835,
+      "sha256": "03876f0d9a49211347bc2d40ad2094c1d06b2044ff1a77a8309fac8b18047486",
+      "git_blob_sha1": "ed1042952f2ca7d81adb8c0621728aae162c7e3a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/verify_contrast.py",
+      "bytes": 4407,
+      "sha256": "1a4cbd456754cb2b854cc5e5663813ec2fc4460cdd331ee3908a3cc14bba9a73",
+      "git_blob_sha1": "f69028fbc8fb73fd0534bfe863563a858d31e177",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-sim-31g/verify_run31.py",
+      "bytes": 6127,
+      "sha256": "8c73e7122082553ae2757f18912162027719a8aef140af764de99bc42e95d79e",
+      "git_blob_sha1": "4da65cab69fb779df200d97eb43c8be4c00f3082",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/build_graphics.py",
+      "bytes": 4356,
+      "sha256": "037ab9a82076abc6cfa56c23a1d1e31fe931e0dfcbce64a24414a17e47fc821d",
+      "git_blob_sha1": "4f3dd19d3a60c4bb73767dc7c35a68c0ca4d96fd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/build_ui30.py",
+      "bytes": 10265,
+      "sha256": "241d1b382dfb437736d053b68bbf31c1275ba0e1575870c4b301597ae75dd583",
+      "git_blob_sha1": "a1968f822607a37af2f52df71a6bce370aea2acc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/dispatch_report.py",
+      "bytes": 2062,
+      "sha256": "e124a07789956220b9b989711c62b05ac7dfbe62da8c3cb5165a09d48d54c59c",
+      "git_blob_sha1": "933e5645c4778740595d9a0effa7b2af08489034",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/input_flags.py",
+      "bytes": 3709,
+      "sha256": "642f53df9de7320b072cf24843d0352839cb87da8d901e07f523b4f327e5cb43",
+      "git_blob_sha1": "e950d83b52b183e9ec2f1073a41129b63ed1d5e9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/input_record.h",
+      "bytes": 1407,
+      "sha256": "d10a77884c8ee3e42a75f4a844eff2f0f0cb5746000a9662e108251e1c867e37",
+      "git_blob_sha1": "50a0298b122997a48bb5629008cf4201e2307e2a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/package30.py",
+      "bytes": 5592,
+      "sha256": "cc2e888fd6be94af109c573009db1faa06b0ab119416aa8eb29595507b43a0e8",
+      "git_blob_sha1": "22b2e6a8b0284e08e224ff753f36bb42786de2c6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/profile30.py",
+      "bytes": 10530,
+      "sha256": "f615c53fb3e53887e3e3f60314f3d3dd736a486ceafb2faad67a88870b9ee0c7",
+      "git_blob_sha1": "17f048394db258119673a650194ca0c2484106ac",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/receive30.py",
+      "bytes": 9821,
+      "sha256": "563d1dde623219537c9763a80af2cd0bc3391d96131a33ad0bb0a8997142ddc4",
+      "git_blob_sha1": "a01bf7745910238e84b1487c15ba0d6649a0e1ac",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/status_policy.py",
+      "bytes": 3776,
+      "sha256": "c015e22bc90767ab18baee7208fc1cf6a3b112d0f62c545ec7cd79f3a009ac9e",
+      "git_blob_sha1": "294c768144afe8322bfb5ca44a375589734a95f9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/test_input_status.py",
+      "bytes": 2838,
+      "sha256": "e74a1fc311e98cc5206ecdd63105b86ee737e668ea2ec4f0fdf3ff9a06319438",
+      "git_blob_sha1": "b8bea3a915121fe29c6d5e36924b35f2439f5328",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/test_touch_report.py",
+      "bytes": 1986,
+      "sha256": "f0c6fd92b1cae14b82700ce50738733de2216c196b6b31d010a10e4b868918b4",
+      "git_blob_sha1": "7793f05ae73fe89784e4e263482010adea40ab67",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/test_trial30.py",
+      "bytes": 7574,
+      "sha256": "c669e7df9a9ee3ea865ab4f11bc8ae8101e3acf845e655a56d7e060322f53867",
+      "git_blob_sha1": "b9c250affd9dc6fd3c6748a5365a34c0bec924b2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/test_wire.py",
+      "bytes": 4922,
+      "sha256": "20d54a39c094b3d125f387d31f565254aab74ba937caafb4860af1f00ca87050",
+      "git_blob_sha1": "ae08bcf619f84ac94d4bbdd8063444e9d1da0300",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/touch_report.py",
+      "bytes": 2004,
+      "sha256": "82d45f81449f6185ac3c213c8d4a3d6a137a2654ccc1032f8bb388fdbcd5e8f9",
+      "git_blob_sha1": "ab097c4ecada4d4e6ebdd0f65a5fd3688b72d58d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/trial30.py",
+      "bytes": 12964,
+      "sha256": "5720b045214189bb24e61129cb291f84029c34b8c98e2463ae056b98ddf5607e",
+      "git_blob_sha1": "2e49f9627b0d68d4a96fdea878c6732aa6c38610",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-30/verify_run30.py",
+      "bytes": 6049,
+      "sha256": "4565e1b3c5675d1b42308cd7861c8040500338b590c0d8d76a7d535d710d87bb",
+      "git_blob_sha1": "c01e0c2829ddfa91ae6e03909d82d7e8f0078289",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/build_ui31.py",
+      "bytes": 10333,
+      "sha256": "7c29c55df299e462e82b0227cf604afa7b3aa3b0ff688746e0dae292830b889e",
+      "git_blob_sha1": "da31ae0a042f3dccd368b1d618d8e6f9dedb5ad8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/dispatch_report.py",
+      "bytes": 2062,
+      "sha256": "e124a07789956220b9b989711c62b05ac7dfbe62da8c3cb5165a09d48d54c59c",
+      "git_blob_sha1": "933e5645c4778740595d9a0effa7b2af08489034",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/input_flags.py",
+      "bytes": 3709,
+      "sha256": "642f53df9de7320b072cf24843d0352839cb87da8d901e07f523b4f327e5cb43",
+      "git_blob_sha1": "e950d83b52b183e9ec2f1073a41129b63ed1d5e9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/input_record.h",
+      "bytes": 1407,
+      "sha256": "d10a77884c8ee3e42a75f4a844eff2f0f0cb5746000a9662e108251e1c867e37",
+      "git_blob_sha1": "50a0298b122997a48bb5629008cf4201e2307e2a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/package31.py",
+      "bytes": 5592,
+      "sha256": "2a86a0dbc4da83a8945bfb0b9a39efa77015732cacf34d079654508f606929be",
+      "git_blob_sha1": "c1f2c67f89e494218f9d7e488e11b2fcd8ceac64",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/profile31.py",
+      "bytes": 10614,
+      "sha256": "437655a849f1d4e20ba5e987307e1ce371767eb4ec0d1081d6eb730232055c17",
+      "git_blob_sha1": "a1c0568f23a8bbec1c6f24bdc41e6a05a1f2644d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/receive31.py",
+      "bytes": 9821,
+      "sha256": "017d4cc7b08cb152382913200ed5b592bbede7b5b0a09553f5ca5ecdb5c3e69c",
+      "git_blob_sha1": "ce774d5c1e5b41ea1aa9b8915e2dab9e67563c06",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/test_input_status.py",
+      "bytes": 2838,
+      "sha256": "e74a1fc311e98cc5206ecdd63105b86ee737e668ea2ec4f0fdf3ff9a06319438",
+      "git_blob_sha1": "b8bea3a915121fe29c6d5e36924b35f2439f5328",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/test_touch_report.py",
+      "bytes": 1986,
+      "sha256": "f0c6fd92b1cae14b82700ce50738733de2216c196b6b31d010a10e4b868918b4",
+      "git_blob_sha1": "7793f05ae73fe89784e4e263482010adea40ab67",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/touch_report.py",
+      "bytes": 2004,
+      "sha256": "82d45f81449f6185ac3c213c8d4a3d6a137a2654ccc1032f8bb388fdbcd5e8f9",
+      "git_blob_sha1": "ab097c4ecada4d4e6ebdd0f65a5fd3688b72d58d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/physical-ui-touch-31/verify_run31.py",
+      "bytes": 6049,
+      "sha256": "596d5b0792a754b942ba15ab9045ba446db37c95ff665f1ca8cfaebedcb83478",
+      "git_blob_sha1": "9bfd017d8a32402a83e11e7205136c59a3b1b432",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-17088453-01/BootMovieCover.h",
+      "bytes": 3001,
+      "sha256": "f1a12b83ce5e04ba7d77378076c7dcb311ee845c5f304344722aea048a69828a",
+      "git_blob_sha1": "c743bc9f6a387892d61f2fbf82f8693e1ca92fe2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-17088453-01/build_cover.py",
+      "bytes": 4632,
+      "sha256": "156e7b2b37ec075d61eecf53b56b600dc054b5ffba7a6942c2f750dd207885e7",
+      "git_blob_sha1": "e36bbd83eb12a59483affb583d31f2b203295cf5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-17088453-01/test_cover.cpp",
+      "bytes": 3661,
+      "sha256": "9af9d2f64e3efa6120e1412503d1e884d20aad66e8c4ea9e7a5bc4afcf5761dd",
+      "git_blob_sha1": "1069bd38b223b3d37f0731130989b86bae25e546",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-17088453-01/test_cover.py",
+      "bytes": 2851,
+      "sha256": "db8c42c97ef2115cb535826d1d7a4483b8fb96c6dfae1b3079d3b9646477a535",
+      "git_blob_sha1": "3b859f21730ac0104fdfcc239888539d847ee472",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-profile-01/MovieSystemSha256.h",
+      "bytes": 2474,
+      "sha256": "f2ad8a7e6e2962064126ff051ba40a61343535cdfdce7e9e0f4ceb492a1a3893",
+      "git_blob_sha1": "1b1123ce1e1824e431fc519e9734f58b96cc9acf",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-profile-01/build_android.py",
+      "bytes": 5655,
+      "sha256": "02c1f8bff6ea74018419912301069bbfc2d9390c658184bc539bea2f9c106b42",
+      "git_blob_sha1": "79e446419600dce32708f8854c0964239ee91426",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-profile-01/profile.cpp",
+      "bytes": 1155,
+      "sha256": "44bd643fc8e64df95609668950f84e62bf05d7106c5a757782f290cbb69d614b",
+      "git_blob_sha1": "d50b0d37c44448f3f2442dbdfb6d07138aeb2744",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-profile-01/profile.py",
+      "bytes": 8222,
+      "sha256": "7cf3fdfe1c6475b300495d29007f1d37966f6040d70bea420c4cf6039182282e",
+      "git_blob_sha1": "2c747a9e13566f02178ea2de2a689bd76428b160",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-profile-01/render.py",
+      "bytes": 1362,
+      "sha256": "f60f6a0c990a24b6b440e5cb1dbaee964b1d323b99866afa36b2578ab017e300",
+      "git_blob_sha1": "fc882a3a21ece113ff0557b4496a22c8de813140",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-bootanimation-cover-profile-01/test_provider.py",
+      "bytes": 3239,
+      "sha256": "1718c376d1d28dbbe94276f128d46b90f6eb9f0193db184a3671750a42530553",
+      "git_blob_sha1": "78e5aeb918224b7b1e6229d22e326e89b6351042",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-direct-source-lab-01/direct.cpp",
+      "bytes": 2008,
+      "sha256": "977447397b30fd4cc8495512f14f2c163cb3488fc606968b7c286ce228b9192c",
+      "git_blob_sha1": "e93184784f2afb520aaa74170b0dcfc2c6e307ab",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-direct-source-lab-01/test_direct.py",
+      "bytes": 8293,
+      "sha256": "d2dd9c7a8f86b66456085b58af9684476e1631e3b3199f110255dae9e1e68605",
+      "git_blob_sha1": "8ebc075ac7cef2e7be693e459597759f8c0ce82e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/DirectMovieCover.h",
+      "bytes": 5672,
+      "sha256": "5fdc04aea7260befeb779b34e03ecaa2335ddc14e3a513a2ffeff8263df4639b",
+      "git_blob_sha1": "79e693b15206faadef94cbd7bb2e2315f21718b8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/build_pack.py",
+      "bytes": 1900,
+      "sha256": "9440e121fb5b8a64fc81b7a60f73d98746e2e2fcf54a9fdebcd958e8a17de189",
+      "git_blob_sha1": "3f371185d3b503e4682fdfe37c690c1711dc6b5b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/inspect_pack.py",
+      "bytes": 5225,
+      "sha256": "116476d2c3b0e4a05139d071843ed5882b4c848aebe95e7d39a79653e7064492",
+      "git_blob_sha1": "dc5091879ddae247a8621c1e00ded3b1af412116",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/render_pack.py",
+      "bytes": 2594,
+      "sha256": "a4fc56bdc317d8336ebb9db2a0070dcfad88d2ae368e2f0ea527cc4d5713aacc",
+      "git_blob_sha1": "97f8598ecd446a57e0748db4f8c03bccf51e1154",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/test_arm64.c",
+      "bytes": 3233,
+      "sha256": "7c46acceab6dac56891d8a561fefdbac834232033ca86360ccdcfe39845ba143",
+      "git_blob_sha1": "406749a8ec4e8ed5eb325e24d757d4f37dc5b917",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/test_arm64.py",
+      "bytes": 5812,
+      "sha256": "72e7ced0e32a10efaa2c782b5bc6cd906eb88d1f4645a66763ebb7b79bf6eded",
+      "git_blob_sha1": "aa5c914a0d52aee9aa548a407892dbf3a3fb6a30",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/test_pack.py",
+      "bytes": 5250,
+      "sha256": "4d0157fe6055a3a4ef423ef699558ba7bab372d9bd7d26b1ed9b729e9f381a40",
+      "git_blob_sha1": "a96c335604ae3b952d864e6cdcf3fccfe5570f09",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/timed/build_timed.py",
+      "bytes": 5855,
+      "sha256": "fb2896b2baf6eefe072ccdea7d6d21c2986fddec0254054d7a9599143a803e0a",
+      "git_blob_sha1": "2d564cafc9ae32f98f71f8274008377d979021f4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/timed/compare_pack.py",
+      "bytes": 3844,
+      "sha256": "93fa8cf21c8e5b634e2dea8204424a6b6ebe82e96f6db382cfb1f29d6a03f3d7",
+      "git_blob_sha1": "5b353e0e766d1ef646dae852f9de88c6b7996153",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/timed/guest_pack.py",
+      "bytes": 8869,
+      "sha256": "627df493852d239ae9d2739c9660361272187a8243bc37f1e060b271154993e2",
+      "git_blob_sha1": "4954c6caaf6d3de821f28241181454cc03732d52",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/timed/inspect_timed.py",
+      "bytes": 4018,
+      "sha256": "530bb6eca4a4c9a76263c9b27a9c48a7ce9bbc0371ee216732241793fe85d693",
+      "git_blob_sha1": "21102eb2ca4bb86e5f8df41a0cc97e595e90bbde",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-pack-01/timed/test_timed.py",
+      "bytes": 4390,
+      "sha256": "9a14e9d776615e7e121dc416015c5e4414d76f9db1db8da8d874f5a59f2f93f0",
+      "git_blob_sha1": "42e53e49a4b073134d4e266e1fde71a5726c94e3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-vector-01/DirectMovieCover.h",
+      "bytes": 5300,
+      "sha256": "66317f82b73c9d6ad50402a586031ed3b71e395c2ed2f3499e13ead25bb20afc",
+      "git_blob_sha1": "a4d3388af1dff3c8d886bb7ec174954b0a330d21",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-vector-01/build_e.py",
+      "bytes": 6831,
+      "sha256": "e1ef229de88bc99f3946c6ec680b8c58040beedbf3ca0015a830ed4b0d366bc1",
+      "git_blob_sha1": "7b8f454005216b3853ec945ed7683d5e467eb0aa",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-vector-01/graphics_e.py",
+      "bytes": 732,
+      "sha256": "6feeb8734e43346c7805d30d647b01b4cc8de5c0635dee0255ca87409d78cdc3",
+      "git_blob_sha1": "efb0acf52601cba0fa9aa9d6ca7424e98968b957",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-vector-01/test_copy.cpp",
+      "bytes": 3744,
+      "sha256": "5a9851c44f2a9799e2e731efe20a2debd4b21c329c8f68b44d058b4627dfd455",
+      "git_blob_sha1": "2cadf8a37ee0b591adcb8227bd01017760cfc768",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-vector-01/test_vector.py",
+      "bytes": 2349,
+      "sha256": "d13b1eecfe8c8a492bbff70ef898690a581ba81cf65908709cd7596f6f5bb049",
+      "git_blob_sha1": "ee5d246182cf5aa2e0d9d2cf757b35ee7185280a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-cover-vector-01/verify_copy.py",
+      "bytes": 2342,
+      "sha256": "549870a60f838bc4b05543e19973938a4013d9660948d29dcee6d08236285b7d",
+      "git_blob_sha1": "1cf7a3cd29b0841a6b97f9c69625eb74ade474b8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-frame-cost-01/FrameCost.h",
+      "bytes": 1548,
+      "sha256": "590086eb7f1d1b0c95301f6e6807068a8be954a62d25ea92e12a5ae9f0ea39d9",
+      "git_blob_sha1": "fa838d536bf7a9c5a4aae0086290269e96a28659",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-frame-cost-01/build_cost.py",
+      "bytes": 4127,
+      "sha256": "ff39dcb46f798694d396c71421c56a16ba2f614187b0675df55c2e2455e66c39",
+      "git_blob_sha1": "37ba013e45356d726fc99b2a45f67c154535ef37",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-frame-cost-01/render_cost.py",
+      "bytes": 5356,
+      "sha256": "7b3580cafc0d5ec9fefde24f2fdaae9d7281e43e10e6fd248870163ceec84846",
+      "git_blob_sha1": "5a31f478e998b1b29501d97c8bc7bd5b4bf8bfac",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-frame-cost-01/test_paths.py",
+      "bytes": 6371,
+      "sha256": "6b2c3b30ff5aca5341dbaf60edf598c700bb0db2ff0dc7d8fc112c1b27651cdb",
+      "git_blob_sha1": "1b7770d08a28caa61365b2004a536d89ce85afb4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-frame-cost-01/test_pixels.py",
+      "bytes": 3829,
+      "sha256": "63eef4266a78c430c77a76292ef3615bc9d9d5e30a3c9b69086aaf7d379e2ada",
+      "git_blob_sha1": "dd8ba0a18d8e51e1523cf15848111326b4849f73",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/PresentCost.h",
+      "bytes": 2741,
+      "sha256": "3b74f71e81f3b1cea329cb38e37d0c425ed173a77e758c62ee8404701c7ebd9d",
+      "git_blob_sha1": "bdf51c7beafbcc6ee04e01f5c3f0b243d2385d06",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/build_present.py",
+      "bytes": 4288,
+      "sha256": "0d7019529a3081b586b184bfc4bd68f7cd8b5bb29cfb9c0cc7008ad5dbfa57bb",
+      "git_blob_sha1": "7f46919442640529a8feaaee7787113342c68f35",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/check_paths.py",
+      "bytes": 6929,
+      "sha256": "d0425a6c8be8afdefc28ce9d694df71cc84092cdb1e15c7f66f0e38842367071",
+      "git_blob_sha1": "cd7ce4002c13d54bb324cc928aeebeeb159fcc1b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/check_pixels.py",
+      "bytes": 3832,
+      "sha256": "3fbe0b8ea03a0f54fb5796b646592f245b767a6ac2efac9dd0b90d0e162bd9b4",
+      "git_blob_sha1": "f9b415b9afc7f4f065e7ab3c640d777fc0276b37",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/check_present.py",
+      "bytes": 7923,
+      "sha256": "a0cab6ddea0f7c2011362f2196b7273f451bbca3a3aedaf3bbb00adec3ef723a",
+      "git_blob_sha1": "14c917d46c8f892943ecf4c524f4d9d4b95a2be6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/graphics_present.py",
+      "bytes": 1237,
+      "sha256": "87c13e70f396ff08e2964cada68b386d4a2f2a96b5c4ea7a5abac6a03602db1c",
+      "git_blob_sha1": "d55e5f67afa1a63e03890d8d6736de10e61f2028",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/prepare_present.py",
+      "bytes": 3585,
+      "sha256": "33b03a4f4b7223daa6fef699c9ee97c99ddff35b4df0202306b7de63c912e203",
+      "git_blob_sha1": "23ee32650f2b623c9361e200ff8243f38d03ad66",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/present_times.py",
+      "bytes": 5501,
+      "sha256": "1bc87dff66a90542d4a708a09dc73c58e972d286d3306d70219d0acc321860b6",
+      "git_blob_sha1": "890070a541c63bc56f49ea822270ee6812f640fc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/render_present.py",
+      "bytes": 6302,
+      "sha256": "7aa331fdc55a85d867f2818cf89285b6d9d505bdec6cf38e8f0f356071b7a3bc",
+      "git_blob_sha1": "edaf9e930e3dfbb23e6309f9c678ab55cc09131b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/test_present.cpp",
+      "bytes": 6643,
+      "sha256": "6ff164a50f8b16f52a122677986073323c026b3274b07f0a51cbe6a1d38ee90f",
+      "git_blob_sha1": "1189bdfda0b63fa9cd1ab878f4983ed6be15993e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/test_present_times.py",
+      "bytes": 2724,
+      "sha256": "fad518644c30bbadd076f8e08281f0c2242b5e9e86098f5702f29a725e520d49",
+      "git_blob_sha1": "dae0086bac9caf5b444b9fa567f0112681520266",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-present-cost-01/verify_present.py",
+      "bytes": 3996,
+      "sha256": "dfacc779ce09f884852dc4f9681b793a543b937e0b292cb49a4e6748235d6151",
+      "git_blob_sha1": "f720409101021b195b2f77dd09f84cacd6573c91",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-retired-scanout-01/RetiredScanout.h",
+      "bytes": 1108,
+      "sha256": "e7eeb564c2825e9511a28cede7327fddef54b19923e8461df3ce110543dc29a9",
+      "git_blob_sha1": "f2cac329dfc460035e3cc6196245f018a915b8d8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-retired-scanout-01/build.py",
+      "bytes": 5955,
+      "sha256": "57def9c802a89ccd9172444a09f04885218dbd405a807796daf9e6c4d542dca6",
+      "git_blob_sha1": "70a8ef30426249bfdeeb8b1622de4e1871bf196a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-retired-scanout-01/graphics_c.py",
+      "bytes": 872,
+      "sha256": "4345d39d3f908b507c1db6559adf0620a9368c9bd8ba1fdba77c1184fdb4b522",
+      "git_blob_sha1": "02ec1aa4dc4b3f52d5623efa95989dbe295dbc60",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-retired-scanout-01/rehearse.py",
+      "bytes": 3870,
+      "sha256": "812dc700ee33b5518dd9ab3c737588972cbdc56911c826361f768fb2cb68c9aa",
+      "git_blob_sha1": "7dbff79bc7e1da23ea44383bffab29362322ded3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-retired-scanout-01/render.py",
+      "bytes": 5966,
+      "sha256": "a4176665ff61fb34ce3581e471ab9eb394db89382810bca436f8fdeb8bba3761",
+      "git_blob_sha1": "77826155c0349af68c765e561f10b18a573706a3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-retired-scanout-01/test_host.cpp",
+      "bytes": 11365,
+      "sha256": "db150db44becba8c5df40508aff3496823d1ed6c4d14d9fdee26cc528de292b6",
+      "git_blob_sha1": "4292693832affbd58704d9a7cd96c56501379b61",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-retired-scanout-fixed-01/build_d.py",
+      "bytes": 9242,
+      "sha256": "39ec29f2b5baba4e5eb69c9632bee7298da85ca1307a937bc8666393db32f6ec",
+      "git_blob_sha1": "4af7ae294a58823275806f894d1267d51a00b941",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-retired-scanout-fixed-01/graphics_d.py",
+      "bytes": 910,
+      "sha256": "304cdad459587cc614b896df6b99cc2fd243126f0d533abe37a7a31f6c8a3c59",
+      "git_blob_sha1": "0bfd524837f3f87e1eaa196e36ea9e214111c81f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/Fill.h",
+      "bytes": 2080,
+      "sha256": "33370d7022d3c271762f792c1d19a0e769230b59ac6c245fc39ca0a1e19d3d87",
+      "git_blob_sha1": "ceeedbfb1fc24b4f554b087a3dd4787b202a6320",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/build_physical.py",
+      "bytes": 5492,
+      "sha256": "399814eeea6a25e58c460b42dec86259f1549c1d73dfbdf1f4c13f6cb21c97b0",
+      "git_blob_sha1": "89c6a75678f73404e1754d0e47e6153e7087de69",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/build_vm.py",
+      "bytes": 5016,
+      "sha256": "215fdf8daf739481320a8b1b10b78f5598008c6a060b928e93b173ce5922e587",
+      "git_blob_sha1": "38fa61d536771365126f81625e0abc5963b8e550",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/check_fill.py",
+      "bytes": 4897,
+      "sha256": "c44c96ddd87e597f42d42bac5f20d25bbbedf5f1a7933a7543215f460e20f96b",
+      "git_blob_sha1": "589dae6ec228ce3a450a02feab1790a93c53b4e9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/compare_captions.py",
+      "bytes": 3965,
+      "sha256": "c85a726851d210ef0e40e9db8f16c27c05e3cfbec2d746d6b598bdac11348516",
+      "git_blob_sha1": "fa77d46f9f65e055459c060f281f58f7bc057c19",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/compare_inputs.py",
+      "bytes": 6338,
+      "sha256": "44a7937de89cf2e78806aa31b19064a06a2e6aee33d1f3ad413a15efbd207c77",
+      "git_blob_sha1": "85f5ddb11fe96e745be3b268acbde7e170dd7d11",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/fill_overlay.py",
+      "bytes": 5576,
+      "sha256": "146a68ca433d414489e42f0ae360d7648704b960c788c72a4bab79eeabfd5e20",
+      "git_blob_sha1": "dbc3482c9de9814f60969224c2d6a73e5e9c0867",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/fill_physical_overlay.py",
+      "bytes": 1225,
+      "sha256": "75c6b2faa09d2f7435d5db5da62918b8053a35504b6faf24900028682af3b34f",
+      "git_blob_sha1": "47294d08c3a4df38e3b07164127e5279c7e07f95",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/measure_frames.py",
+      "bytes": 6158,
+      "sha256": "aaf2a5fb569ac362bcfcd5def0aca6fb766d801a52dfbd8dde79358bfdc2d546",
+      "git_blob_sha1": "b651dfa780148eaec6982bc32ab109f686495dcb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/replay_flags.py",
+      "bytes": 2680,
+      "sha256": "c27a731e29a8ea5ec3698f5a6e108334b5aad19a05a3bc98a73779af91052fe6",
+      "git_blob_sha1": "67e9f8150bb692432a5ad553a23922079d7fce6f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/test_fill.cpp",
+      "bytes": 5810,
+      "sha256": "4c5ce127c25557723dcd6fb908937cab36fe46b021a0f7687ab21fecdbfc96df",
+      "git_blob_sha1": "d584c0d8ce8ad381c3b4bd3062875a816e61bc54",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-fill-01/ui_events.py",
+      "bytes": 5434,
+      "sha256": "5b8812276aed6b3bf6bcb84b26446ca8460207502c083c126783fcb80d8fcd3f",
+      "git_blob_sha1": "fa67174dceb9e17b2a08ff34e2f1b312a42a4305",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/Fill.h",
+      "bytes": 3120,
+      "sha256": "8a5afa320c1935badb7ce010bfe09b504c4adae1b77fe8803aa8cf96bcb1e74d",
+      "git_blob_sha1": "8a38e728814ab713d9011509a48550c05e532e02",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/build_physical.py",
+      "bytes": 5558,
+      "sha256": "a9b9901646bf73650f44c7d6c5606bdcb013c1f0588d9bb39c3f65aef6cb3d50",
+      "git_blob_sha1": "169927bfe9db9bb782870267c51687214e1e8482",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/build_vm.py",
+      "bytes": 5016,
+      "sha256": "215fdf8daf739481320a8b1b10b78f5598008c6a060b928e93b173ce5922e587",
+      "git_blob_sha1": "38fa61d536771365126f81625e0abc5963b8e550",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/check_fill.py",
+      "bytes": 6133,
+      "sha256": "ac4d8a033408e9a348094cbcb7f76f5f79123d5ba29b33bc92a51405be9aa0f1",
+      "git_blob_sha1": "789297fa004e8a00378e4adc7aade59d18ab15da",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/fill_overlay.py",
+      "bytes": 5571,
+      "sha256": "73ae520dd3ca4cbff78b6c28110cc3f30fcc9c0dd1c74ba82ff01adf9e363e27",
+      "git_blob_sha1": "71f97444022f7f9c70a72f66f52e82c8d9d2f478",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/fill_physical_overlay.py",
+      "bytes": 1220,
+      "sha256": "05487f2cf704534fdeb6cf510a79ef99b83d7274647544262045e223a850f3b5",
+      "git_blob_sha1": "6b4caf23f134f800e2e495594a2088d31d94859b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/host-tests.json",
+      "bytes": 521,
+      "sha256": "c90cf8ffaf6fea9f260bcb0cbdf8dfe201b7fcc1e78e6447e60f56adc46e1967",
+      "git_blob_sha1": "bb0a7b3b8b29e65256117aa8047534b9ae45681b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/physical-binary/GuestFrameComposer.cpp",
+      "bytes": 46088,
+      "sha256": "0208604a58af7eb874fddad8d075574e0245922faae1d10e7539b8d43014c3cd",
+      "git_blob_sha1": "53ad3ce22ea25d55f45f21f9202f2d190c699889",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ranchu-ui-opacity-02/test_fill.cpp",
+      "bytes": 7556,
+      "sha256": "ad5c0b985d00f689f5e14fc61adbfb0f57848cc131f65a747829bb1b18fd6bf1",
+      "git_blob_sha1": "fcd4584a57482a89895f91e8678dce6aad062f55",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/build.py",
+      "bytes": 5622,
+      "sha256": "672ade3db3d652842c2bd4b7dfcc80faebbfbe4cc0b3c681dd7d278ee6787968",
+      "git_blob_sha1": "9f826acb3cf476f396063a9d984966d0416f67a9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/handoff/audit_policy.py",
+      "bytes": 3658,
+      "sha256": "547206f7abfd2bb6591af5ee9d8eeb219a90ad55e182e5e39cab827ae58bb932",
+      "git_blob_sha1": "01a24d3745fd0fd7ca2908715f8c23ae13c95c5a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/handoff/bootstrap.h",
+      "bytes": 15349,
+      "sha256": "e6077bba785ab6fd07cb3b3899b7d374ec7ddf62ed2d6d4172ffcfd278a80b98",
+      "git_blob_sha1": "bd27ba157941dfd430af6162e74bfd3a86ff41cd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/handoff/bootstrap_assets.py",
+      "bytes": 2779,
+      "sha256": "e7451adfc3b2e81f7842badfe5d7d474e876fb4b4381a79a732372963d92c966",
+      "git_blob_sha1": "ee2dc474ceaeae4ece62a73db92c38daf30dc13e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/handoff/layout.h",
+      "bytes": 4814,
+      "sha256": "0a3f25646417f0617b2f1edc04fb8feee1b28c20cb812e4b5cc9eaf54abcbf81",
+      "git_blob_sha1": "fdab66848746c54c6f2a2ed4a2758ea6148eb4ff",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/handoff/supervisor.h",
+      "bytes": 3523,
+      "sha256": "0dfe54e32519c4c57623d218cef9004ba7829136ce63a5756d6fb63f2e192990",
+      "git_blob_sha1": "914efd6f2286e7fd5a62014a0747d54d5b06c105",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/handoff/test_supervisor.c",
+      "bytes": 5616,
+      "sha256": "6ea936d5cd31a23fed2df061a8b65fed3d6bb64c5a5ea1f318f708e36b9adea5",
+      "git_blob_sha1": "50f36dee97318ac1e49f1ee15661a2ae19a627d6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/handoff/verify_layout.py",
+      "bytes": 3263,
+      "sha256": "c07cefe96ff70eb02df9c385eaeb31a9f475fff1d0f69a39e289fa7a7f350e2e",
+      "git_blob_sha1": "493257dd414125e959d6c705c138a73c6b289e0f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/handoff/verify_supervisor.py",
+      "bytes": 2249,
+      "sha256": "4d5b65a13dd430e873a915f8dddaf9cfe2b1fce26aebe889db0d7ace3a12a205",
+      "git_blob_sha1": "c46e87518cd8ae8c71d9f78ae4d150e5528fb0ab",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/ram_volumes.h",
+      "bytes": 17459,
+      "sha256": "59e4126e1abd4674ca40f2f32438c230255f105c3fd2b2183cbbd2aee5083bbd",
+      "git_blob_sha1": "4b8e446f7feabf2a2e90cf780152c6c5dbbf2182",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/test_receiver.c",
+      "bytes": 4996,
+      "sha256": "c54ede973dd3be4be25bd245ce72190a64f6ddc5a6c2d35086dd4637bb0ae11f",
+      "git_blob_sha1": "9f5f3042057d12cb1928851266b243df1d40f43f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/transport.py",
+      "bytes": 5004,
+      "sha256": "7dcfaf054a9a5754bac2012dbdafa1d48e07d94458c163708d5a655721dd37a8",
+      "git_blob_sha1": "70a0900930c92c770c7ffbba95557b48e2c19b25",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/verify_native.py",
+      "bytes": 8649,
+      "sha256": "cfaeff2ef8cfa268ccea2683c7c800497982d7f726e6b5276ecdc893dddcfe95",
+      "git_blob_sha1": "7f80958614c2338dd4b23ec54abd3de42cf71121",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/recovery-volume-bundle-01/volumes.py",
+      "bytes": 3018,
+      "sha256": "119d502ed33b49655ba43b9f42e3ed4095b30d90470166f7c2bde35220081f8d",
+      "git_blob_sha1": "14d4287e6fb58367cbb788d498f1af0d19529c3a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/simpledrm-vm-panel-01/bootanimation-rgb-fingerprints.h",
+      "bytes": 23150,
+      "sha256": "f5785f330d250247e770ad8789d6a2e40c7ca371214eb7fc54c492a774829996",
+      "git_blob_sha1": "d9cec3b2920ae253d2c1bb372adee2c2a79f9363",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/simpledrm-vm-panel-01/generate_palette_frame_hashes.py",
+      "bytes": 3111,
+      "sha256": "bc49f6a0faf030f378ccb601b9c9cb07950bc1b952653a269cbdbe14323cbce5",
+      "git_blob_sha1": "d5be0f40d289b47e248062a25f34b8c15eacdf84",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/simpledrm-vm-panel-01/panel_cover_reference.c",
+      "bytes": 1636,
+      "sha256": "87abd244d97c79161b7869bbc10948e77525467c626d50cafba095e77a4e84e1",
+      "git_blob_sha1": "010ffb7f281cd8476996e6220a069cfe04bc1cb1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/simpledrm-vm-panel-01/panel_vm.py",
+      "bytes": 12510,
+      "sha256": "15c78b569cdc7ca3f72285cd2e64e48dc85e14b6a93a9d360cbf54805dea7581",
+      "git_blob_sha1": "4d1166ce20d17b45f3dfb12eedcb7a3ff4af5627",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/simpledrm-vm-panel-01/probe.c",
+      "bytes": 6520,
+      "sha256": "0221aa16ce3efaf85b35078d4f7b318e525540508a10c7eb9acc8e0db9af3a51",
+      "git_blob_sha1": "c9e58d03ffc044216256fd6a0a1f03f5fcf7397b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/simpledrm-vm-panel-01/test_panel_cover_reference.py",
+      "bytes": 4055,
+      "sha256": "b0c50f8263bcf2113bdca068724de70d610202579b0b1b60c685b396e8e64081",
+      "git_blob_sha1": "197dae417fa57943bce2e470fd0da9cf426e52e2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/simpledrm-vm-panel-01/verify_animation.py",
+      "bytes": 5164,
+      "sha256": "9e373ba42d57ab45b4124b59dd8d1ffd626b3179f8bf278f8cf14f03effe644d",
+      "git_blob_sha1": "53975ff9892ed6d1a46026236222adb8d7b12443",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/simpledrm-vm-panel-01/verify_panel_cover.py",
+      "bytes": 5392,
+      "sha256": "e7b14912013cb071a369513aa54b3d00b86031d118c4bd9c4c9302a21ec87d53",
+      "git_blob_sha1": "736d043499681ec55819b099a9dfc28397735199",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/software-hwc-cuttlefish-01/build_brightness_probe_overlay.py",
+      "bytes": 5140,
+      "sha256": "5157fac2647c61143f7fc9e75a0d414114793ff53fb4a4a6184f104b20f51208",
+      "git_blob_sha1": "11c1dec3ce86e31b01106229fdd56141da5d1e2e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/software-hwc-cuttlefish-01/build_product_services_probe.py",
+      "bytes": 6989,
+      "sha256": "0c85f3e6bbeb031d4d9d3f67479b69e4f5d20b71a64f0fdec1bd79850ba74dda",
+      "git_blob_sha1": "0c1d5c73186dda75d4a9d1d3a4c906958f98e998",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/storage-warning-88/inspect88.py",
+      "bytes": 9971,
+      "sha256": "cd1aaddf49caef0969185d153b2dfb26c31ebdeb73926879b55d2c9b43a7cb5a",
+      "git_blob_sha1": "f89a6f1d7e285037440e69a34be8c03d8cc1c0ea",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-apexdata-verity-01/build.py",
+      "bytes": 8811,
+      "sha256": "40a8cab12463d5f048756662ce70341fd2c42b7090574cdf4c2a4e476dfd8af3",
+      "git_blob_sha1": "847e1d6a927c948bbfb3d61771a62f98f3b885a2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-apexdata-verity-01/guest_verity.h",
+      "bytes": 4560,
+      "sha256": "c711126bd795eeebbcc28feb6ef41aa411759a3c73555eeff10e3efa12cd0256",
+      "git_blob_sha1": "5978c8f8cacab9cb4dcdf88e440e111445579bb5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-apexdata-verity-01/reconstruct.c",
+      "bytes": 973,
+      "sha256": "27a105f3e567a0d1bd0745a9468de207661e0de9b450f6fe9033c7ba723b1570",
+      "git_blob_sha1": "99e56c4c9d46ca9531e0717508041a4cce34e0d9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-keymint-profile-01/build.py",
+      "bytes": 13522,
+      "sha256": "5a6707dd0cb4119a6712d506a3d3f086a4b51e0e559a16a37487ee9ab7c658be",
+      "git_blob_sha1": "fd65279aac7fa76a1036825706e624263d8978a3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-location-profile-01/build.py",
+      "bytes": 9998,
+      "sha256": "2fc9b7f954aff38732cbcb8e609937ae2e79ffbc2c40fb0819a1cb193b377505",
+      "git_blob_sha1": "6bb99393d510b58104c834c83df6f809bbd879a1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-location-profile-01/test_location.py",
+      "bytes": 5563,
+      "sha256": "6dd04418cfdbe4ebe0d74fb20544d3e77d0108ac64a84887a5813b927798b757",
+      "git_blob_sha1": "da6d2f1d76282947d372c754afe7f93e1ae8a27b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-misc-verity-01/build.py",
+      "bytes": 10660,
+      "sha256": "629d9e7a87ecb140fd672a509b4ff68cfde17827b2e800e1e56ddc678acf8000",
+      "git_blob_sha1": "31cc17e266bc3cf688a696c97e4b1b44eff691dd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-misc-verity-01/reconstruct.c",
+      "bytes": 1645,
+      "sha256": "36c900b4808bc40deb4ea48c93d91f0fe81de7936dd78a845d0c06ffe0833c12",
+      "git_blob_sha1": "129aa7cd04b1bc2173bae8c0b3798d623df5fee3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-misc-verity-02/build.py",
+      "bytes": 10663,
+      "sha256": "81aea8558ca099805294986490b04f0bd67bdb342fe7960842d873d4fe7f73f8",
+      "git_blob_sha1": "92f79df3a7a6eb738a76420be87db3031a47ee99",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-misc-verity-02/reconstruct.c",
+      "bytes": 1646,
+      "sha256": "ade9e46792f0ada1ed035672432f3d905fa398d9068f64c8d4f16b9391b8ec97",
+      "git_blob_sha1": "2d98d4256dd3913276044fb2eab80478c5996cda",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-palette-overlay-01/build.py",
+      "bytes": 18754,
+      "sha256": "b0701d76bb8b117cfcfc1310109582b5df89fc20952f5c7ca9e9287664fdab30",
+      "git_blob_sha1": "9d81f0dabf7ef541ad9b0aa40c1fdc21d807281b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-palette-overlay-01/test_rro.py",
+      "bytes": 2721,
+      "sha256": "7ef2ca1e2b9161c55ebc89659d7e859ef84fa5d45b81817d3cf69b99e8ecc8c6",
+      "git_blob_sha1": "19da80d1a7e6da95f60a35e700dab2e28789058a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-radio-profile-01/bind_radio.h",
+      "bytes": 1572,
+      "sha256": "f6f2fb9f99b0daf4976725b880482fda7003afa1b9c56a24a9cbd0e01f226f1f",
+      "git_blob_sha1": "6a4a2788d25570744d509d2effb34d8fb59bda97",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-radio-profile-01/radio_bind.py",
+      "bytes": 2653,
+      "sha256": "38d0c548da05c64a0dc23e8052fe261b964e81053707321afa1f95484ff810c8",
+      "git_blob_sha1": "5b63a44530aa528535a8c3064f7d569bfd6ce19b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-radio-profile-01/ram_radio.h",
+      "bytes": 3428,
+      "sha256": "2e8d983049ff78c3c0359ab23692cb8ef585805ac14f3b90d78a61c56a4e86aa",
+      "git_blob_sha1": "cfec470809c14c6fe4979b11dc615695b6cc2294",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-scanout-audit-01/test_scanout.py",
+      "bytes": 12605,
+      "sha256": "334101dc44dc56b561b63e011fb04f4eb96433e7f863b017df4b38a1a2c4bfe7",
+      "git_blob_sha1": "651ac7090f96f4187dc4e45fbe04c90979ce3eb3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-contrast-02/build_contrast.py",
+      "bytes": 6623,
+      "sha256": "81b5969c011f96377b39837abbea9e7ad9528e4a1a7c508446865b9a262f2cf2",
+      "git_blob_sha1": "52823e664e6b5d4759324806293a711362350819",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-late-04/inspect_controls.py",
+      "bytes": 3116,
+      "sha256": "269c1f7a7b8726c71368f26f2668fec37971dc3596ae4a831181a997ec0ab26c",
+      "git_blob_sha1": "a0e2e49848a0107e5e49c4036882359c8376248b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-palette-01/build.py",
+      "bytes": 6907,
+      "sha256": "3a6a50104fd64ba328a3cc5ae9e67b5bfccccd5cea900fc35d2251e8c31ed973",
+      "git_blob_sha1": "9ee97ae4ac8bb60e38c494979811d68e5c59fb4a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-palette-01/check_frames.py",
+      "bytes": 4219,
+      "sha256": "8d2999e152618a866644d2696e3746dfd4a530c3b096dd45dacc8e9db4d3bfee",
+      "git_blob_sha1": "dacda4deaa5e19d953c52c75cf648dfa43ee5b98",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-palette-01/design.py",
+      "bytes": 8387,
+      "sha256": "f201ea66f02973e4b08d63ad3247ecb092e5bd67f13adaa532a0d284ba4d3849",
+      "git_blob_sha1": "c8af145db734ea10cdc9827b93b7ff09403b7fc3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-palette-01/palette.json",
+      "bytes": 201,
+      "sha256": "799cb115be144807f941a1568b61ac6fd04aab094bbcf01b5df434fe5b3049e1",
+      "git_blob_sha1": "7e0d5d9ea1cf306abf4ffe31949ab9d395ae587b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-palette-01/test_design.py",
+      "bytes": 4439,
+      "sha256": "9eafcf42b087fb1624d5c9d8777c55dc07eee15e1d901ef02b15405a4a228bae",
+      "git_blob_sha1": "7efb146ec29a719d01068cc0219ab91837944598",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/audit_layouts.py",
+      "bytes": 3969,
+      "sha256": "c6b1bcf6fbf7546c73358c4d35ba49d19f677b84014fb3140e1a454faee94a64",
+      "git_blob_sha1": "718f0361d0e78becf039166f17c53fb27c456404",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/build_sim.py",
+      "bytes": 8333,
+      "sha256": "0976fd68ed385e0177c530f223479f0f49c51ca18ccd582637b32b083b545769",
+      "git_blob_sha1": "37cb8531b15cb87e33bca4802170aa21d577b388",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/compare_profiles.py",
+      "bytes": 7381,
+      "sha256": "1d2a28ec467d0f58338c049b5d6d9f86a1d268df78c19147b1969ef8bd10dd8c",
+      "git_blob_sha1": "5e24a5442dc7d2065042f5f11b4b381cb23afc2e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/labels_112.py",
+      "bytes": 4566,
+      "sha256": "5326979e3d7afabb54740d12d7ca1e13bf2b2e74e1884d3002c0443731b69979",
+      "git_blob_sha1": "3a830893ffba8c2c3f731a73b3d7213afd0a82e9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/readability.py",
+      "bytes": 6552,
+      "sha256": "fe07a5fc54aad7493c2b7555c915c12923366b3080fce2ade979fd0934e7c9dc",
+      "git_blob_sha1": "28cfc76471a6d8c314403243971e45fc8cf5978a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/res/drawable/br_sim_background.xml",
+      "bytes": 224,
+      "sha256": "f104cfe1992cf147cb26808521328dcd31109500589c11736c835b7bd95d5975",
+      "git_blob_sha1": "1704853f22de817dab2046eb52128b903b458d80",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/res/drawable/br_sim_button.xml",
+      "bytes": 535,
+      "sha256": "fd8a049e6c9603d7a0b9284319a8575fcfa088653ec50357d049eeb5503013eb",
+      "git_blob_sha1": "f8d298fac81dd125e338fcd6f93e2a1d22e66735",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/res/drawable/br_sim_icon.xml",
+      "bytes": 620,
+      "sha256": "3722a9d3177fb33b8dfa57ea1419f7ed83a069a4eded164d57c2cea4dc012830",
+      "git_blob_sha1": "666a9a6417bc4e82cb13b6515bd2d21dd84c88f0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/res/layout/activity_moto_sim_card_graphic.xml",
+      "bytes": 3049,
+      "sha256": "db172c67bec0f02d6f835bb66a430b14b66b7aa485d1bf6a8490f123d36842f7",
+      "git_blob_sha1": "1f524c0ed06ce3c4475738b73f3d2a70b317a0c9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/res/values/br_sim.xml",
+      "bytes": 161,
+      "sha256": "bb808c1f69bd4cfeb1ae4803a44155d572baf595c86a777295385d37c5eb888a",
+      "git_blob_sha1": "d374cde64b1cda3b0e7af09c7dcff515e6c3cde3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/screen_evidence.py",
+      "bytes": 5392,
+      "sha256": "8acc2f54d2f50d4880fdad14c71a3e3e15a461c2bdf87362adeda182f066ebbd",
+      "git_blob_sha1": "8ea85e1f9e163fd27e8eed49e2aa76503922039b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/AndroidManifest.xml",
+      "bytes": 304,
+      "sha256": "9d57626451f988c0cf20d6a0db6e120f60f78bfa4998bd6959e99348f85f7337",
+      "git_blob_sha1": "320617454fd62e268f66fea23047acaf1bd388c8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/color/bloodrose_halo.xml",
+      "bytes": 693,
+      "sha256": "ae67371f9b399ef77eb7ec5259065780ad13187dc835df10732855370fc2c581",
+      "git_blob_sha1": "33654574c6819b0a5a675527cf7474f05b5a5595",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/color/bloodrose_primary.xml",
+      "bytes": 205,
+      "sha256": "3180b00ba03a2fd56de075f994606ffd8240b78a8a4eddab6729a8401bf7707b",
+      "git_blob_sha1": "3221f5752d8849ff3b6b24f637af661404a31a04",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/color/bloodrose_secondary.xml",
+      "bytes": 205,
+      "sha256": "9c18b9319c35e30e5b1f2048b1a055d96115a85c92aaca5e91a12ea8fbdf6638",
+      "git_blob_sha1": "685532e5e2f45390be34f5d2b23a323c0ccc13d9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/drawable/welcome_bg.xml",
+      "bytes": 273,
+      "sha256": "b87440aa718f12c19bd768d620f072224d78b0ea1f53c24b5b4dbf66ee8ac26e",
+      "git_blob_sha1": "8979b14f3dd02f82b91f943c716debc435fb40b9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/values-night-v31/theme.xml",
+      "bytes": 1690,
+      "sha256": "edd4e3c5ec21520ef20f6c6320c38fbdb2d2ed7990c1492cb8458e16a1e20ab0",
+      "git_blob_sha1": "157f6c62068d9b05d48fd95a367d7f3cbe8488bd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/values-night-v33/theme.xml",
+      "bytes": 84,
+      "sha256": "bbc967fe5e0d09ba20db2ececfc76e3ee8698454f993bc803234b1d3acd08136",
+      "git_blob_sha1": "50b630bfc753d347bea15c3a3bb90c592460b01d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/values-night/theme.xml",
+      "bytes": 211,
+      "sha256": "4ef059060644a7863b3780d77e9f6734673c63cd3e7d5a637f889836960b1428",
+      "git_blob_sha1": "eaacc8a3fbac9014183e7cd455644a99c85b9b84",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/values-v31/theme.xml",
+      "bytes": 1210,
+      "sha256": "803e8ce62db1f509af8861465c81625100220b0ebff42ff97425059fa303dedd",
+      "git_blob_sha1": "4f876f74c451f63c19401f8123005b80c7e11a0b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/values-v34/theme.xml",
+      "bytes": 97,
+      "sha256": "99d453e44ce5a4ec0d566dee9105d8703fff079d9b1cc489be6ca17849beafe7",
+      "git_blob_sha1": "3c8973010b656c61dd66ab4efcc85d4d1c15f722",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/values/contrast.xml",
+      "bytes": 553,
+      "sha256": "9cf278c506f701fee256b2c033bec11f07cf80e92c8dc9eb52c70f371746a163",
+      "git_blob_sha1": "a7fd6438734dbb3f91230f001b738838f738459d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Google/res/values/theme.xml",
+      "bytes": 5648,
+      "sha256": "219a213dc2c4a7eb96d09b0a88da5a75973a78559fb25f8c06d2e651396d98d8",
+      "git_blob_sha1": "d5efd0882f5768a2e9b7e339756081e6f9e7980f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Moto/AndroidManifest.xml",
+      "bytes": 331,
+      "sha256": "edb9a29c837f396abb04aa7d75301e5c120a9c477896c84e357ca26d06a0b588",
+      "git_blob_sha1": "3121f8366dee06cf83a28989e4e4295e70737561",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Moto/res/drawable/welcome_bg.xml",
+      "bytes": 274,
+      "sha256": "ff75e1dd5b1b9866d14dc9f1c47805dc580244ade459c56316a21886a45602ec",
+      "git_blob_sha1": "7c3f0fe702dab61c766a62815adf65d56075edcc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Moto/res/drawable/welcome_bg_0.xml",
+      "bytes": 693,
+      "sha256": "ae67371f9b399ef77eb7ec5259065780ad13187dc835df10732855370fc2c581",
+      "git_blob_sha1": "33654574c6819b0a5a675527cf7474f05b5a5595",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Moto/res/values-night/theme.xml",
+      "bytes": 761,
+      "sha256": "ff23d31903f98e077c14d84c224bc3f79fe5b910f1199eaaea370fa81e35cd72",
+      "git_blob_sha1": "445302abca38b5dc399061bd7f20a7ee48799850",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-setup-sim-03/signed/source/Moto/res/values/theme.xml",
+      "bytes": 7324,
+      "sha256": "8fd411bf98b779ec20f8e2192422996b42322aab0a0ba900260dd60d87e2141a",
+      "git_blob_sha1": "0c760217f69c206d6264e5af849718a0c34fc13b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/ui-user0-profile-01/user_zero.py",
+      "bytes": 1535,
+      "sha256": "fae5a0834dd3fa453e3034a7022b1edabfa86d9a76534a22354ba2b0d087f694",
+      "git_blob_sha1": "d2585800723d7acd45806042d8844e79f5c5b98b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-art-firstboot-01/audit.py",
+      "bytes": 11161,
+      "sha256": "a9461e4ae8e40e543b0cedcac61931ffcf5dba746daaae96e29b3f059d720a56",
+      "git_blob_sha1": "f162ed1b3ef388da1013fcdbac42e044f31053d0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-audio-hal-01/audio_inputs.py",
+      "bytes": 10571,
+      "sha256": "9e192d25a0b71ce5a40880b5da31c44dc4684d17db3a46357907f32fa2b2a1ea",
+      "git_blob_sha1": "2dc837111229e7a77ff595e9123291531487df4c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-audio-hal-01/build_audio.py",
+      "bytes": 10198,
+      "sha256": "f7c82fda7b179e474f84ea9c049c78e603aba1940f24d359b6c760f764bdf284",
+      "git_blob_sha1": "05b4b7daab69e5f426dec02aa464609be9b230e9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-audio-hal-01/test_audio.py",
+      "bytes": 3930,
+      "sha256": "80722dc20ea0040f4a338bccac6034ad60d52878d657c9bbe8d6451ccca46702",
+      "git_blob_sha1": "16fd3d9182116f22307221cd308562e9110e508b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-audio-profile-01/audit.py",
+      "bytes": 8017,
+      "sha256": "c56947eb17c67d72dd00d568ba51eba2a5765c7b512da98eaafcadf115ef0e11",
+      "git_blob_sha1": "31f9a3ad3b44345d947b2a272d7ba183beab7802",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-keymint-audit-01/audit.py",
+      "bytes": 16993,
+      "sha256": "ec28b114dd287082f45a92caca874a90ceae1784a6d7aa7553c99ab879560cf7",
+      "git_blob_sha1": "f8947bfcab51a66a6570eaee825f887a41c204ce",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-netd-audit-01/audit.py",
+      "bytes": 9117,
+      "sha256": "75d08e937698f02d8faa4516574e49e767c41afcfcbf971b8de84687168c5c0c",
+      "git_blob_sha1": "dd4c7b89a0d244db2de2012d3751f2ab60dcede7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-netd-kernel-01/assess.py",
+      "bytes": 15454,
+      "sha256": "52cb1eaf8220484fdd808abf8d54318a6f42da468fbc52ae040b716bc48dba03",
+      "git_blob_sha1": "6b89e69d94096f99af0e08497c21b0605fb83549",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-smp-01/build_dt.py",
+      "bytes": 8306,
+      "sha256": "590ab62c0a24d2eb49a519372f119142f7d0d5fb305c5aa06a68d957bf1438fe",
+      "git_blob_sha1": "8093693c772b994d5a9ca26e21fb392c13f387c4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-smp-01/check_monitor.py",
+      "bytes": 4769,
+      "sha256": "e24445b064aa3ec1573bbc9f7de57f75dcc5ba9201cbdb8c232bba5f6e433cc0",
+      "git_blob_sha1": "a9b9b16d8a18ea0f54a8b777e6ce10f11e63dd56",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-smp-01/host_sample.py",
+      "bytes": 2559,
+      "sha256": "c48ca2053a8ea769a7b1d9da31726466407f6cc8f0eb2ce0c47ec8c8adeec344",
+      "git_blob_sha1": "51f39c8456fcc1d8ca221f425f68dbf98604491b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-smp-01/study.py",
+      "bytes": 8227,
+      "sha256": "070282077ac88846254d9556d2816a3ef069dbb8a798af6c802083cc7de01dcf",
+      "git_blob_sha1": "406fdbcc9eec8d2c9178c2e9ecab88630d941e00",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-smp-01/test_dt.py",
+      "bytes": 2285,
+      "sha256": "d56b9093d7bd02ae396a1f467785eebfa8124501d4031218d9b8f4424521b4a6",
+      "git_blob_sha1": "17053611c8ffe69ff5d2a0fe38a529eccdf512fc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-storage-config-01/build_storage_config.py",
+      "bytes": 9883,
+      "sha256": "8a7f47521bd55dc7dd643d425c8d511eff8980d413108171f4e29c68e9c7582c",
+      "git_blob_sha1": "4a55bebfebfbb03f88652699ebb9008feca8b905",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/vm-storage-config-01/test_storage_config.py",
+      "bytes": 2509,
+      "sha256": "8247643fcb22f96afbf01efb4a01c05f4b6dad84dd6a2bb4c4059e64c3a57267",
+      "git_blob_sha1": "77f6204e91e912761ff44d33b7ebbd3304452ae9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/window-route-abi-01/build_clients.py",
+      "bytes": 4856,
+      "sha256": "c98687ceb486345311b85f0cfae34671ebe5f7232408b6d215216df81699e3e0",
+      "git_blob_sha1": "94e5da19213fb236b66221e5fdabc079731cd9d7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/window-route-abi-01/client_route.py",
+      "bytes": 6496,
+      "sha256": "721f0f1640b8c8468dd9d0e66ff82bc52a67e500ad8244d42403c2b18842c488",
+      "git_blob_sha1": "39062332960b24b6042b880e7c44b4fbccc77547",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/window-route-abi-01/inspect_route.py",
+      "bytes": 4073,
+      "sha256": "3ec6ff7766ef4c3037b305ec5c42aa5a63e5b64f287cdc19338c4b64ac2b73a1",
+      "git_blob_sha1": "6f4b33c2231f6c641c320bdb672af3fdb3d431cb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/window-route-abi-01/proxy_ids.py",
+      "bytes": 2559,
+      "sha256": "8e7e624338a99bb087da59dd7a8f226ec070babca7524172ab6d5f0931a48568",
+      "git_blob_sha1": "2da8216f06a29a290e0b187df6cd900256c60fdf",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/window-route-abi-01/route_volume.py",
+      "bytes": 1696,
+      "sha256": "985bfefb5778fa3b328113a9a932c2ac6deef54a6e86eda96ab78b03d73e8e8d",
+      "git_blob_sha1": "45d64398effc77ad52485cc72c2c8eba7b14c025",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-21/window-route-abi-01/test_clients.py",
+      "bytes": 7045,
+      "sha256": "dc30bb26793dbca17af0aaacd586467a10a2bc244b5b1b4b3a8648d8ef781dde",
+      "git_blob_sha1": "71188beec9bb99e1314f48a63c64d898be325449",
+      "mode": "100644"
+    },
+    {
       "path": "diagnostics/helpers/bpf/bpf_probe.c",
       "bytes": 8865,
       "sha256": "0a7d25f520e7dfc7d5dcc9956c1064d6925ce7fbf1955df0e3aeb18560cfc0df",
@@ -888,16 +4619,30 @@
     },
     {
       "path": "docs/kernel-source.md",
-      "bytes": 3395,
-      "sha256": "3b3e6924284414be7e5ffdbc1fc83f59cb5c291c1d3e69681808c0b999cd4160",
-      "git_blob_sha1": "35c0db162c0725e5be2126aad8eab7d38251f003",
+      "bytes": 3582,
+      "sha256": "674a0b7395e3bd871796ae850b35224e0db19bd5ee8ffa601f6b0c61e2d7764f",
+      "git_blob_sha1": "145ae0c07c8465d847b01d079e91b28aaad8decd",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/phone-2026-12-21.md",
+      "bytes": 5452,
+      "sha256": "dc7ed6fc0f7ce3176019cfb6ce08c105bd40a95430c5eec29083d2f31d61621d",
+      "git_blob_sha1": "78bca4299dcd2ead574c3c7ba6adf556f950fb64",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/powervr-2026-12-21.md",
+      "bytes": 3802,
+      "sha256": "301ae085af3bb9bb248203cfcc3ccd7e42380f8e6733f7843cace9e8bd2242e6",
+      "git_blob_sha1": "3a5e91b4c285f6715f62a06158ad45f130a0f570",
       "mode": "100644"
     },
     {
       "path": "docs/progress.md",
-      "bytes": 4731,
-      "sha256": "e110e54a02bb85f8771d133831d69c68cf9bf93912eaa8d24b8a063e4da11fbd",
-      "git_blob_sha1": "d721fd21b989aa3cf49611ccce44da501b6aaf92",
+      "bytes": 4955,
+      "sha256": "764770d9faf291251db50fcb67c4bbce6f60a768af803d4958036e6b8c15e553",
+      "git_blob_sha1": "687e3e60f42a4c3a0282718d2992db8d2fb15054",
       "mode": "100644"
     },
     {
@@ -916,16 +4661,16 @@
     },
     {
       "path": "docs/roadmap.md",
-      "bytes": 2264,
-      "sha256": "04447cad2005b7b2e1acbd7f2360725908206f6978fe43092e5b834eb412f0b9",
-      "git_blob_sha1": "436cbc57398f22c53276a0341a91adad31abc0ce",
+      "bytes": 2602,
+      "sha256": "bbdc8f809f6ac3341e35100b688b422b7560683f0364d5d1dc78c34ebf434591",
+      "git_blob_sha1": "a3dcb9905c806d9a9a368b6ac587966e64a491ad",
       "mode": "100644"
     },
     {
       "path": "docs/testing-policy.md",
-      "bytes": 1976,
-      "sha256": "4cc42d7e9a12dadd140924160bd04efb8eca196498f5826679766c307fce7678",
-      "git_blob_sha1": "a18c2ebe56478b352d28bcb49a21447276067dad",
+      "bytes": 2238,
+      "sha256": "f4501c33df7dbb08216f3865d065467efe8f155599a686a528bf72c76a30563a",
+      "git_blob_sha1": "6fc04749198a12b72001916b774b55b6c74c8752",
       "mode": "100644"
     },
     {
@@ -937,9 +4682,9 @@
     },
     {
       "path": "kernel/README.md",
-      "bytes": 671,
-      "sha256": "b793883d3d4f7c2d7b9bebbff58f6c76036c032c4330e0182ded1b00c3776b47",
-      "git_blob_sha1": "bf4c4c6f495198e0c33961d46b6f0f8460ddceb8",
+      "bytes": 829,
+      "sha256": "f5a9baad38b60c75848f652239fc5e35a9683c4c19713b3f47325a190b1f48eb",
+      "git_blob_sha1": "27bc0fbd23ac117b2eb300887462072e7ccb5acf",
       "mode": "100644"
     },
     {
@@ -1160,6 +4905,41 @@
       "mode": "100644"
     },
     {
+      "path": "kernel/profiles/cph2205-31/0001-ack-to-base.patch",
+      "bytes": 152168,
+      "sha256": "784b453a232294caffe34fbda097eef20f3137d624e436e6530d8b0f9919fe87",
+      "git_blob_sha1": "f26ee47275a490642053db7d952188e03feda019",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/profiles/cph2205-31/0002-screen-i2c-input.patch",
+      "bytes": 76403,
+      "sha256": "f61510d163b65d6458a03feb7aa958e9a1ea12c3acb7c2c3f01b92182a2b99e9",
+      "git_blob_sha1": "e3aaede8ba4e336a43baa87e44a0761d2b298ef4",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/profiles/cph2205-31/README.md",
+      "bytes": 2735,
+      "sha256": "d7bc1e2344b152b54bda7f60e502f901376460b2565567ce42be5c3b9bb31aef",
+      "git_blob_sha1": "51cb657a00187f9319d110dcca60b8b51f86d906",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/profiles/cph2205-31/cph2205-31.config",
+      "bytes": 219029,
+      "sha256": "4158e248281451256d4d12ba0cc5d63642dd425db3e803d960a75a766bf39f10",
+      "git_blob_sha1": "3e5d9982b59779159d783fa8399646c5f9da2425",
+      "mode": "100644"
+    },
+    {
+      "path": "kernel/profiles/cph2205-31/profile.json",
+      "bytes": 1843,
+      "sha256": "5c8fc18d8c4dae1c1cd9adb1341af47f53f987d16997067621ec03575f77f910",
+      "git_blob_sha1": "b34436ead40789df7008eaa98653627d888091ee",
+      "mode": "100644"
+    },
+    {
       "path": "kernel/scripts/kernel.py",
       "bytes": 9284,
       "sha256": "bf019a8bbf345f132cba9e32d18310ece588edf739e52e6cabbb829552ba60d8",
@@ -1181,6 +4961,13 @@
       "mode": "100644"
     },
     {
+      "path": "proof/README.md",
+      "bytes": 1104,
+      "sha256": "1e6ffc027f3830b76afc1090b60b3c8ed2cd11ae7e636e900615202209963548",
+      "git_blob_sha1": "2e316999708e4fa5cbe9ed758b875ba5ba100389",
+      "mode": "100644"
+    },
+    {
       "path": "proof/verified-milestones-2026-12-04.json",
       "bytes": 2170,
       "sha256": "2c24cfb1c3b0d96caac661e569bed932445e901cdb6f9dbe72f35647f55716ef",
@@ -1192,6 +4979,13 @@
       "bytes": 8600,
       "sha256": "9bdc37beb12314fbfd25855fb540e0813b2247dfc28f4d6e3e951d1af5bd4909",
       "git_blob_sha1": "7220bde643cf5cbb36b3f4ccd6d9af5485c1f539",
+      "mode": "100644"
+    },
+    {
+      "path": "proof/verified-milestones-2026-12-21.json",
+      "bytes": 21619,
+      "sha256": "418a55ad5e822f279716a9a213f037abdc3807c7d466bd7ec3d7a3a5fe8a65e3",
+      "git_blob_sha1": "6b3caa46d3d69657efe52551103ddf75d61dfa86",
       "mode": "100644"
     },
     {
@@ -1235,7 +5029,14 @@
       "sha256": "feaedc54bd53c60f42934a30e5e553741c6d51beff05c44f5f882cf74d2eb31f",
       "git_blob_sha1": "13d6e86670787b06059460da81f41e8dea1d57ca",
       "mode": "100644"
+    },
+    {
+      "path": "tools/verify_publication.py",
+      "bytes": 1256,
+      "sha256": "ea145c726a8d801c123d7a8fd834d2c74e67a361dae5e4e5a9edc5adf506b86b",
+      "git_blob_sha1": "a44af9e1468e209c1b5fbaafb2789a7a26a89b62",
+      "mode": "100644"
     }
   ],
-  "latest_progress_date": "2026-12-05"
+  "latest_progress_date": "2026-12-21"
 }

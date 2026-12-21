@@ -1,5 +1,7 @@
 # Política de pruebas
 
+El [perfil #31g](phone-2026-12-21.md) ejecuta el asistente en RAM y mantiene la sesión abierta después de la carga. Los [diagnósticos de PowerVR](powervr-2026-12-21.md) terminan por separado. El perfil pasivo descrito más abajo es anterior a estas pruebas.
+
 Las pruebas actuales están destinadas al OPPO Reno5 Lite CPH2205 concreto de desarrollo. Las herramientas públicas requieren identidad local explícita y mantienen comprobaciones de modelo, producto, versión, batería y antigüedad del preflight. No tienen una identidad real incluida ni deben actuar sobre otro teléfono.
 
 El procedimiento usado para los ensayos documentados conserva el arranque normal de ColorOS y utiliza recovery para el kernel experimental. No se envían escrituras a boot, dtbo, vbmeta o super, ni se restaura automáticamente recovery al terminar. Esto describe las operaciones del procedimiento; no es una garantía general sobre todo comportamiento del firmware o ante una falla de hardware.

@@ -1,6 +1,8 @@
 # Kernel BloodRose / CPH2205
 
-Perfil **kernel8 de observación pasiva**, probado en recovery y seguido de un arranque normal de ColorOS. El framework Android y la interfaz Motorola todavía no arrancan.
+La serie actual del [kernel #31](profiles/cph2205-31/) ya llegó al asistente de Motorola en el panel. Las instrucciones siguientes corresponden al perfil histórico #8.
+
+Perfil **kernel8 de observación pasiva**, probado en recovery y seguido de un arranque normal de ColorOS. Ese perfil aún no ejecutaba la interfaz de Android.
 
 - [Manifiesto ordenado y SHA256](manifest.json): quince parches exactos, archivo LKFB adicional y configuración real.
 - [Reconstrucción y compilación Linux](../docs/kernel-source.md).
