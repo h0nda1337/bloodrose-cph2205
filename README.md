@@ -2,11 +2,13 @@
 
 **El OPPO Reno5 Lite CPH2205 ya muestra el asistente de Motorola y responde al tacto.** El sistema del Moto G04 (`lion`) se ejecuta desde cinco volúmenes en RAM. El kernel experimental de BloodRose arranca por `recovery` y ColorOS F.72 conserva su ruta de arranque normal.
 
-Esta versión de laboratorio llega a la configuración inicial. Aún falta confirmar que Android completa la configuración y muestra un escritorio estable. La interfaz funciona con renderizado por software. No hay una ROM instalable para uso diario.
+**La PowerVR Rogue GM9446 ya compone capas del asistente de Android.** El perfil #31q utiliza EGL 1.5 y OpenGL ES 2.0 con Mesa Zink sobre Vulkan de ColorOS F.72. El asistente estuvo activo y visible en las dos mediciones y el contador avanzó de 73 a 128 presentaciones. Al mover el indicador táctil y desplazar la lista de idiomas, la imagen se mantuvo limpia y la fluidez fue similar a la del ensayo anterior.
 
-[Resultados en el teléfono](docs/phone-2026-12-21.md) · [Kernel #31](kernel/profiles/cph2205-31/) · [PowerVR](docs/powervr-2026-12-21.md) · [Roadmap](docs/roadmap.md)
+Las aplicaciones aún dibujan por software. Persisten tirones y se han observado vueltas a la bienvenida y una pantalla negra al terminar la configuración. El proyecto sigue en fase de laboratorio, con datos temporales y sin una ROM de uso diario.
 
-## Estado al 21 de diciembre de 2026
+[Informe de la GPU](docs/laboratorio/GPU-kernel31/AVANCE.md) · [Compositor](docs/laboratorio/GPU-kernel31/GLES-31i.md) · [Fuentes del 24 de diciembre](diagnostics/bringup-2026-12-24/) · [Kernel #31](kernel/profiles/cph2205-31/) · [Roadmap](docs/roadmap.md)
+
+## Estado al 24 de diciembre de 2026
 
 | Área | Última evidencia | Pendiente |
 | --- | --- | --- |
@@ -14,11 +16,14 @@ Esta versión de laboratorio llega a la configuración inicial. Aún falta confi
 | Android | La bienvenida de Motorola apareció con #25. El perfil #31g montó cinco volúmenes y reservó hasta 768 MiB para datos temporales. | Almacenamiento persistente y arranque hasta HOME. |
 | Táctil | El FocalTech FT3518 permitió abrir, desplazar, cerrar y volver a abrir el selector de idiomas con #31c. | Pruebas prolongadas y revisión de los errores de lectura registrados. |
 | Asistente | En #31g se ven el texto y el dibujo de la SIM. La pantalla siguiente se lee al pulsar «Omitir». | Contraste en navegación y correo, retorno al inicio y pantalla negra al finalizar. |
-| GPU | El kernel #31 leyó dos veces el identificador PowerVR `24.50.208.504`. La prueba devolvió los dominios de energía a su estado previo. | Inicio del firmware, renderizado Vulkan en el chip y aceleración de Android. |
-| ColorOS | Las diez sesiones de configuración y los seis diagnósticos de GPU publicados tienen comprobación posterior de arranque normal en F.72. | Mantener esta comprobación independiente de los resultados del port. |
+| PowerVR | El firmware arrancó. Los controles Vulkan y GLES verificaron 24 576 y 16 384 píxeles, respectivamente. | Comprobar los búferes compartidos y la ruta de las aplicaciones. |
+| Composición | Cuatro ensayos con el asistente visible confirmaron actividad de HWC3 y GLES. En #31q se evitó copiar entre el 32 % y menos del 34 % de las filas de la última etapa. | Reducir el costo del compositor. La media acumulada final de #31q estuvo entre 80 y menos de 88 ms. |
+| ColorOS | Se verificó el regreso al arranque normal de F.72 después de #31q. La única partición escrita fue recovery. | Conservar la comprobación del arranque normal en cada sesión. |
 
 ## Qué contiene esta entrega
 
+- [Fuentes del DDK y del compositor](diagnostics/bringup-2026-12-24/) con las pruebas de comparación de píxeles y el historial. El [borrador #31r](diagnostics/bringup-2026-12-24/experimental/) está separado y sin compilar.
+- [Evidencia de 12 diagnósticos de GPU y 9 ensayos de Android](docs/laboratorio/GPU-kernel31/verification.json) y [control de formatos en ColorOS](proof/gm9446-formats-2026-12-24.json).
 - [Fuentes y configuración de #31](kernel/profiles/cph2205-31/) sobre Android Common Kernel 6.6.89 para MT6779. [El perfil histórico #8](kernel/README.md) conserva su serie original.
 - [Código de laboratorio](diagnostics/bringup-2026-12-21/) para el compositor, el reproductor, la entrega de eventos, la paleta, los diagnósticos de GPU y las pruebas de RAM.
 - [Registro de pruebas](proof/verified-milestones-2026-12-21.json) con resultados por perfil, tiempos, recuentos agregados y huellas de las compilaciones.
@@ -28,7 +33,7 @@ Esta versión de laboratorio llega a la configuración inicial. Aún falta confi
 
 El [manifiesto de publicación](PUBLICATION-MANIFEST.json) enumera los archivos públicos y sus hashes. Las recetas de laboratorio dependen de una copia local compatible del firmware, de los datos del dispositivo de prueba y de herramientas externas. El repositorio excluye los paquetes para el teléfono, los archivos de identidad y las imágenes de los fabricantes.
 
-La prueba de Android con #31g usa una sesión manual después de la carga. Los diagnósticos de GPU tienen un flujo independiente y pueden fallar antes de entregar un informe. Dos ensayos de PowerVR terminaron con un fallo de kernel. Consulta los [límites del ensayo](docs/powervr-2026-12-21.md) antes de interpretar sus resultados.
+La prueba de Android con #31q usa una sesión manual después de la carga. Los diagnósticos de GPU tienen un flujo independiente y pueden fallar antes de entregar un informe. Los primeros fallos están en el [informe del 21 de diciembre](docs/powervr-2026-12-21.md). Para comprobar los archivos de esta publicación sin teléfono, ejecuta `python3 -B tools/verify_publication.py` desde la raíz del repositorio.
 
 ## Licencias y material excluido
 

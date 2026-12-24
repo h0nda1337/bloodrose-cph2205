@@ -1,0 +1,163 @@
+--- a/br_cpu_map.h
++++ /dev/null
+@@ -1,17 +0,0 @@
+-/* SPDX-License-Identifier: GPL-2.0-only */
+-#ifndef BR_CPU_MAP_H
+-#define BR_CPU_MAP_H
+-#include <linux/mm.h>
+-/* A shared writable mapping must already have the kernel's write
+- * capability. Never add access. Read-only requests lose MAYWRITE.
+- * PMRMMapPMR still checks the memory object's own permissions. */
+-static inline bool br_cpu_map_allowed(vm_flags_t flags)
+-{
+-	return !(flags & VM_WRITE) ||
+-	       ((flags & (VM_MAYWRITE | VM_SHARED)) == (VM_MAYWRITE | VM_SHARED));
+-}
+-static inline vm_flags_t br_cpu_map_clear(vm_flags_t flags)
+-{
+-	return flags & VM_WRITE ? 0 : VM_MAYWRITE;
+-}
+-#endif
+--- a/build_driver.py
++++ b/build_driver.py
+@@ -141,26 +141,6 @@
+     tap='\n\tbr_dispatch(sBridgePackageKM.ui32BridgeID, sBridgePackageKM.ui32FunctionID,\n' \
+         '\t\t    sBridgePackageKM.ui32InBufferSize, sBridgePackageKM.ui32OutBufferSize, (int)error);'
+     original=(src/bridge).read_text()
+-    # Preserve Linux 6.6's active/requested permission invariant. Do not set
+-    # any VMA bits. Retain PMR and shared-map checks in the original code.
+-    shutil.copyfile(HERE/'br_cpu_map.h',src/'include/br_cpu_map.h')
+-    start=original.index('\t/* Forcibly clear the VM_MAYWRITE')
+-    end=original.index('\n\t/* Note: PMRMMapPMR',start)
+-    guard='\t/* Strip potential writes from read-only CPU mappings only. */\n' \
+-          '\tif (br_cpu_map_clear(ps_vma->vm_flags))\n' \
+-          '\t\tpvr_vm_flags_clear(ps_vma, VM_MAYWRITE);\n'
+-    check(original[start:end].count('pvr_vm_flags_clear(ps_vma, VM_MAYWRITE);')==1,'read-only mapping')
+-    mmap=original.index('PVRSRV_MMap(struct file')
+-    lookup=original.index('\teError = PVRSRVLookupHandle(',mmap)
+-    guard2='\tif (!br_cpu_map_allowed(ps_vma->vm_flags))\n\t\treturn -EACCES;\n\n'
+-    original=original[:lookup]+guard2+original[lookup:start]+guard+original[end:]
+-    original=original.replace('#include "kernel_compatibility.h"','#include "kernel_compatibility.h"\n#include "br_cpu_map.h"')
+-    check(original.count('#include "br_cpu_map.h"')==1 and
+-          original.count('PMRMMapPMR(psPMR, ps_vma, uiProtFlags);')==1 and
+-          'PVRSRV_CHECK_CPU_WRITEABLE(psPMR->uiFlags)' in (src/'services/server/common/pmr.c').read_text()
+-          and 'PVRSRV_ERROR_PMR_NOT_PERMITTED' in (src/'services/server/common/pmr.c').read_text()
+-          and 'ps_vma->vm_flags & VM_SHARED' in (src/ENVL/'pmr_os.c').read_text(),'PMR policy')
+-    (src/bridge).write_text(original)
+     instrument(bridge,[(call,call+tap)])
+     check((src/bridge).read_text().removeprefix('#include "br_trace.h"\n').replace(tap,'')==original,
+           'preserve dispatch and return')
+@@ -227,7 +207,7 @@
+ 
+ def source_pins():
+     return {str(p.relative_to(LAB)):sha(p) for p in
+-            [MM_INPUT/'inputs.json',HERE/'rgxdefs_km.h',HERE/'br_cpu_map.h',HERE/'build_driver.py',HERE/'table_layout.py',HERE/'br_mfg.c',HERE/'br_trace.h',PATCH,
++            [MM_INPUT/'inputs.json',HERE/'rgxdefs_km.h',HERE/'build_driver.py',HERE/'table_layout.py',HERE/'br_mfg.c',HERE/'br_trace.h',PATCH,
+              POWER/'lorne_domains.h',POWER/'lorne_board.h',LAB/'build.py']}
+ 
+ def build(label):
+--- a/build_guest.py
++++ b/build_guest.py
+@@ -6,8 +6,8 @@
+ from build_driver import BASE, HERE, LAB, KO, F72, check, sha, command
+ from build_survey import emit
+ 
+-PIN='ac7e6b4fb7c31f456c0e0de3f2e698cce2ce19e8da324ab3f40a3a6eb1e97cbe'
+-DDK=BASE/'ddk-10'
++PIN='039de19d9c304d0c9383587f764a6c32bca4667fc49744a91f4b3b908229304e'
++DDK=BASE/'ddk-09'
+ 
+ def sign(work):
+     check(sha(DDK/'driver.json')==PIN,'DDK receipt')
+--- a/build_probe.py
++++ b/build_probe.py
+@@ -29,20 +29,20 @@
+     out=PRIVATE/label
+     check(not w.exists() and not out.exists(),'new label required')
+     reference=evidence()
+-    extra='59bc62e86620bc53a998eb58e7dfeb0ea785a3dbe25e16b830d3eb372d81749b'
+-    old=read(PRIVATE/'probe-14/build.json',extra)
+-    check(old['driver']=='ac7e6b4fb7c31f456c0e0de3f2e698cce2ce19e8da324ab3f40a3a6eb1e97cbe' and old['firmware']==reference['firmware']
++    extra='661ac432807bcc0577a84e426537017709d3f5aae7e6c09604bf4d4dabd76fa7'
++    old=read(PRIVATE/'probe-12/build.json',extra)
++    check(old['driver']=='039de19d9c304d0c9383587f764a6c32bca4667fc49744a91f4b3b908229304e' and old['firmware']==reference['firmware']
+           and old['board']==reference['board'] and old['image_sha256']==reference['image_sha256']==KERNEL
+           and all(sha(LAB/n)==h for n,h in old['source'].items()),'driver lineage')
+-    for d in ['vm-ddk-v14']+['board-ddk-v14-'+m for m in ('native-power','ged','board','no-sh','no-fw','wrong-path')]:
++    for d in ['vm-ddk-v12']+['board-ddk-v12-'+m for m in ('native-power','ged','board','no-sh','no-fw','wrong-path')]:
+         ctrl=json.loads((BASE/d/'result.json').read_bytes())
+         check(ctrl.get('control_result',ctrl.get('verified')) and not ctrl['hardware'] and
+               ctrl['kernel']==KERNEL and ctrl['module']==old['files']['pvrsrvkm.ko'] and
+               sha(BASE/d/'console.log')==ctrl['console'] and
+               'BRVM memory counters zero' in (BASE/d/'console.log').read_text(errors='replace'),d)
+     vm_verified()
+-    tbl=BASE/'vm-tables-03'
+-    table_pin='68f5b67f65377cb518ce228fa43fe741e37271d3c88d0edd71a10d213ae9014c'
++    tbl=BASE/'vm-tables-02'
++    table_pin='5cb248c14f02cac37683ac2962ba1fab003860db12647f506795612ec839dfd8'
+     tables=read(tbl/'result.json',table_pin)
+     check(tables['verified'] and not tables['hardware'] and not tables['firmware_started']
+           and tables['vm_module']!=old['files']['pvrsrvkm.ko'] and tables['image']==KERNEL
+@@ -52,7 +52,6 @@
+     for p in tables['probes']:
+         log=tbl/('console-%d.log'%p['cores'])
+         check(p['verified'] and sha(log)==p['console'] and
+-              b'BR_VM_CPU_MAP cases=16 ok' in log.read_bytes() and
+               b'BR_VM_DISPATCH memory=0 render=0' in log.read_bytes(),'MM and render tables')
+     check(sha(KO/'arch/arm64/boot/Image')==KERNEL,'image')
+     w.mkdir()
+@@ -62,7 +61,7 @@
+     sources={n:sha(HERE/n) for n in local}
+     items,h=layout(files(w),w)
+     (w/'vk_files.h').write_text(h)
+-    signed=PRIVATE/'probe-14/pvrsrvkm.ko'
++    signed=PRIVATE/'probe-12/pvrsrvkm.ko'
+     check(sha(signed)==old['files']['pvrsrvkm.ko'] and signed.read_bytes().endswith(b'~Module signature appended~\n'),'signature')
+     root=LAB.parents[1]/'target-powervr-f72-01'
+     cfg=json.loads((root/'firmware.json').read_bytes())
+--- a/vm_dispatch.inc
++++ b/vm_dispatch.inc
+@@ -1,25 +1,5 @@
+ /* SPDX-License-Identifier: GPL-2.0-only
+  * ARM virt only. Inspect the driver's already registered methods. */
+-#include "br_cpu_map.h"
+-/* Exercise the map policy on flag values only, no pages or devices. */
+-static int br_flags_vm(void)
+-{
+-    unsigned int i;
+-    for (i = 0; i < 16; ++i) {
+-        vm_flags_t f = VM_MAYREAD | (i&1 ? VM_READ : 0) | (i&2 ? VM_WRITE : 0) |
+-                       (i&4 ? VM_MAYWRITE : 0) | (i&8 ? VM_SHARED : 0);
+-        bool legal = !(i&2) || (i&12)==12;
+-        vm_flags_t result = f & ~br_cpu_map_clear(f);
+-        if (br_cpu_map_allowed(f)!=legal || (result & ~f) ||
+-            ((result ^ f) & ~VM_MAYWRITE))
+-            return 1;
+-        if (!legal) continue;
+-        if (!!(result & VM_MAYWRITE) != !!(f & VM_WRITE))
+-            return 2;
+-    }
+-    pr_info("BR_VM_CPU_MAP cases=16 ok\n");
+-    return 0;
+-}
+ int br_dispatch_vm(void);
+ static int br_vm_group(unsigned int group, unsigned int start, unsigned int stop)
+ {
+@@ -47,5 +27,5 @@
+     int mm = br_vm_group(PVRSRV_BRIDGE_MM, 37, 45);
+     int render = br_vm_group(PVRSRV_BRIDGE_RGXTA3D, 15, 17);
+     pr_info("BR_VM_DISPATCH memory=%d render=%d\n", mm, render);
+-    return mm || render || br_flags_vm();
++    return mm || render;
+ }
+--- a/vm_tables.py
++++ b/vm_tables.py
+@@ -82,7 +82,7 @@
+     with console.open('xb') as output:
+         r=sp.run(args,cwd=w,timeout=65,stdin=sp.DEVNULL,stdout=output,stderr=sp.STDOUT)
+     log=console.read_text(errors='replace')
+-    expected=['BR_VM_CPU_MAP cases=16 ok','BR_VM_DISPATCH memory=0 render=0','BR_VM_TABLES notify=0 mmu=0 pmr=0','BRVM finit_module=0 errno=0',
++    expected=['BR_VM_DISPATCH memory=0 render=0','BR_VM_TABLES notify=0 mmu=0 pmr=0','BRVM finit_module=0 errno=0',
+               'BRVM module ready','registered=0\nfw_start=0\nfw_started=0','Power down']
+     faults=['Kernel panic','CFI failure','Internal error:','WARNING: CPU:',
+             'BUG:','Unexpected kernel BRK','Unable to handle kernel','runtime error:','UBSAN:']

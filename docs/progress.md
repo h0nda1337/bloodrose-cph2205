@@ -1,5 +1,7 @@
 # Avances y alcance de las pruebas
 
+El [informe del 24 de diciembre](laboratorio/GPU-kernel31/AVANCE.md) recoge el primer dibujo físico y la composición por GLES en el asistente. La [bitácora del compositor](laboratorio/GPU-kernel31/GLES-31i.md) distingue el trabajo de HWC3 del dibujo de las aplicaciones.
+
 El [informe del 21 de diciembre](phone-2026-12-21.md) recoge las sesiones de Android y el táctil en el Oppo. La [bitácora de PowerVR](powervr-2026-12-21.md) distingue identificación, carga del controlador y renderizado.
 
 Este documento conserva la prueba histórica del kernel #8 del **2 de diciembre de 2026**. El seguimiento del día 4 cubre [el arranque de Android](android-bringup-2026-12-04.md) y [las pruebas de gráficos y táctil](graphics-touch-2026-12-04.md). El día 5 se verificó [la animación en QEMU y se documentó el primer intento físico de #14](recovery-bootanimation-2026-12-05.md).

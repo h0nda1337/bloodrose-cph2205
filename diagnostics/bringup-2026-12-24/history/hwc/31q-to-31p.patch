@@ -1,0 +1,897 @@
+--- a/BrRetainedOutput.h
++++ /dev/null
+@@ -1,35 +0,0 @@
+-// SPDX-License-Identifier: Apache-2.0
+-#pragma once
+-#include <array>
+-#include <cstdint>
+-#include "br_layers.h"
+-
+-// Each DisplayInfo owns exactly one private destination. begin() consumes
+-// its receipt, including when CLIENT, an error or a fallback follows.
+-// The only publishing path is a successful flush of DEVICE composition.
+-// The previous transform applies outside the new band only if unchanged.
+-struct BrRetainedOutput {
+-    using Matrix = std::array<float, 16>;
+-    uint64_t serial = 0;
+-    uint32_t pitch = 0;
+-    bool transformed = false;
+-    Matrix matrix{};
+-
+-    br_retained begin(bool primary, uint32_t newPitch, bool apply, const Matrix& color) {
+-        const uint64_t prev = serial;
+-        serial = 0;
+-        const bool eligible = primary && newPitch == pitch && apply == transformed &&
+-                              (!apply || color == matrix);
+-        pitch = newPitch;
+-        transformed = apply;
+-        matrix = color;
+-        return {eligible ? prev : 0, 0, 0};
+-    }
+-    static bool valid(const br_retained& rows, int32_t height) {
+-        return rows.first >= 0 && rows.first < rows.limit && rows.limit <= height;
+-    }
+-    void finish(bool primary, bool flushed, bool composed,
+-                const br_retained& rows, int32_t height) {
+-        serial = primary && flushed && composed && valid(rows, height) ? rows.serial : 0;
+-    }
+-};
+--- a/GuestGlesStats.h
++++ b/GuestGlesStats.h
+@@ -2,7 +2,7 @@
+ // Included in the anonymous namespace after GetBufferSpec().
+ // One lock per mapper buffer, retained until GLES readback is complete.
+ // Neither pointers nor buffer contents are logged or exported.
+-struct BrBackend { br_retained_fn fn; int error; };
++struct BrBackend { br_compose_fn fn; int error; };
+ static BrBackend BrLoadComposer() {
+     if (access("/dev/dri/renderD128", R_OK | W_OK) != 0) return {nullptr,17};
+     void* lib = dlopen("/vendor/lib64/libbr_gles.so", RTLD_LOCAL | RTLD_NOW);
+@@ -10,7 +10,7 @@
+         ALOGW("BRGLES vendor backend unavailable");
+         return {nullptr,18};
+     }
+-    auto fn=reinterpret_cast<br_retained_fn>(dlsym(lib, "br_compose_retained_v2"));
++    auto fn=reinterpret_cast<br_compose_fn>(dlsym(lib, "br_compose_v1"));
+     return {fn,fn?0:19};
+ }
+ 
+@@ -52,18 +52,13 @@
+ }
+ // Called only after a successful flush on the primary, non-virtual display.
+ // The observer filters this one tag and exports only bounded status fields.
+-static void BrPresented(int rc, unsigned layers, uint64_t ns, const br_retained& rows) {
+-    static std::atomic<uint64_t> avoided{0};
++static void BrPresented(int rc, unsigned layers, uint64_t ns) {
+     static std::atomic<unsigned> shown{0}, multi{0}, lastErr{0}, fallback{0}, startup{0};
+     static std::atomic<uint64_t> cost{0}, lastLog{0};
+     unsigned index;
+     if (rc==BR_DONE) {
+         if (layers>1) multi.fetch_add(1);
+         cost.fetch_add(ns);
+-        // Count final CPU copies only, after a successful flush. BrTryLayers
+-        // accepts only the primary 1080x2400 composition geometry.
+-        if (BrRetainedOutput::valid(rows,2400))
+-            avoided.fetch_add(2400-(rows.limit-rows.first));
+         index=shown.fetch_add(1)+1;
+     } else {
+         // Keep the startup result visible even if later frames were CLIENT.
+@@ -78,16 +73,13 @@
+     unsigned count=shown.load();
+     unsigned ms=count?static_cast<unsigned>(cost.load()/count/1000000):0;
+     unsigned reason=(!count && startup.load())?startup.load():lastErr.load();
+-    uint64_t rowsSaved=avoided.load();
+-    uint64_t allRows=uint64_t(count)*2400;
+-    unsigned bucket=count && rowsSaved<allRows ? 1+unsigned((rowsSaved*50)/allRows) : 0;
+-    __android_log_print(ANDROID_LOG_INFO,"BloodRoseGLES","br31q %u %u %u %u %u %u",
+-                        count,multi.load(),reason,ms,fallback.load(),bucket);
++    __android_log_print(ANDROID_LOG_INFO,"BloodRoseGLES","br31k %u %u %u %u %u",
++                        count,multi.load(),reason,ms,fallback.load());
+ }
+ 
+ static int BrTryLayers(Gralloc& gralloc, const std::vector<Layer*>& layers,
+                         GrallocBuffer& destination, uint8_t* base,
+-                        uint32_t width, uint32_t height, uint32_t pitch, br_retained& update) {
++                        uint32_t width, uint32_t height, uint32_t pitch) {
+     if (width != 1080 || height != 2400 || pitch < width*4 || pitch>BR_DIM*8 ||
+         !base || layers.empty() || layers.size()>BR_LIMIT) return 16;
+     for (Layer* layer : layers) {
+@@ -167,6 +159,5 @@
+     }
+     if (!texture) return 29;
+     if (BrPossibleMovie(out)) return -1;
+-    int rc=compose.fn(&out,&update);
+-    return rc==BR_DONE && !BrRetainedOutput::valid(update,height) ? 28 : rc;
++    return compose.fn(&out);
+ }
+--- a/br_gles.c
++++ b/br_gles.c
+@@ -48,9 +48,6 @@
+ };
+ struct br_state {
+     struct br_history prev;
+-    struct br_band ready_rows;
+-    uint64_t serial;
+-    int output_pitch;
+     EGLDisplay display;
+     EGLSurface surface;
+     EGLContext context;
+@@ -65,9 +62,6 @@
+ };
+ static pthread_mutex_t mutex=PTHREAD_MUTEX_INITIALIZER;
+ static struct br_state state;
+-/* Reserved serial 0 forbids partial commit. Never recycle identifiers on a
+- * close, resize or an intervening v1 (non-retained) submission. */
+-static uint64_t last_serial;
+ 
+ static int br_hardware(void) {
+ #ifdef __ANDROID__
+@@ -433,7 +427,6 @@
+ #endif
+     uint64_t read_ns=br_now()-stamp;
+     if (glGetError()!=GL_NO_ERROR) return BR_READ;
+-    s->ready_rows=region;
+     if (s->checked) br_costs(upload,read_ns);
+     return BR_DONE;
+ }
+@@ -469,16 +462,11 @@
+ #ifdef BR_HOST_TEST
+ void br_test_end(void) { br_close(&state); }
+ #endif
+-int br_compose_retained_v2(const struct br_target *t,struct br_retained *out) {
+-    const uint64_t offered=out?out->serial:0;
+-    if (out) *out=(struct br_retained){0};
++int br_compose_v1(const struct br_target *t) {
+     if (!br_validate(t) || t->width<2 || t->height<2) return BR_BAD;
+     if (pthread_mutex_lock(&mutex)) return BR_REJECTED;
+     struct br_state *s=&state;
+     int rc=s->disabled;
+-    const int retained=offered && offered==s->serial && t->width==s->width &&
+-        t->height==s->height && t->stride==s->output_pitch;
+-    s->serial=0;
+     if (!rc && eglGetCurrentContext()!=EGL_NO_CONTEXT) rc=BR_REJECTED;
+     if (!rc) {
+         rc=br_open(s,t->width,t->height);
+@@ -491,27 +479,11 @@
+             s->disabled=rc;
+         } else {
+             const size_t row=(size_t)t->width*4;
+-            int first=0,limit=t->height;
+-            if (retained && s->ready_rows.lo>=0 && s->ready_rows.hi<=t->height &&
+-                s->ready_rows.lo<s->ready_rows.hi) {
+-                first=s->ready_rows.lo;
+-                limit=s->ready_rows.hi;
+-            }
+-            if ((size_t)t->stride==row) {
+-                size_t offset=(size_t)first*row;
+-                memcpy((uint8_t *)t->base+offset,s->output+offset,row*(limit-first));
+-            } else for (int y=first;y<limit;y++)
++            if ((size_t)t->stride==row) memcpy(t->base,s->output,row*t->height);
++            else for (int y=0;y<t->height;y++)
+                 memcpy((uint8_t *)t->base+(size_t)y*t->stride,s->output+(size_t)y*row,row);
+-            if (out) {
+-                s->output_pitch=t->stride;
+-                if (last_serial<UINT64_MAX) s->serial=++last_serial;
+-                *out=(struct br_retained){s->serial,first,limit};
+-            }
+         }
+     }
+     pthread_mutex_unlock(&mutex);
+     return rc;
+ }
+-int br_compose_v1(const struct br_target *t) {
+-    return br_compose_retained_v2(t,NULL);
+-}
+--- a/br_layers.h
++++ b/br_layers.h
+@@ -36,17 +36,6 @@
+ };
+ typedef int (*br_compose_fn)(const struct br_target *);
+ __attribute__((visibility("default"))) int br_compose_v1(const struct br_target *);
+-/* Retained output is opt-in. A nonzero serial is valid only for the same
+- * exclusive composition buffer since the last acknowledged present. The
+- * backend never retains the borrowed CPU address. On success it returns
+- * the actual committed rows [first,limit) and a new serial. */
+-struct br_retained {
+-    uint64_t serial;
+-    int32_t first,limit;
+-};
+-typedef int (*br_retained_fn)(const struct br_target *, struct br_retained *);
+-__attribute__((visibility("default"))) int br_compose_retained_v2(
+-    const struct br_target *, struct br_retained *);
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/build_graphics_stats.py
++++ b/build_graphics_stats.py
+@@ -9,10 +9,10 @@
+ OUT=HERE/'graphics-02'
+ PRIVATE=LAB/'private'
+ G31='1c445335f25d20237f1699a6b2923f58911a1021b337ff77fe3e6d7d78cec2ff'
+-HWC='b0e712c29dbe832f860080ddd4d1d39f4da830ab44e8632fba10dfad3101014a'
+-RENDER='c0b6974c142706ced51d444f6864db69ff0458f72f6d86edc8f15aa22e85278f'
++HWC='aa3a09149033f01ec2ba98f55c846a808f43c363aacd8f78b6287fbee91ee47e'
++RENDER='adb6440057fd0ea83ff277f64e0115fb05bef1a8dc518af973034de6a1bcf7f1'
+ F72='91daf8bce21355b6235339605c832a13defe1c88c2308ce156d25dc3f7c2d499'
+-NAME='br31q-graphics.erofs.img'
++NAME='br31p-graphics.erofs.img'
+ RC='etc/init/hwc3.rc'
+ SYNC='etc/ueventd.rc'
+ SYNC_PIN='1cc6acee95767c2fcc510e14fc5cd8740f09f171fa9ae4cf49546141532f5499'
+@@ -95,7 +95,7 @@
+                 with tar.open('xb') as fh:
+                     recipe.vm.write_tar(fh,wanted,lambda n:inputs.get(n,tree/n))
+                 sp.run(['mkfs.erofs','--tar=f','-b4096','-zlz4hc,9','-C4096','--preserve-mtime',
+-                    '-U2d74b59b-7ccb-4cd9-a508-64be433c8665','-E^xattr-name-filter',image,tar],
++                    '-U8e9ca506-11d1-41fe-889f-cc6db7c29caa','-E^xattr-name-filter',image,tar],
+                     check=True,stdout=sp.DEVNULL,env=dict(os.environ,SOURCE_DATE_EPOCH='1702768060'))
+         sig=digest(image)
+         with recipe.mounted(image,sig) as tree:
+@@ -108,10 +108,10 @@
+             need(compare['verified'] and compare['hardlink_groups_preserved'],'metadata')
+         delta=sorted(k for k in inv if inv[k]!=wanted[k])
+         need(delta==sorted([primary,RC,'lib64','lib64/hw','etc']),'unrelated edits')
+-        ref=HERE.parent/'physical-ui-gpu-31p/graphics-02/verification.json'
+-        paired=json.loads(pinned(ref,'3e0a36c091709f592f7d3f6b47e441d46fe58500cf341e4c0a49eecf62c48627').read_bytes())['inventory']
++        ref=HERE.parent/'physical-ui-gpu-31o/graphics-02/verification.json'
++        paired=json.loads(pinned(ref,'236ae2ade43fbea915d0df5575379e6b38fcd563935c0cdefcfb68de6536d2c0').read_bytes())['inventory']
+         need(wanted.keys()==paired.keys() and {n for n in paired if paired[n]!=wanted[n]}
+-             =={'lib64/libbr_gles.so',primary},'only compositor service and renderer in P versus Q')
++             =={'lib64/libbr_gles.so','lib64/zink_dri.so'},'only AHB client and observer in O versus P')
+         receipt=dict(image=NAME,image_sha256=sig,size=image.stat().st_size,control_sha256=G31,
+             control_image_sha256=control['image_sha256'],parent=old.BEFORE,idc_sha256=old.IDC,
+             primary=primary,composer_sha256=wanted[primary]['sha256'],renderer=RENDER,hwc=HWC,
+--- a/build_hwc_stats.py
++++ b/build_hwc_stats.py
+@@ -23,17 +23,8 @@
+     for k in ['Fill.h','GuestFrameComposer.cpp']:
+         shutil.copyfile(p.OUT/k,src/k)
+     guest=pinned(src/'GuestFrameComposer.cpp','0208604a58af7eb874fddad8d075574e0245922faae1d10e7539b8d43014c3cd')
+-    for k in ['GuestGlesStats.h','br_layers.h','br_bounds.h','BrRetainedOutput.h']:
++    for k in ['GuestGlesStats.h','br_layers.h','br_bounds.h']:
+         shutil.copyfile(HERE/k,src/k)
+-    header=pinned(src/'GuestFrameComposer.h','8de363a460c780ef2ae96787a58b88b8cfe8811c1c94c6c37a4f72edc67785b0')
+-    top=header.read_text()
+-    need('namespace aidl::android::hardware::graphics::composer3::impl {' in top,'HWC namespace')
+-    insert(header,'namespace aidl::android::hardware::graphics::composer3::impl {',
+-           '#include "BrRetainedOutput.h"\nnamespace aidl::android::hardware::graphics::composer3::impl {')
+-    field='    buffer_handle_t compositionResultBuffer = nullptr;'
+-    insert(header,field,field+'\n    BrRetainedOutput retained;')
+-    init='  displayInfo.compositionResultBuffer = bufferHandle;'
+-    insert(guest,init,init+'\n  displayInfo.retained = {};')
+     insert(guest,'#include "BloodRoseTrace.h"','''#include "BloodRoseTrace.h"
+ #include <dlfcn.h>
+ #include <time.h>
+@@ -44,45 +35,21 @@
+ 
+ HWC3::Error GuestFrameComposer::init()''')
+     insert(guest,'  if (noOpComposition) {','''  const bool brReady=!noOpComposition;
+-  const bool brPrimary = displayId == 0;
+-  const bool brTransform = display->hasColorTransform();
+-  const auto brMatrix = brTransform ? display->getColorTransform() : BrRetainedOutput::Matrix{};
+-  br_retained brRows = displayInfo.retained.begin(brPrimary,compositionResultBufferStride,
+-                                                  brTransform,brMatrix);
+   int brResult=30;
+   uint64_t brElapsed=0;
+   auto brGpu=[&] {
+     if (!brReady) return false;
+     uint64_t start=BrNanos();
+     brResult=BrTryLayers(*mGralloc,layers,*compositionResultBufferOpt,compositionResultBufferData,
+-                         compositionResultBufferWidth,compositionResultBufferHeight,compositionResultBufferStride,brRows);
++                         compositionResultBufferWidth,compositionResultBufferHeight,compositionResultBufferStride);
+     uint64_t end=BrNanos();
+     brElapsed=end>start?end-start:0;
+     return brResult==BR_DONE;
+   };
+   if (noOpComposition) {''')
+     insert(guest,'  *outDisplayFence = std::move(fence);',
+-        '''  displayInfo.retained.finish(brPrimary,error==HWC3::Error::None,brResult==BR_DONE,brRows,
+-                              compositionResultBufferHeight);
+-  if (brPrimary && brReady && brResult>=0 && error==HWC3::Error::None)
+-      BrPresented(brResult,layers.size(),brElapsed,brRows);
++        '''  if (brReady && brResult>=0 && error==HWC3::Error::None) BrPresented(brResult,layers.size(),brElapsed);
+   *outDisplayFence = std::move(fence);''')
+-    insert(guest,'''  if (display->hasColorTransform()) {
+-    HWC3::Error error =
+-        applyColorTransformToRGBA(display->getColorTransform(),   //
+-                                  compositionResultBufferData,    //
+-                                  compositionResultBufferWidth,   //
+-                                  compositionResultBufferHeight,  //
+-                                  compositionResultBufferStride);''','''  if (brTransform) {
+-    // Only the freshly committed band still has raw RGBA. All retained
+-    // rows were already transformed by this exact same matrix.
+-    const auto first = brResult==BR_DONE ? static_cast<uint32_t>(brRows.first) : 0u;
+-    const auto limit = brResult==BR_DONE ? static_cast<uint32_t>(brRows.limit)
+-                                          : compositionResultBufferHeight;
+-    HWC3::Error error =
+-        applyColorTransformToRGBA(brMatrix,
+-            compositionResultBufferData+static_cast<size_t>(first)*compositionResultBufferStride,
+-            compositionResultBufferWidth,limit-first,compositionResultBufferStride);''')
+     anchor='  } else {\n    const auto* baseLayer = layers.front();'
+     insert(guest,anchor,'''  } else if (!brGpu()) {
+     const auto* baseLayer = layers.front();''')
+@@ -136,11 +103,11 @@
+             and b'libbr_gles.so\0' in binary.read_bytes(),'unexpected ABI')
+         with TemporaryDirectory(dir=HERE) as tempout:
+             d=Path(tempout)/'result';d.mkdir()
+-            changed=['GuestFrameComposer.h','BrRetainedOutput.h','GuestFrameComposer.cpp','GuestGlesStats.h','Gralloc.h','Gralloc.cpp','br_layers.h','br_bounds.h']
++            changed=['GuestFrameComposer.cpp','GuestGlesStats.h','Gralloc.h','Gralloc.cpp','br_layers.h','br_bounds.h']
+             for f in changed: shutil.copyfile(src/f,d/f)
+             shutil.copyfile(binary,d/binary.name)
+             info=dict(parent=sha(original),inputs={k:sha(HERE/k) for k in
+-                ['build_hwc_stats.py','GuestGlesStats.h','br_layers.h','br_bounds.h','BrRetainedOutput.h']},sources={k:sha(d/k) for k in changed},
++                ['build_hwc_stats.py','GuestGlesStats.h','br_layers.h','br_bounds.h']},sources={k:sha(d/k) for k in changed},
+                 retained=pins,files={binary.name:sha(binary)},recipe=p.vm.RECIPE,abi=after[0],
+                 additional_imports=new,movie_test=host)
+             (d/'build.json').write_text(json.dumps(info,indent=2)+'\n')
+--- a/build_renderer.py
++++ b/build_renderer.py
+@@ -76,7 +76,7 @@
+                      not re.search(r'\bUND vk',report) and set(deps[f])=={'libc.so','libm.so','libdl.so','liblog.so','libglapi.so','libnativewindow.so'}
+                      and 'BIND_NOW' in report and (w/f).stat().st_size<16*1024**2,'driver and diagnostic')
+             if f==lib:
+-                need('br_compose_v1' in report and 'br_compose_retained_v2' in report and 'BIND_NOW' in report and
++                need('br_compose_v1' in report and 'BIND_NOW' in report and
+                     {'libEGL_rose.so','libGLESv2_rose.so'}<=set(deps[f]),'private EGL and GLES')
+         need(all(digest(HERE/k)==v for k,v in inputs.items()),'source drift')
+         info=dict(source=inputs,parent=digest(evidence),files={f:digest(w/f) for f in keep},deps=deps,api=31)
+--- a/build_ui.py
++++ b/build_ui.py
+@@ -1,4 +1,4 @@
+-"""#31q. Add the PowerVR boot path and bounded HWC status to the original UI."""
++"""#31p. Add the PowerVR boot path and bounded HWC status to the original UI."""
+ import json,sys,re,subprocess
+ from pathlib import Path
+ from hashlib import sha256
+@@ -8,10 +8,10 @@
+ PRE=ROOT/'physical-ui-sim-31g'
+ OUT=HERE/'launcher-01'
+ GFX=HERE/'graphics-02'
+-GFX_PIN='38b7577105b85c12533e79880509982bfb6c830b7d789d2d2a3705485f77beb4'
++GFX_PIN='3e0a36c091709f592f7d3f6b47e441d46fe58500cf341e4c0a49eecf62c48627'
+ PRE_PIN='52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa'
+ PRE_ELF='8d596b9071b8202de74a6fe6e78ecceb0753603fedf0d0b5dbd7d466860f3e6d'
+-FLAGS='15008fda7402c1cc6096db42a397f0a263d74e3f9cee81bd474c7b7b97ebda78'
++FLAGS='bad1ffee140c926157ace0da0c76978ec258320a17912bf170f9cd3c32f51ace'
+ POWER='dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426'
+ def pinned(p,h):
+     raw=p.read_bytes()
+@@ -58,7 +58,7 @@
+     head=once(head,context,context+b'\n'+context.replace(b'/fstab.mt6779',b'/ueventd.rc'))
+     out[C]=once(head,b'    if (!runtime_simpledrm_node())',b'    if (!runtime_simpledrm_node() && !br_gpu_devices())')
+     need(src[OBS].count(b'BRINPUT/2')==3,'observer frame')
+-    out[OBS]=src[OBS].replace(b'BRINPUT/2',b'BRINPUT/7')
++    out[OBS]=src[OBS].replace(b'BRINPUT/2',b'BRINPUT/6')
+     need(sorted(k for k in out if out[k]!=src.get(k))==CHANGED,'source delta')
+     return out
+ def check_elf(elf,ctrl,volumes):
+@@ -72,7 +72,7 @@
+               b'BRINPUT/1',b'BRINPUT/2',b'br-input-report',ctrl['policy_sha256'].encode())), 'Observer ELF')
+     need(all(t.encode() in raw for t in ['physical-staging','physical-post-transfer-guard',
+            'physical-runtime-returned','physical-ram-batch-rejected','physical-preflight-or-disk-inventory',
+-           'BRDISPLAY/2 BEGIN kernel=31\n','ft3518=','BRINPUT/7 unavailable\n','BRTCH/2 unavailable\n',
++           'BRDISPLAY/2 BEGIN kernel=31\n','ft3518=','BRINPUT/6 unavailable\n','BRTCH/2 unavailable\n',
+            'BRCAD/1 BEGIN','vendor/usr','vendor/overlay','physical-target-rejected','client32.so','client64.so',
+            'system/lib/libgui.so','system/lib64/libgui.so','start zygote','start ueventd','/br-volatile/user',
+             'physical-powervr-start','/dev/dri/card0','/dev/dri/renderD128','/dev/pvr_sync','/vendor/etc/ueventd.rc',
+@@ -100,16 +100,14 @@
+     after=derive(source,volumes)
+     def report(control,files,raw):
+         d=observer.report_for(control,files,raw)
+-        interval=re.findall(rb'debug[.]bloodrose[.]input[.]a; sleep ([0-9]+); report ',gpu_flags.service())
+-        need(len(interval)==1 and interval[0]==b'26','sampling interval')
+-        return d|dict(scope='CPH2205 #31q. GLES with retained output rows in Android, manual GLES HWC preview.',
++        return d|dict(scope='CPH2205 #31p. GLES with hardware buffer descriptor query in Android, manual GLES HWC preview.',
+             immediate_parent_sha256=PRE_PIN,immediate_parent_binary_sha256=PRE_ELF,
+             graphics_evidence_sha256=GFX_PIN,composer_sha256=meta['composer_sha256'],
+             rro_sha256=meta['rro_sha256'],graphics_changed_sources=CHANGED,
+             flags_sha256=FLAGS,power_source_sha256=POWER,hwc_statistics=True,
+-            display_report=d['display_report']|dict(input_protocol='BRINPUT/7'),
+-            input_report_source_sha256=digest(observer.delta.record().replace(b'BRINPUT/2',b'BRINPUT/7')),
+-            second_sample=f'{int(interval[0])} second pause after submitting A, then collect B in the same manual session')
++            display_report=d['display_report']|dict(input_protocol='BRINPUT/6'),
++            input_report_source_sha256=digest(observer.delta.record().replace(b'BRINPUT/2',b'BRINPUT/6')),
++            second_sample='96 seconds after sample A, on the same manual session')
+     newdata=ctrl,flags,volumes,after
+     return newdata,dict(OUT=OUT,HERE=HERE,inputs=lambda:newdata,report_for=report,
+                          check_elf=check_elf,MANIFEST=msha,BUNDLE=bundle,SIZE=size)
+--- a/gpu_flags.py
++++ b/gpu_flags.py
+@@ -1,4 +1,4 @@
+-"""Two fixed-size GPU samples. Last output-copy savings measured on successful primary presents. No strings or PIDs leave Android."""
++"""Two fixed-size GPU samples. AHB query only when the presentation counter is positive. No strings or PIDs leave Android."""
+ def program():
+     return ' '.join((
+         'function put(first,n,x){if(x>=2^n)x=2^n-1; for(i=0;i<n;i++){b[first+i]=int(x)%2;x=int(x/2)}}',
+@@ -9,9 +9,9 @@
+         's&&/com[.]motorola[.]launcher3/{h=1}',
+         'e&&/boot_progress_system_run/{starts++}',
+         'e&&/am_(anr|crash)/{if(/com[.]motorola[.]launcher3/)bad=4;if(/com[.](google[.]android|ape)[.]setupwizard/)bad=5;if(/com[.]android[.]systemui/)bad=6;if(/system_server/)bad=7}',
+-        '/^BGLES/{while((getline row)>0){if(row~/^br31q [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+/&&split(row,m)==7&&m[7]!~/[^0-9]/&&m[3]+0<=m[2]+0&&m[4]+0<1048576&&m[7]+0<=50&&(m[2]+0>0||m[7]+0==0)){b[1]=1;ok=m[2]+0;multi=m[3]+0;why=m[4]+0;cost=m[5]+0;saved=m[7]+0}}}',
++        '/^BGLES/{while((getline row)>0){if(row~/^br31p [0-9]+ [0-9]+/&&split(row,t)==3&&t[3]!~/[^0-9]/&&t[2]+0>0&&t[3]+0<64&&(t[3]+0<=11||int(t[3])%16==11)){nc=t[2]+0;ah=t[3]+0}if(row~/^br31k [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+/&&split(row,m)==6&&m[3]+0<=m[2]+0&&m[4]+0<1048576){b[1]=1;ok=m[2]+0;multi=m[3]+0;why=m[4]+0;cost=m[5]+0}}}',
+         'END{b[4]=(ok>0);put(5,3,bad?bad:(a==2&&h?3:a));b[8]=(starts>1);',
+-        'if(ok){put(5,3,saved%8);put(9,10,ok);put(19,3,multi);put(22,3,int(saved/8));put(25,4,int(cost/8))}else put(9,20,why);',
++        'if(ok){vld=nc>0&&nc>=ok-16&&nc<=ok+16;put(5,3,vld?ah%8:0);put(9,10,ok);put(19,3,multi);put(22,3,vld?int(ah/8):0);put(25,4,int(cost/8))}else put(9,20,why);',
+         'for(i=1;i<=28;i++)v=v (b[i]?1:0);print v}'))
+ def service():
+     cmd=("report() { ( dumpsys -t 6 activity activities; echo BSF; dumpsys -t 6 SurfaceFlinger --list; "
+--- a/gpu_report.py
++++ b/gpu_report.py
+@@ -1,4 +1,4 @@
+-"""Bounded BRINPUT/7 record transferred after BRTCH/2. Contains no coordinates."""
++"""Bounded BRINPUT/6 record transferred after BRTCH/2. Contains no coordinates."""
+ import re, time, json
+ from hashlib import sha256
+ 
+@@ -11,6 +11,10 @@
+ STAGES=["none","eglGetPlatformDisplay","dlopen_zink","dri_symbol","client_identity","dlopen_vulkan","HMI","render_node","open_vk0","hal_api","hal_opened","instance_extensions","vkCreateInstance","instance_valid","device_query_ready","physical_count","physical_list","physical_present","check_GM9446","vkCreateDevice","logical_created","egl_version","render_permissions","sync_permissions"]
+ STATES=['unknown','fallback_home','launcher_resumed','launcher_resumed_and_layer','launcher_anr_or_crash',
+         'wizard_anr_or_crash','system_ui_anr_or_crash','system_server_anr_or_crash']
++AHB=('unavailable','invalid_input','wrong_hardware','api_version','extension_query',
++     'extension_missing','format_unsupported','not_importable','dimensions','usage',
++     'allocator_rejected','descriptor_supported')
++
+ def sample(mask):
+     if not mask: return None
+     if mask>>28!=8:
+@@ -25,12 +29,12 @@
+     detail=0 if positive else (aux>>10)&63
+     low=0 if positive else aux>>16
+     code=(((mask>>4)&7)|(((mask>>21)&7)<<3)) if positive else 0
+-    if (code>50 or multi>shown or (positive and not shown) or (not mask&1 and (positive or aux)) or
++    if ((code>11 and (code&15)!=11) or multi>shown or (positive and not shown) or (not mask&1 and (positive or aux)) or
+         phase>=len(STAGES) or (not positive and error!=4 and aux>31)):
+         raise ValueError('Invalid graphics code')
+     return dict(log=bool(mask&1),wizard_resumed=bool(mask&2),wizard_layer=bool(mask&4),
+-                final_copy_saved_pct_floor=(code-1)*2 if code else None,
+-                final_copy_interval_pct=2 if code else None,
++                ahb=AHB[code&15],dedicated_only=bool(code&16) if (code&15)==11 else None,
++                cpu_read_desc=bool(code&32) if (code&15)==11 else None,import_tested=False,
+                 framework=None if positive else STATES[(mask>>4)&7],multiple_system_starts=bool(mask&128),
+                 latest_fallback=error,stage=STAGES[phase],detail=detail,
+                 egl_error=('0x%04x'%(0x3000+low) if error==4 and low else None),
+@@ -38,9 +42,9 @@
+                 multi_clipped=multi==7,cost_clipped=cost==15)
+ 
+ def decode(raw):
+-    if raw==b'BRINPUT/7 unavailable\n':
++    if raw==b'BRINPUT/6 unavailable\n':
+         return dict(status='unavailable')
+-    if len(raw)>LIMIT or not re.fullmatch(rb'BRINPUT/7(?: (?:0|[1-9][0-9]{0,9})){8}\n',raw):
++    if len(raw)>LIMIT or not re.fullmatch(rb'BRINPUT/6(?: (?:0|[1-9][0-9]{0,9})){8}\n',raw):
+         raise ValueError('Invalid BRINPUT frame')
+     fields=list(map(int,raw.split()[1:]))
+     magic,a,b,reader,sync,dropped,down,up=fields
+@@ -63,5 +67,5 @@
+     with (folder/'input.json').open('x',encoding='utf8') as f:
+         json.dump(result,f,indent=2)
+         f.write('\n')
+-    print("BRINPUT/7",{k:v for k,v in result.items() if k.startswith('android_') or k=='status'},flush=True)
++    print("BRINPUT/6",{k:v for k,v in result.items() if k.startswith('android_') or k=='status'},flush=True)
+     return result
+--- a/profile31.py
++++ b/profile31.py
+@@ -1,4 +1,4 @@
+-"""#31q. Private, manual Android display with a verified PowerVR graphics backend."""
++"""#31p. Private, manual Android display with a verified PowerVR graphics backend."""
+ from pathlib import Path
+ from hashlib import sha256
+ from importlib.util import spec_from_file_location, module_from_spec
+@@ -9,8 +9,8 @@
+ CTRL = ROOT/'physical-ui-route-31c'
+ MANUAL = ROOT/'physical-ui-manual-31d'
+ LAUNCHER = HERE/'launcher-01'
+-COMPILE31 = '0782e1d63e30cb4e48986c5f2fda75dfadda9a83e08e1a373c89907cb0b6c91c'
+-ELF31 = 'c636d2ca5a5f031c4514e2998eb3c84d0870177687f99bf27b50648f2c0648ca'
++COMPILE31 = '33b94175a13f6df83291e6ff2794c8a7fe2d0e640142d64189dcd5a9f683a951'
++ELF31 = '1a2bd0f154abc8fd3e62f398610bcea3201dc47aa4ad9b6d87046dbd7b02c31f'
+ MODE = '53a072c69f1a59a486038d27331cc80147cd83115c11d44200979e7d769f63e9'
+ 
+ def _load(key,path,expected):
+@@ -26,24 +26,24 @@
+ ref = _load('display31g',ROOT/'physical-ui-sim-31g/profile31.py','8c3dacf3c2052de580bcf3e80ca5610f137d6e8a2047712d1afc828c02e0a03e')
+ need,read,pack,volumes=ref.need,ref.read,ref.pack,ref.volumes
+ mode=ref.mode
+-MANIFEST31='803324d78f1ca6a057d782380406f83208a6e4328d1ea08eb55b1f255c8121cb'
+-BUNDLE_SHA,BUNDLE_BYTES='334b05c28761c6f85f47f67effa29ac2dda435f804b2ecde89a6c30d94a021e4',3215302656
++MANIFEST31='3d8ad88052595400377aed1a1c23a963f20191831002bb8314826bdf21878339'
++BUNDLE_SHA,BUNDLE_BYTES='fb73be349fb7467b79aa514419368d6b9fa0ce5a4524fc0f99b8a8ed5ba0a820',3215298560
+ GFX=HERE/'graphics-02'
+ CHANGES={
+-    "scope": "CPH2205 #31q. GLES with retained output rows in Android, manual GLES HWC preview.",
+-    "elf_sha256": "c636d2ca5a5f031c4514e2998eb3c84d0870177687f99bf27b50648f2c0648ca",
+-    "elf_bytes": 2305720,
++    "scope": "CPH2205 #31p. GLES with hardware buffer descriptor query in Android, manual GLES HWC preview.",
++    "elf_sha256": "1a2bd0f154abc8fd3e62f398610bcea3201dc47aa4ad9b6d87046dbd7b02c31f",
++    "elf_bytes": 2305824,
+     "pinned_source_sha256": {
+-        "handoff/bootstrap_assets.generated.h": "f0dac04e643e16cd25a593f334c6651ee8d652e16e530936eae067ac822361ce",
+-        "volume_pins.h": "41269ed76990ebc613a73ae852174a4273978f65262823d59f9b7e940c124ea3",
++        "handoff/bootstrap_assets.generated.h": "f0f0b9616fe488612a62a7bc0037a95d2f51470930fd2a14e85cca48d6ca5914",
++        "volume_pins.h": "382ead8e7407d4b598e0fedd638dabeccb35b78295f32dd3f550b69ab649b5a1",
+         "handoff/ram14/physical_ram14.c": "9369110cffd9eeaa0a85b00a1e1c332b960018d9bc15ff544bb403eccf444d9a",
+         "handoff/ram14/physical_main.h": "761b8995880483e1c6883ceacea573b9dd0c520ce7d916d9dcd551cdc7599799",
+-        "handoff/ram14/observer.h": "183d739fd9e85cdfe29dd20a6b045c1f1d29ad0f36b13f28ab7f3e44d3946014",
++        "handoff/ram14/observer.h": "2b688d5ec97a6a4066d5c92cf476d33540fc02f51e4a3012cd4c34ab642b17e2",
+         "handoff/ram14/power_gpu.h": "dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426"
+     },
+-    "manifest_sha256": "803324d78f1ca6a057d782380406f83208a6e4328d1ea08eb55b1f255c8121cb",
+-    "provisional_bundle_sha256": "334b05c28761c6f85f47f67effa29ac2dda435f804b2ecde89a6c30d94a021e4",
+-    "provisional_bundle_bytes": 3215302656,
++    "manifest_sha256": "3d8ad88052595400377aed1a1c23a963f20191831002bb8314826bdf21878339",
++    "provisional_bundle_sha256": "fb73be349fb7467b79aa514419368d6b9fa0ce5a4524fc0f99b8a8ed5ba0a820",
++    "provisional_bundle_bytes": 3215298560,
+     "display_report": {
+         "kernel_build": 31,
+         "protocol": "BRDISPLAY/2",
+@@ -53,15 +53,15 @@
+         "movie_protocol": "BRMOVIE/1",
+         "cpu_protocol": "BRCPU/1",
+         "touch_protocol": "BRTCH/2",
+-        "input_protocol": "BRINPUT/7"
++        "input_protocol": "BRINPUT/6"
+     },
+-    "graphics_evidence_sha256": "38b7577105b85c12533e79880509982bfb6c830b7d789d2d2a3705485f77beb4",
+-    "composer_sha256": "977f3e82230f8a23d8e2caf03893751210fd0558506f740587f54ec695147020",
+-    "flags_sha256": "15008fda7402c1cc6096db42a397f0a263d74e3f9cee81bd474c7b7b97ebda78",
+-    "input_report_source_sha256": "dcd23176c1797bc86d141efc552b9cd7ba8d6b0ed19edec611ef7e830b284432",
++    "graphics_evidence_sha256": "3e0a36c091709f592f7d3f6b47e441d46fe58500cf341e4c0a49eecf62c48627",
++    "composer_sha256": "22468dd1fd2e37f7847832925904793c6f8099beb8995f6df9ef57b29ce9af3c",
++    "flags_sha256": "bad1ffee140c926157ace0da0c76978ec258320a17912bf170f9cd3c32f51ace",
++    "input_report_source_sha256": "57043dd11932670d1a01e7c5d70005321e363f2454d18b8cf0f8e2a3ee950cfb",
+     "immediate_parent_sha256": "52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa",
+     "immediate_parent_binary_sha256": "8d596b9071b8202de74a6fe6e78ecceb0753603fedf0d0b5dbd7d466860f3e6d",
+-    "second_sample": "26 second pause after submitting A, then collect B in the same manual session",
++    "second_sample": "96 seconds after sample A, on the same manual session",
+     "graphics_changed_sources": [
+         "handoff/bootstrap_assets.generated.h",
+         "handoff/ram14/observer.h",
+@@ -109,7 +109,7 @@
+          and all(pack.sha(after[k])==v for k,v in CHANGES['pinned_source_sha256'].items()),
+          'Unexpected source delta')
+ def launcher(number,compile_sha,manifest_sha):
+-    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31q')
++    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31p')
+     folder, original, control_volumes = ref.launcher(31,ref.COMPILE31,ref.MANIFEST31)
+     compiled = json.loads(read(LAUNCHER/'compile.json',COMPILE31),object_pairs_hook=pack.unique_keys)
+     validate_meta(compiled,original)
+@@ -120,7 +120,7 @@
+     need(len(raw)==compiled['elf_bytes'] and raw[:6]==b'\x7fELF\x02\x01' and raw[18:20]==b'\xb7\x00'
+          and all(i in raw for i in (mode.MARK,b'physical-target-rejected',b'physical-preflight-or-disk-inventory',
+                  b'physical-post-transfer-guard',b'physical-runtime-returned',b'BRDISPLAY/2 BEGIN kernel=31\n',
+-                 b'BRINPUT/7',b'BloodRoseGLES:I',b'physical-powervr-start',b'/dev/dri/renderD128',b'/vendor/etc/ueventd.rc',b'/dev/pvr_sync',b'ft3518=',b'BRTCH/2',b'BRCAD/1 BEGIN',b'br-screen-report',b'vendor/usr',
++                 b'BRINPUT/6',b'BloodRoseGLES:I',b'physical-powervr-start',b'/dev/dri/renderD128',b'/vendor/etc/ueventd.rc',b'/dev/pvr_sync',b'ft3518=',b'BRTCH/2',b'BRCAD/1 BEGIN',b'br-screen-report',b'vendor/usr',
+                  b'/system/bin/init',b'/sys/kernel/bloodrose_input_status',ref.POLICY31_SHA.encode(),BUNDLE_SHA.encode(),
+                  ref.BRD,*(s.encode() for s in (*ref.adapter.COPIES.values(),*ref.adapter.CLIENT_FILES.values(),ref.route.NEW))))
+          and not any(i in raw for i in (b'physical-observation-deadline',b'physical-supervisor-clock',b'cmd input ',
+--- a/receive31.py
++++ b/receive31.py
+@@ -20,7 +20,7 @@
+     r.need(folder == r.LAUNCHER and compiled["display_report"] == dict(
+         kernel_build=31, protocol="BRDISPLAY/2", cadence_protocol="BRCAD/1",
+         phase_protocol="BRBLIT/1", phase_source="br_opaque_frame",
+-        movie_protocol="BRMOVIE/1", cpu_protocol="BRCPU/1", touch_protocol="BRTCH/2", input_protocol="BRINPUT/7"), "Unexpected display protocol")
++        movie_protocol="BRMOVIE/1", cpu_protocol="BRCPU/1", touch_protocol="BRTCH/2", input_protocol="BRINPUT/6"), "Unexpected display protocol")
+     r.need(len(volumes) == 5 and tuple(v.name for v in volumes) == r.volumes.ROLES and
+            sum(v.size for v in volumes) == BUNDLE_BYTES and
+            r.volumes.bundle_digest(volumes) == BUNDLE_SHA, "Wrong five-volume UI bundle")
+@@ -29,7 +29,7 @@
+ 
+ def _check_summary(summary, build, build_sha, compiled):
+     r.need(summary == dict(
+-        arm="gpu-31q", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
++        arm="gpu-31p", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
+         policy_sha256=compiled["policy_sha256"], build_sha256=build_sha,
+         compile_receipt_sha256=r.COMPILE31, volume_manifest_sha256=r.MANIFEST31,
+         manifest=(r.LAUNCHER/"manifest.json").relative_to(ROOT).as_posix()),
+@@ -168,7 +168,7 @@
+ 
+ 
+ def collect31(run: Path) -> int:
+-    """Receive only a validated gpu-31q run. Return code denotes telemetry, not Android UI success."""
++    """Receive only a validated gpu-31p run. Return code denotes telemetry, not Android UI success."""
+     run, preflight_sha, compiled, volumes, summary = _validated31(run)
+     source = run / "preflight.json"
+ 
+--- a/test_bands.c
++++ b/test_bands.c
+@@ -121,6 +121,6 @@
+ }
+ int main(void) {
+     exercise(49,53); exercise(1080,2400);
+-    printf("Reference 31l vs 31q: %zu frames, %zu exact pixels, stride padding intact\n",frames,pixels);
++    printf("Reference 31l vs 31p: %zu frames, %zu exact pixels, stride padding intact\n",frames,pixels);
+     br_test_end(); ref_end(); return 0;
+ }
+--- a/test_bands.py
++++ b/test_bands.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Offline regression and moving-layer tests for physical-ui-gpu-31q. Uses llvmpipe on WSL."""
++"""Offline regression and moving-layer tests for physical-ui-gpu-31p. Uses llvmpipe on WSL."""
+ from pathlib import Path
+ import os, subprocess, tempfile, hashlib
+ here=Path(__file__).resolve().parent
+@@ -8,7 +8,7 @@
+ if hashlib.sha256(prev.read_bytes()).hexdigest()!='93dbc5afab4df62e5b16c975c433e4ae46f110ce3b2cc93129add15176871fc1': raise ValueError(prev)
+ tools=Path('/opt/bloodrose/build/mt6779-pvr-31/rose-hwc')
+ libs=tools/'lib/usr/lib/x86_64-linux-gnu'
+-for path,pin in [(ref,'85d46964dfe19fe93151b68cbef7883ece985e487651010d444082c01630ac37'), (here/'br_gles.c','cfab63d1d5eb8dcc40514c4085d163d1fd9322ef0545d2e309bdeeb5c28ffa13')]:
++for path,pin in [(ref,'85d46964dfe19fe93151b68cbef7883ece985e487651010d444082c01630ac37'), (here/'br_gles.c','abb1d3fd763f1e211180e9d3a40fa7923f06309ffcddc628ddd294722571cedb')]:
+     if hashlib.sha256(path.read_bytes()).hexdigest()!=pin: raise ValueError(path)
+ env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',GALLIUM_DRIVER='llvmpipe',
+          LP_NUM_THREADS='3', EGL_PLATFORM='surfaceless')
+@@ -33,7 +33,3 @@
+         run(*flags,'-Dbr_compose_v1=ref_compose','-Dbr_test_end=ref_end','-c',ref,'-o',root/'ref.o')
+         run(*flags,'-o',root/'bands','br_gles.c','test_bands.c',root/'ref.o',*link)
+         run(root/'bands')
+-        run(*flags,'-c','br_gles.c','-o',root/'current.o')
+-        cpp=['c++',*(x for x in flags[1:] if x!='-std=c11'),'-std=c++17']
+-        run(*cpp,'-o',root/'retained','test_retained.cpp',root/'current.o',root/'ref.o',*link)
+-        run(root/'retained')
+--- a/test_retained.cpp
++++ /dev/null
+@@ -1,117 +0,0 @@
+-// SPDX-License-Identifier: MIT
+-// Host differential test. A non-idempotent color operation makes accidental
+-// application to retained rows observable independently from GLES.
+-#include "BrRetainedOutput.h"
+-#include <cstdint>
+-#include <cstdio>
+-#include <algorithm>
+-#include <vector>
+-#include <cstdlib>
+-#include <cstring>
+-extern "C" int ref_compose(const br_target*);
+-extern "C" void ref_end(void);
+-extern "C" void br_test_end(void);
+-
+-#define CHECK(x) do { if (!(x)) { fprintf(stderr,"failure %d: %s\n",__LINE__,#x); std::abort(); } } while (0)
+-
+-static void matrix(uint8_t* p, int w, int pitch,int first,int last,int kind) {
+-    if (!kind) return;
+-    for (int y=first;y<last;y++) for (int x=0;x<w;x++) {
+-        uint8_t* b=p+size_t(y)*pitch+4*x;
+-        std::swap(b[0],b[2]);
+-        b[1]=uint8_t(b[1]>>kind);
+-    }
+-}
+-static uint64_t frames,pixels;
+-static void check(int w,int h,int pad) {
+-    int pitch=w*4+pad;
+-    size_t bytes=size_t(pitch)*h;
+-    std::vector<uint8_t> gold(bytes,0x5a),out(bytes,0x5a),src(bytes);
+-    for (size_t i=0;i<bytes;i++) src[i]=uint8_t((i*113u)^(i>>5));
+-    br_target t{};
+-    t.abi=BR_ABI;t.count=2;t.stride=pitch;t.length=bytes-pad;t.width=w;t.height=h;
+-    br_layer& a=t.layers[0];br_layer& b=t.layers[1];
+-    a.base=src.data();a.length=t.length;a.stride=pitch;a.width=a.w=a.sw=w;
+-    a.height=a.h=a.sh=h;a.format=BR_RGBX;a.blend=BR_REPLACE;a.opacity=1;
+-    b.format=BR_SOLID;b.blend=BR_COVERAGE;b.opacity=.55f;b.rgba[0]=.75f;
+-    b.rgba[1]=.2f;b.rgba[2]=.5f;b.rgba[3]=1;b.w=b.h=40;b.y=10;
+-    BrRetainedOutput history{};
+-    uint64_t copied=0;
+-    auto step=[&](int wantRows,int mode=0,bool flushed=true,bool primary=true) {
+-        BrRetainedOutput::Matrix mat{};
+-        mat[2]=float(mode);
+-        auto receipt=history.begin(primary,pitch,mode!=0,mat);
+-        CHECK(!history.serial);
+-        t.base=gold.data();
+-        CHECK(ref_compose(&t)==BR_DONE);
+-        matrix(gold.data(),w,pitch,0,h,mode);
+-        t.base=out.data();
+-        CHECK(br_compose_retained_v2(&t,&receipt)==BR_DONE);
+-        CHECK(receipt.serial && history.valid(receipt,h));
+-        CHECK(receipt.limit-receipt.first==wantRows);
+-        matrix(out.data(),w,pitch,receipt.first,receipt.limit,mode);
+-        CHECK(!memcmp(out.data(),gold.data(),bytes));
+-        copied+=uint64_t(w)*4*(receipt.limit-receipt.first);
+-        history.finish(primary,flushed,true,receipt,h);
+-        CHECK(bool(history.serial)==(primary&&flushed));
+-        frames++;pixels+=uint64_t(w)*h;
+-    };
+-    step(h);
+-    copied=0;
+-    int dy=h>1000?12:1;
+-    for (int i=1;i<=24;i++) {
+-        b.x=i*(w>500?26:1);b.y+=dy;
+-        step(40+dy);
+-    }
+-    if (h==2400) {
+-        CHECK(copied==5391360);
+-        printf("motion pitch %d, 24 frames, final commit %llu -> %llu bytes\n",pitch,
+-               (unsigned long long)(uint64_t(w)*h*4*24),(unsigned long long)copied);
+-    }
+-    src[0]^=11;step(1);
+-    src[bytes-pad-2]^=12;step(1);
+-    b.x++;step(h,1);
+-    b.x++;step(40,1);
+-    b.x++;step(h,2);
+-    b.x++;step(40,2,false);
+-    std::fill(out.begin(),out.end(),0x5a);
+-    b.x++;step(h,2);
+-    b.x++;step(h,0);
+-    b.x++;step(40);
+-    // A v1 writer between two retained calls must invalidate the old receipt.
+-    t.base=out.data();b.x++;CHECK(br_compose_v1(&t)==BR_DONE);
+-    std::fill(out.begin(),out.end(),0x5a);
+-    b.x++;step(h);
+-    // Intervening CLIENT or early exit consumes previous token.
+-    auto rr=history.begin(true,pitch,false,{});
+-    CHECK(rr.serial); history.finish(true,true,false,rr,h);
+-    std::fill(out.begin(),out.end(),0x5a);
+-    b.x++;step(h);
+-    b.x++;step(h,0,true,false);
+-    b.x++;step(h);
+-    // Simulate a display being destroyed/recreated at the same address.
+-    history={};std::fill(out.begin(),out.end(),0x5a);
+-    b.x++;step(h);b.x++;step(40);
+-    // A lost EGL context must not let a later receipt alias an earlier one.
+-    br_test_end();ref_end();std::fill(out.begin(),out.end(),0x5a);
+-    b.x++;step(h);
+-    // A malformed frame may neither touch a destination nor return a token.
+-    rr=history.begin(true,pitch,false,{});
+-    t.length--;
+-    CHECK(br_compose_retained_v2(&t,&rr)==BR_BAD && !rr.serial && !rr.limit);
+-    CHECK(!memcmp(out.data(),gold.data(),bytes)); t.length++;
+-    b.x++;step(h);
+-    // Vary edges and disappear/reappear without retaining address metadata.
+-    b.x=1;b.y=-10;step(40+10+24*dy);
+-    b.y=-9;step(31);
+-    b.opacity=0;step(31);
+-    b.opacity=1;b.y=h-3;step(3);
+-    b.y=h-5;step(5);
+-    b.y=h-5;step(h);
+-    br_test_end();ref_end();
+-}
+-int main() {
+-    check(112,113,0);check(113,114,36);check(1080,2400,32);check(1080,2400,0);
+-    printf("%llu retained frames %llu exact pixels incl. transform, flush failure, fallbacks and pitch\n",
+-           (unsigned long long)frames,(unsigned long long)pixels);
+-}
+--- a/test_status.py
++++ b/test_status.py
+@@ -7,43 +7,46 @@
+     value=sp.check_output(['awk',f.program()],input=lines.encode(),timeout=3).decode().strip()
+     assert len(value)==28 and set(value)<={'1','0'},value
+     fields=[r.HEAD,2**31+int(value[::-1],2),0,0,0,0,0,0]
+-    return r.decode(('BRINPUT/7 '+' '.join(map(str,fields))+'\n').encode())['android_a']
++    return r.decode(('BRINPUT/6 '+' '.join(map(str,fields))+'\n').encode())['android_a']
+ 
+ def test():
+     lines='  topResumedActivity=ActivityRecord{ x u0 com.google.android.setupwizard/.SetupWizardActivity }\nBSF\ncom.google.android.setupwizard/hello\nBEVT\nBGLES\n'
+     assert f.service().count(b'BloodRoseGLES:I')==1
+-    one=apply(lines+'br31q 93 12 20 39 3 0\n')
++    one=apply(lines+'br31k 93 12 20 39 3\n')
+     assert one['wizard_resumed'] and one['wizard_layer'] and one['log'] and one['shown']==93
+     assert (one['multi'],one['latest_fallback'],one['mean_cost_floor_ms'])==(7,None,32) and one['multi_clipped']
+-    assert apply(lines+'br31q 93 6 20 39 3 0\n')['multi']==6
++    assert apply(lines+'br31k 93 6 20 39 3\n')['multi']==6
+     assert not apply(lines)['log']
+-    assert not apply(lines+'br31q 1 5 0 7 0 0\nbr31q 1 1 1048576 7 0 0\n')['log']
++    assert not apply(lines+'br31k 1 5 0 7 0\nbr31k 1 1 1048576 7 0\n')['log']
+     assert not apply(lines+'do not export arbitrary data\n')['log']
+-    assert apply(lines+'br31q 12 0 31 8 0 0\nbr31q 128 65 23 20 7 0\n')['shown']==128
+-    hi=apply(lines+'br31q 1024 72 0 189 0 0\n')
++    assert apply(lines+'br31k 12 0 31 8 0\nbr31k 128 65 23 20 7\n')['shown']==128
++    hi=apply(lines+'br31k 1024 72 0 189 0\n')
+     assert hi['cost_clipped'] and hi['multi_clipped'] and hi['shown_clipped']
+     assert f.service().count(b'sleep 14;')==1 and f.service().count(b'sleep 26;')==1
+-    for code in range(51):
+-        v=apply(lines+f'br31q 48 26 30 55 2 {code}\n')
+-        assert v['final_copy_saved_pct_floor']==((code-1)*2 if code else None),v
+-        assert v['final_copy_interval_pct']==(2 if code else None)
+-        assert v['mean_cost_floor_ms']==48 and v['multi']==7 and v['shown']==48
+-    for row in ['br31p 48 7','br31k 42 21 28 95 0','br31q 1 1 30 40 5 51','br31q 1 0 30 40 5 3x',
+-                'br31q 0 0 30 40 5 6','br31q 5 1 30 40 5 1 2','br31q 2 1 2 3 0 -1']:
+-        assert not apply(lines+row+'\n')['log']
+-    for code in range(51,64):
++    for code in [*range(12),27,43,59]:
++        v=apply(lines+f'br31p 48 {code}\nbr31k 48 26 30 55 2\n')
++        assert v['ahb']==r.AHB[code&15] and v['import_tested'] is False,v
++        assert v['shown']==48 and v['multi']==7 and v['multi_clipped'] and v['framework'] is None
++        assert v['cpu_read_desc']==(bool(code&32) if (code&15)==11 else None)
++        assert v['dedicated_only']==(bool(code&16) if (code&15)==11 else None)
++    for row in ['br31p 4 11','br31p 102 11','br31p 48 60','br31p 48 27x','br31p 48 16','br31n 48 1 1']:
++        v=apply(lines+row+'\nbr31k 48 26 30 55 2\n')
++        assert v['ahb']=='unavailable' and not v['import_tested']
++    for code in range(64):
++        if code<=11 or code%16==11:continue
+         try:r.sample((1<<31)|9|256|((code&7)<<4)|((code>>3)<<21))
+         except ValueError:pass
+-        else:raise AssertionError('impossible copy savings code')
+-    print('51 valid and 13 rejected savings codes, excluding malformed and old reports')
++        else:raise AssertionError('impossible descriptor flags')
++    assert not apply(lines+'br31p 4 11\n')['log']
++    print('15 valid AHB states, 49 rejected states and exclusion of stale reports')
+     for k in range(32):
+-        v=apply(lines+f'br31q 0 0 {k} 0 1 0\n')
++        v=apply(lines+f'br31k 0 0 {k} 0 1\n')
+         assert v['latest_fallback']==k and not v['multi'] and not v['shown']
+     for k,name in enumerate(r.STAGES):
+         rc=4+(k<<5)+(30<<10)+(1<<16)
+-        v=apply(lines+f'br31q 0 0 {rc} 0 1 0\n')
++        v=apply(lines+f'br31k 0 0 {rc} 0 1\n')
+         assert v['latest_fallback']==4 and v['stage']==name and v['detail']==30 and v['egl_error']=='0x3001',v
+-    v=apply(lines.replace('BGLES','boot_progress_system_run\nboot_progress_system_run\nam_crash com.motorola.launcher3\nBGLES')+'br31q 0 0 30 0 1 0\n')
++    v=apply(lines.replace('BGLES','boot_progress_system_run\nboot_progress_system_run\nam_crash com.motorola.launcher3\nBGLES')+'br31k 0 0 30 0 1\n')
+     assert v['multiple_system_starts'] and v['framework']=='launcher_anr_or_crash'
+     v=apply(lines.replace('com.google.android.setupwizard','com.motorola.launcher3'))
+     assert v['framework']=='launcher_resumed_and_layer' and not v['log'] and not v['wizard_layer']
+--- a/verify_run31.py
++++ b/verify_run31.py
+@@ -9,7 +9,7 @@
+ from profile31 import need, ROOT, pack
+ 
+ def verify(name):
+-    need(re.fullmatch(r'physical-kernel31-glesq-\d{8}T\d{6}Z',name),'Physical #31 directory required')
++    need(re.fullmatch(r'physical-kernel31-glesp-\d{8}T\d{6}Z',name),'Physical #31 directory required')
+     d=ROOT/name
+     need(d.resolve()==d and d.is_dir(),'Unexpected folder')
+     receipts={}
+@@ -28,7 +28,7 @@
+     flash=read('package/flash.log')
+     raw=read('package/recovery.img')
+     need(build['candidate_sha256']==report['candidate_sha256']==pre['image_sha256']==receipts['package/recovery.img']
+-         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31q'
++         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31p'
+          and pre['write_target']=='recovery' and pre['product']=='k79v1_64' and pre['unlocked']=='yes'
+          and not pre['is_userspace'] and 0<=pre['preflight_age_seconds']<=120 and
+          re.findall(rb"Writing '([^']+)'",flash)==[b'recovery'] and re.search(rb"Writing 'recovery'\s+OKAY",flash),
+@@ -89,7 +89,7 @@
+                additional_multi_floor=b['multi']-a['multi'] if increasing else None,
+                hwui_app_acceleration_verified=False,zero_copy=False,
+                mean_includes_first_initialization=True,scope='HWC3 present, not application rendering')
+-    return dict(device='CPH2205',variant='gpu-31q',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
++    return dict(device='CPH2205',variant='gpu-31p',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
+         recovery_sha256=build['candidate_sha256'],changed_dtbo_entries=[9],write_target='recovery',staged=stage,
+         ft3518_before_android=state[1],touch=touch,dispatch=dispatch,observation=observation,software_keymint=True,data_limit_mib=768,
+         samples=len(movies),movie_classification=dict(Counter(r['kind'] for r in movies)),
+--- a/vm_dynamic.c
++++ b/vm_dynamic.c
+@@ -42,16 +42,11 @@
+     if (!check_owner()) return 18;
+     br_compose_fn fn=(br_compose_fn)check("/vendor/lib64/libbr_gles.so","br_compose_v1");
+     if (!fn) return 11;
+-    br_retained_fn retain=(br_retained_fn)check("/vendor/lib64/libbr_gles.so","br_compose_retained_v2");
+-    if (!retain) return 20;
+     unsigned char data[16];
+     memset(data,0xa5,sizeof(data));
+     struct br_target t={.abi=BR_ABI,.count=1,.base=data,.length=sizeof(data),.width=2,.height=2,.stride=8,
+         .layers={{.format=BR_SOLID,.opacity=1.f,.w=2,.h=2,.rgba={1,0,0,1}}}};
+     for (int i=0;i<3;i++) if (fn(&t)!=BR_NO_DEVICE) return 12;
+-    struct br_retained receipt={.serial=7,.first=0,.limit=2};
+-    if (retain(&t,&receipt)!=BR_NO_DEVICE || receipt.serial || receipt.first || receipt.limit) return 21;
+-    puts("BRVM retained failure cleared");
+     for (int i=0;i<16;i++) if (data[i]!=0xa5) return 13;
+     puts("BRVM fallback=3 preserved=16");
+     if (!check("/vendor/lib64/zink_dri.so","__driDriverGetExtensions_zink")) return 14;
+--- a/vm_dynamic.py
++++ b/vm_dynamic.py
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+ """Run the handset DLL selection and no-device fallback on ARM64 virt.
+ The system directory and the two read-only APEX extracts come from the
+-same system volume as the #31q manifest. This test does not emulate a GPU.
++same system volume as the #31p manifest. This test does not emulate a GPU.
+ """
+ from build_renderer import HERE as LOCAL,LAB,need,digest,pinned
+ import sys,json,os,re,shutil,subprocess as sp
+@@ -14,7 +14,7 @@
+ B=BASE/'rose-hwc'
+ ORIG=B/'a14'
+ K=BASE.parent/'kernel31-ft3518-01-link/out-copy/arch/arm64/boot/Image'
+-IMG='38b7577105b85c12533e79880509982bfb6c830b7d789d2d2a3705485f77beb4'
++IMG='3e0a36c091709f592f7d3f6b47e441d46fe58500cf341e4c0a49eecf62c48627'
+ R=P('apex/com.android.runtime')
+ BI=R/'lib64/bionic'
+ SYS=P('system/lib64')
+@@ -98,7 +98,7 @@
+     need(r.returncode==0 and 'BRVM exit=0' in log and ('BRVM absent usc detected' if omit else 'BRVM vendor elf linkage ok hardware=0') in log
+          and (omit or 'BRVM AHB no device status=0' in log)
+          and 'BRVM rule path=/dev/pvr_sync mode=0660 uid=0 gid=1003' in log
+-         and 'BRVM retained failure cleared' in log and 'BRVM fallback=3 preserved=16' in log and 'Power down' in log and 'Kernel panic' not in log,
++         and 'BRVM fallback=3 preserved=16' in log and 'Power down' in log and 'Kernel panic' not in log,
+          'VM Android linker')
+     info=dict(arm64=True,hardware=False,test=label,closure=digest(w/'closure.json'),
+               console=digest(w/'console.log'),sources={n:digest(LOCAL/n) for n in ['vm_dynamic.py','vm_dynamic.c','vm_init.c']},

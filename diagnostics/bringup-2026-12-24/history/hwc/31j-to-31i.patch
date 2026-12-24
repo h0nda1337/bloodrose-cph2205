@@ -1,0 +1,326 @@
+--- a/build_ui.py
++++ b/build_ui.py
+@@ -12,7 +12,7 @@
+ PRE_PIN='52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa'
+ PRE_ELF='8d596b9071b8202de74a6fe6e78ecceb0753603fedf0d0b5dbd7d466860f3e6d'
+ FLAGS='39f42407a2ad28b24896d9e5111ad540a082eb1231835bd98f8e7d4f0d5728ae'
+-POWER='dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426'
++POWER='c86bf4165ccf8784c7118d7969dda41ee8f24001cc43e4b19994ace7955bf216'
+ def pinned(p,h):
+     raw=p.read_bytes()
+     if sha256(raw).hexdigest()!=h: raise ValueError(p.name)
+@@ -71,8 +71,7 @@
+            'BRDISPLAY/2 BEGIN kernel=31\n','ft3518=','BRINPUT/3 unavailable\n','BRTCH/2 unavailable\n',
+            'BRCAD/1 BEGIN','vendor/usr','vendor/overlay','physical-target-rejected','client32.so','client64.so',
+            'system/lib/libgui.so','system/lib64/libgui.so','start zygote','start ueventd','/br-volatile/user',
+-            'physical-powervr-start','/dev/dri/card0','/dev/dri/renderD128','/dev/pvr_sync',
+-            '/dev/br-gpu-init','fw_started=1','power_step=110','initialise=1',
++           'physical-powervr-start','/dev/dri/card0','/dev/dri/renderD128','/dev/pvr_sync',
+            '95d7c53979b71bad89610abfb7cc69a87d145efeffad8f1c2c3f9718337ef892',
+            base.POLICY_SHA,base.BUNDLE,*(v.sha for v in volumes)]),'Missing witnesses')
+     return raw
+@@ -94,7 +93,7 @@
+     after=derive(source,volumes)
+     def report(control,files,raw):
+         d=observer.report_for(control,files,raw)
+-        return d|dict(scope='CPH2205 #31j. Verified first DRM open, manual Android UI with GLES HWC and bounded frame statistics.',
++        return d|dict(scope='CPH2205 #31i. Manual Android UI with GLES HWC and bounded frame statistics.',
+             immediate_parent_sha256=PRE_PIN,immediate_parent_binary_sha256=PRE_ELF,
+             graphics_evidence_sha256=GFX_PIN,composer_sha256=meta['composer_sha256'],
+             rro_sha256=meta['rro_sha256'],graphics_changed_sources=CHANGED,
+--- a/power_gpu.h
++++ b/power_gpu.h
+@@ -1,5 +1,5 @@
+ /* SPDX-License-Identifier: MIT
+- * #31j. Keep the lk simpledrm scanout on card0. Open the signed module
++ * #31h. Keep the lk simpledrm scanout on card0. Open the signed module
+  * and both firmware blobs from the pinned recovery archive alone.
+  */
+ #include <sys/syscall.h>
+@@ -82,75 +82,6 @@
+         if (!strstr(buf,markers[i])) return volume_failure(ENODEV);
+     return 0;
+ }
+-/* Match the first DRM open in the working probe-22 while the verified
+- * firmware is still available in the private recovery filesystem. There
+- * is no retained file descriptor or extra device node in Android. */
+-struct br_pvr_version {
+-    int major,minor,patch;
+-    size_t name_len;
+-    char *name;
+-    size_t date_len;
+-    char *date;
+-    size_t desc_len;
+-    char *desc;
+-};
+-_Static_assert(sizeof(struct br_pvr_version)==64 && sizeof(void *)==8,"DRM LP64 ABI");
+-#define BR_PVR_VERSION _IOWR('d',0x00,struct br_pvr_version)
+-static int br_pvr_open_once(void)
+-{
+-    const char path[]="/dev/br-gpu-init";
+-    struct stat st;
+-    dev_t expected=makedev(226,128);
+-    dev_t sync;
+-    if (getpid()!=1 || getuid() || geteuid() || !phase_guard() ||
+-        br_nodes_expected(&sync) || bootstrap_verify_disk_inventory())
+-        return volume_failure(EPERM);
+-    if (mknod(path,S_IFCHR|0600,expected)) return -1;
+-    pid_t probe=fork();
+-    if (!probe) {
+-        if (lstat(path,&st) || !S_ISCHR(st.st_mode) || st.st_rdev!=expected ||
+-            st.st_uid || st.st_gid || (st.st_mode&07777)!=0600) _exit(1);
+-        int fd=open(path,O_RDWR|O_CLOEXEC|O_NOFOLLOW);
+-        if (fd<0) _exit(2);
+-        char name[24]={0};
+-        struct br_pvr_version v={.name_len=sizeof(name)-1,.name=name};
+-        int ok=!fstat(fd,&st) && S_ISCHR(st.st_mode) && st.st_rdev==expected &&
+-            !ioctl(fd,BR_PVR_VERSION,&v) && v.major==1 && v.minor==13 &&
+-            v.patch==5776728 && v.name_len==3 && !strcmp(name,"pvr");
+-        _exit(!close(fd) && ok ? 0 : 3);
+-    }
+-    int err=0;
+-    if (probe<0) err=errno;
+-    else {
+-        int64_t start=monotonic_ms();
+-        for (;;) {
+-            int status=0;
+-            pid_t done=waitpid(probe,&status,WNOHANG);
+-            if (done==probe) {
+-                if (!WIFEXITED(status) || WEXITSTATUS(status)) err=ENODEV;
+-                break;
+-            }
+-            if (done<0 && errno!=EINTR) { err=errno; break; }
+-            int64_t now=monotonic_ms();
+-            if (start<0 || now<start || now-start>=23000 || !phase_guard()) {
+-                kill(probe,SIGKILL);
+-                err=ETIMEDOUT;
+-                break;
+-            }
+-            lab_pause(20);
+-        }
+-    }
+-    if (unlink(path)) return -1;
+-    if (err) return volume_failure(err);
+-    lab_pause(600);
+-    char buf[1536];
+-    if (!phase_guard() || br_gpu_configured() || br_nodes_expected(&sync) ||
+-        bootstrap_read_small("/sys/module/pvrsrvkm/parameters/bloodrose",buf,sizeof(buf),0) ||
+-        !strstr(buf,"\nfw_start=1\n") || !strstr(buf,"\nfw_started=1\n") ||
+-        !strstr(buf,"\ninitialise=1\n") || !strstr(buf,"\npower_step=110\n"))
+-        return volume_failure(ENODEV);
+-    return 0;
+-}
+ static int br_gpu_start(void)
+ {
+     struct stat absent;
+@@ -196,7 +127,7 @@
+     }
+     if (!phase_guard() || physical_lk_card(&display) || br_gpu_configured() ||
+         br_nodes_expected(&sync)) return volume_failure(ENODEV);
+-    return br_pvr_open_once();
++    return 0;
+ }
+ /* Run in the existing Android ueventd preparer under its normal policy.
+  * card1 is checked but never explicitly published by the preparer. */
+--- a/profile31.py
++++ b/profile31.py
+@@ -1,4 +1,4 @@
+-"""#31j. Private, manual Android display with a verified PowerVR graphics backend."""
++"""#31i. Private, manual Android display with a verified PowerVR graphics backend."""
+ from pathlib import Path
+ from hashlib import sha256
+ from importlib.util import spec_from_file_location, module_from_spec
+@@ -9,8 +9,8 @@
+ CTRL = ROOT/'physical-ui-route-31c'
+ MANUAL = ROOT/'physical-ui-manual-31d'
+ LAUNCHER = HERE/'launcher-01'
+-COMPILE31 = 'd09db0c6cf1e09f5209a7e61a5a034cf2c71bc0f7da4ebbc07ba5626285db3e3'
+-ELF31 = '84cb112851af348cde5ca9c0e5403dc541459081a1f54b61257978b16fbf8f64'
++COMPILE31 = 'f3b4bd6ad23b873594f69e930f2bceae300c762094d37dd885bf5d9115f040b6'
++ELF31 = '63d0c0e31820901110276c6de8920dd6821573aa8590c6a3ab09b101f391df01'
+ MODE = '53a072c69f1a59a486038d27331cc80147cd83115c11d44200979e7d769f63e9'
+ 
+ def _load(key,path,expected):
+@@ -26,22 +26,22 @@
+ ref = _load('display31g',ROOT/'physical-ui-sim-31g/profile31.py','8c3dacf3c2052de580bcf3e80ca5610f137d6e8a2047712d1afc828c02e0a03e')
+ need,read,pack,volumes=ref.need,ref.read,ref.pack,ref.volumes
+ mode=ref.mode
+-MANIFEST31='4adb1d781d56601f24358058aa846428c59d2242a3e1688cc44e513a56a252a1'
++MANIFEST31='1a4ead98a1944c0476b6de1d351bb1cd970561b6115fe5b1a61b634e8d8760b3'
+ BUNDLE_SHA,BUNDLE_BYTES='a21068eafbeb1989ba66cc5191da64cdcbd479175b31de3810c8be0993ab9e3d',3215290368
+ GFX=HERE/'graphics-02'
+ CHANGES={
+-    "scope": "CPH2205 #31j. Verified first DRM open, manual Android UI with GLES HWC and bounded frame statistics.",
+-    "elf_sha256": "84cb112851af348cde5ca9c0e5403dc541459081a1f54b61257978b16fbf8f64",
+-    "elf_bytes": 2304912,
++    "scope": "CPH2205 #31i. Manual Android UI with GLES HWC and bounded frame statistics.",
++    "elf_sha256": "63d0c0e31820901110276c6de8920dd6821573aa8590c6a3ab09b101f391df01",
++    "elf_bytes": 2301312,
+     "pinned_source_sha256": {
+         "handoff/bootstrap_assets.generated.h": "4929059f890ee9e64a985af3873ff8762a34542efd7c25138d55f4d2986b68bc",
+         "volume_pins.h": "c114e5bd3b7d3eb5b0a60a62113be762ef6815092cd8d56104104e005e2f5714",
+         "handoff/ram14/physical_ram14.c": "d02ecbee79e3cd2525786cc80b2fffdd39eea821be4cf792430c60d1f9a78cfc",
+         "handoff/ram14/physical_main.h": "761b8995880483e1c6883ceacea573b9dd0c520ce7d916d9dcd551cdc7599799",
+         "handoff/ram14/observer.h": "253fd2ccaad4857e0b5a54cb5557918dcf7f567901a331b44165675939e41e91",
+-        "handoff/ram14/power_gpu.h": "dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426"
++        "handoff/ram14/power_gpu.h": "c86bf4165ccf8784c7118d7969dda41ee8f24001cc43e4b19994ace7955bf216"
+     },
+-    "manifest_sha256": "4adb1d781d56601f24358058aa846428c59d2242a3e1688cc44e513a56a252a1",
++    "manifest_sha256": "1a4ead98a1944c0476b6de1d351bb1cd970561b6115fe5b1a61b634e8d8760b3",
+     "provisional_bundle_sha256": "a21068eafbeb1989ba66cc5191da64cdcbd479175b31de3810c8be0993ab9e3d",
+     "provisional_bundle_bytes": 3215290368,
+     "display_report": {
+@@ -70,7 +70,7 @@
+         "handoff/ram14/power_gpu.h",
+         "volume_pins.h"
+     ],
+-    "power_source_sha256": "dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426",
++    "power_source_sha256": "c86bf4165ccf8784c7118d7969dda41ee8f24001cc43e4b19994ace7955bf216",
+     "hwc_statistics": True
+ }
+ GPU=json.loads(read(GFX/'verification.json',CHANGES['graphics_evidence_sha256']),object_pairs_hook=pack.unique_keys)
+@@ -103,7 +103,7 @@
+          and all(pack.sha(after[k])==v for k,v in CHANGES['pinned_source_sha256'].items()),
+          'Unexpected source delta')
+ def launcher(number,compile_sha,manifest_sha):
+-    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31j')
++    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31i')
+     folder, original, control_volumes = ref.launcher(31,ref.COMPILE31,ref.MANIFEST31)
+     compiled = json.loads(read(LAUNCHER/'compile.json',COMPILE31),object_pairs_hook=pack.unique_keys)
+     validate_meta(compiled,original)
+--- a/receive31.py
++++ b/receive31.py
+@@ -29,7 +29,7 @@
+ 
+ def _check_summary(summary, build, build_sha, compiled):
+     r.need(summary == dict(
+-        arm="gpu-31j", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
++        arm="gpu-31i", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
+         policy_sha256=compiled["policy_sha256"], build_sha256=build_sha,
+         compile_receipt_sha256=r.COMPILE31, volume_manifest_sha256=r.MANIFEST31,
+         manifest=(r.LAUNCHER/"manifest.json").relative_to(ROOT).as_posix()),
+@@ -168,7 +168,7 @@
+ 
+ 
+ def collect31(run: Path) -> int:
+-    """Receive only a validated gpu-31j run. Return code denotes telemetry, not Android UI success."""
++    """Receive only a validated gpu-31i run. Return code denotes telemetry, not Android UI success."""
+     run, preflight_sha, compiled, volumes, summary = _validated31(run)
+     source = run / "preflight.json"
+ 
+--- a/test_first_open.py
++++ /dev/null
+@@ -1,84 +0,0 @@
+-"""Offline, unprivileged LP64 UAPI and mock first-open validation. No device access."""
+-from pathlib import Path
+-import tempfile, subprocess, os
+-here=Path(__file__).resolve().parent
+-source=(here/'power_gpu.h').read_text()
+-hdr=Path.home()/'mesa-gm9446-lab/fresh-two/libdrm-2.4.125/include'
+-assert os.geteuid()!=0 and (hdr/'drm/drm.h').is_file()
+-code=r'''
+-#define _GNU_SOURCE
+-#include <drm/drm.h>
+-#include <unistd.h>
+-#include <stdio.h>
+-#include <stdint.h>
+-#include <stddef.h>
+-#include <fcntl.h>
+-#include <stdlib.h>
+-#include <string.h>
+-#include <sys/wait.h>
+-#include <sys/stat.h>
+-#include <sys/sysmacros.h>
+-#include <errno.h>
+-#include <assert.h>
+-static int test, made, removed, waited, ticks;
+-static int br_nodes_expected(dev_t *s){*s=makedev(10,1);return test==1;}
+-static int phase_guard(void){return test!=2;}
+-static int bootstrap_verify_disk_inventory(void){return test==3;}
+-static int br_gpu_configured(void){return test==9;}
+-static int volume_failure(int x){errno=x;return -1;}
+-static int64_t monotonic_ms(void){return test==11 && ticks++?24000:0;}
+-static void lab_pause(int time){if(time==600)waited++;else assert(time==20);usleep(1000);}
+-static int fake_node(const char *p,int m,dev_t d){
+-   assert(!strcmp(p,"/dev/br-gpu-init") && m==(S_IFCHR|0600) && d==makedev(226,128));
+-   if (test==4){errno=EEXIST;return -1;}
+-   made++;return 0;
+-}
+-static int fake_unlink(const char *path){assert(!strcmp(path,"/dev/br-gpu-init")&&made==1);removed++;return 0;}
+-static int stat_fake(struct stat *s){s->st_uid=s->st_gid=0;s->st_mode=S_IFCHR|0600;s->st_rdev=makedev(226,test==5?0:128);return 0;}
+-static int fake_open(int flags){assert(flags==(O_RDWR|O_NOFOLLOW|O_CLOEXEC));if(test==11)usleep(400000);return test==6?-1:35;}
+-static int fake_version(int fd,unsigned int cmd,void *arg){
+-    assert(fd==35 && cmd==DRM_IOCTL_VERSION);
+-    struct drm_version *v=(struct drm_version *)arg;
+-    assert(v->name_len==23);
+-    memcpy(v->name,"pvr",4);v->name_len=3;v->version_major=1;v->version_minor=13;
+-    v->version_patchlevel=(test==8)?0:5776728;
+-    return test==7?-1:0;
+-}
+-static int bootstrap_read_small(const char *path,char *p,size_t n,int flags){
+-    assert(!strcmp(path,"/sys/module/pvrsrvkm/parameters/bloodrose")&&!flags);
+-    snprintf(p,n,"\nfw_start=1\nfw_started=%d\ninitialise=%d\npower_step=%d\n",test!=10,test!=12,test==13?1:110);return 0;
+-}
+-#define getpid() 1
+-#define getuid() 0
+-#define geteuid() 0
+-#define mknod(a,b,c) fake_node(a,b,c)
+-#define lstat(a,b) stat_fake(b)
+-#define fstat(a,b) stat_fake(b)
+-#define open(a,b) fake_open(b)
+-#define close(a) ((a)==35?0:1)
+-#define unlink(a) fake_unlink(a)
+-#define ioctl(a,b,c) fake_version(a,b,c)
+-''' + source[source.index('struct br_pvr_version {'):source.index('static int br_gpu_start(void)')] + r'''
+-_Static_assert(BR_PVR_VERSION==DRM_IOCTL_VERSION,"ioctl");
+-_Static_assert(sizeof(struct br_pvr_version)==sizeof(struct drm_version),"DRM size");
+-_Static_assert(offsetof(struct br_pvr_version,name)==offsetof(struct drm_version,name),"name offset");
+-_Static_assert(offsetof(struct br_pvr_version,name_len)==offsetof(struct drm_version,name_len),"length offset");
+-_Static_assert(offsetof(struct br_pvr_version,patch)==offsetof(struct drm_version,version_patchlevel),"patch offset");
+-int main(void){
+-    for(test=0;test<=13;++test){
+-        made=removed=waited=ticks=0;
+-        int ok=!br_pvr_open_once();
+-        if(test==11)while(waitpid(-1,NULL,0)>0){}
+-        assert(ok==(test==0));
+-        assert(made==removed && made==(test==0||test>=5));
+-        assert(waited==(test==0||test==9||test==10||test>=12));
+-    }
+-    puts("LP64 DRM ABI verified. 1 accepted, 13 rejected. No device access.");
+-    return 0;
+-}
+-'''
+-with tempfile.TemporaryDirectory() as scratch:
+-    exe=Path(scratch)/'check'
+-    subprocess.run(['cc','-I',str(hdr),'-Wall','-Werror','-Wextra','-O2','-fno-strict-aliasing','-x','c','-','-o',exe],
+-                    input=code,text=True,check=True,timeout=25)
+-    subprocess.run([exe],check=True,timeout=5)
+--- a/verify_run31.py
++++ b/verify_run31.py
+@@ -9,7 +9,7 @@
+ from profile31 import need, ROOT, pack
+ 
+ def verify(name):
+-    need(re.fullmatch(r'physical-kernel31-glesj-\d{8}T\d{6}Z',name),'Physical #31 directory required')
++    need(re.fullmatch(r'physical-kernel31-gles-\d{8}T\d{6}Z',name),'Physical #31 directory required')
+     d=ROOT/name
+     need(d.resolve()==d and d.is_dir(),'Unexpected folder')
+     receipts={}
+@@ -28,7 +28,7 @@
+     flash=read('package/flash.log')
+     raw=read('package/recovery.img')
+     need(build['candidate_sha256']==report['candidate_sha256']==pre['image_sha256']==receipts['package/recovery.img']
+-         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31j'
++         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31i'
+          and pre['write_target']=='recovery' and pre['product']=='k79v1_64' and pre['unlocked']=='yes'
+          and not pre['is_userspace'] and 0<=pre['preflight_age_seconds']<=120 and
+          re.findall(rb"Writing '([^']+)'",flash)==[b'recovery'] and re.search(rb"Writing 'recovery'\s+OKAY",flash),
+@@ -89,7 +89,7 @@
+                additional_multi_floor=b['multi']-a['multi'] if increasing else None,
+                hwui_app_acceleration_verified=False,zero_copy=False,
+                mean_includes_first_initialization=True,scope='HWC3 present, not application rendering')
+-    return dict(device='CPH2205',variant='gpu-31j',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
++    return dict(device='CPH2205',variant='gpu-31i',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
+         recovery_sha256=build['candidate_sha256'],changed_dtbo_entries=[9],write_target='recovery',staged=stage,
+         ft3518_before_android=state[1],touch=touch,dispatch=dispatch,observation=observation,software_keymint=True,data_limit_mib=768,
+         samples=len(movies),movie_classification=dict(Counter(r['kind'] for r in movies)),

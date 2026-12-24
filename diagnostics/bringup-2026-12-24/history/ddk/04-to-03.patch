@@ -1,0 +1,901 @@
+--- a/br_mfg.c
++++ b/br_mfg.c
+@@ -40,10 +40,6 @@
+ 	[BR_OP_CONTEXT] = "context",
+ 	[BR_OP_TA3D] = "ta3d",
+ 	[BR_OP_TQ] = "tq",
+-	[BR_OP_XRSV] = "xrsv",
+-	[BR_OP_XMAP] = "xmap",
+-	[BR_OP_RSV2] = "rsv2",
+-	[BR_OP_MAP2] = "map2",
+ };
+ 
+ void br_complete_op(enum br_op op, int result)
+--- a/br_trace.h
++++ b/br_trace.h
+@@ -20,10 +20,6 @@
+ 	BR_OP_CONTEXT,
+ 	BR_OP_TA3D,
+ 	BR_OP_TQ,
+-	BR_OP_XRSV,
+-	BR_OP_XMAP,
+-	BR_OP_RSV2,
+-	BR_OP_MAP2,
+ 	BR_OP_COUNT
+ };
+ void br_complete_op(enum br_op op, int result);
+--- a/build_driver.py
++++ b/build_driver.py
+@@ -44,45 +44,13 @@
+     ident.preflight()
+     return b.verify_inputs()
+ 
+-MM_INPUT=LAB/'private/mm-generation-01'
+-MM_PIN='5dc95b89ef287537fce4c825f9a02f9c47868a4b880e560d9664db56f87a0832'
+-def apply_memory_update(src):
+-    manifest=MM_INPUT/'inputs.json'
+-    check(sha(manifest)==MM_PIN,'memory input manifest')
+-    spec=json.loads(manifest.read_bytes())
+-    check(spec['oppo']==b.COMMIT and spec['commit']=='9132e1723e7d33c35457dc5709f9bbf1bf0e751a'
+-          and spec['subdir']==str(b.DDK) and len(spec['files'])==89,'DDK versions')
+-    for name,pin in spec['files'].items():
+-        p=P(name)
+-        check(not p.is_absolute() and '..' not in p.parts and p.suffix in ('.c','.h')
+-              and p.parts[0] in ('generated','include','services','kernel') and
+-              'system' not in p.parts and 'volcanic' not in p.parts and
+-              'config_kernel_' not in name and 'rgxheapconfig.h' not in name,'memory paths')
+-        path=src/p
+-        check(sha(path)==pin['base'] and not path.is_symlink(),'pre-update '+name)
+-        data=(MM_INPUT/'src'/p).read_bytes()
+-        check(hashlib.sha256(data).hexdigest()==pin['adapted'] and
+-              b'Dual MIT/GPLv2' in data[:1300],'memory input '+name)
+-        path.write_bytes(data)
+-    defs=src/'hwdefs/rogue/km/rgxdefs_km.h'
+-    check(sha(defs)=='5b84604f3e6e4da4ab54ec3a2b577e7585a37ace6abddb5e7aa9add8b9a0ae7e' and
+-          sha(HERE/'rgxdefs_km.h')=='49b2e48c0a70d80a037bb23f1b0851cd5bec51d34187e9204b66b2ef646896da','PM dimensions')
+-    shutil.copyfile(HERE/'rgxdefs_km.h',defs)
+-    # Compile the exact sizes observed from the ARM64 F.72 library on the phone.
+-    bridge=src/'generated/rogue/mm_bridge/server_mm_bridge.c'
+-    with bridge.open('a') as f:
+-        for i,n,insz in [(37,'DEVMEMXINTRESERVERANGE',24),(42,'DEVMEMINTRESERVERANGE2',28)]:
+-            f.write(f'\nstatic_assert((PVRSRV_BRIDGE_MM_{n}) == {i});\n')
+-            f.write(f'static_assert(sizeof(PVRSRV_BRIDGE_IN_{n}) == {insz});\n')
+-            f.write(f'static_assert(sizeof(PVRSRV_BRIDGE_OUT_{n}) == 12);\n')
+-
+ def memory_counters(src):
+     """Observe return values only. Leave the bridge logic and all checks intact."""
+     inputs={
+-        'mm':'f22d614a162658aaaa290266ed39547c784721b1b4f9620941a26bc542f1b019',
+-        'dmabuf':'8635363e85b81e0b17083eea3ea7a2cea6d6cd739cde39525616d32259b488a6',
+-        'rgxta3d':'a956a78ba5b9ae28a56204dc758748928f005f3995042f9a30bf0f10e4de2665',
+-        'rgxtq':'aaa5c9f5a6fe07db94ee73ef12e7ffac59fb52c92afa33fa59a067e9fa05ec37',
++        'mm':'9b149b82b2aaa5576329f687ae458d14ea2d7ca7ba3eed8c35147d330332a5a2',
++        'dmabuf':'749deb98314a80dfcfa984335d986725121e61b8e5648ba5b60d07d44c57cdc3',
++        'rgxta3d':'29736b065bacfb9b97fd41f70566daa74626b2390c0a3c485c5a53810bdfe58f',
++        'rgxtq':'ce83f5530455de20cca680ac33c9061be30d6f690ca8f8790c0b5dab6cbc784d',
+     }
+     operations=[
+         ('mm','PhysmemNewRamBackedPMR','PMR'),
+@@ -90,10 +58,6 @@
+         ('mm','DevmemIntMapPMR','MAP'),
+         ('mm','DevmemIntReserveRange','RESERVE'),
+         ('mm','DevmemIntMapPages','PAGES'),
+-        ('mm','DevmemXIntReserveRange','XRSV'),
+-        ('mm','DevmemXIntMapPages','XMAP'),
+-        ('mm','DevmemIntReserveRange2','RSV2'),
+-        ('mm','DevmemIntMapPMR2','MAP2'),
+         ('dmabuf','PhysmemImportDmaBuf','IMPORT'),
+         ('dmabuf','PhysmemExportDmaBuf','EXPORT'),
+         ('rgxta3d','RGXCreateRenderContext','CONTEXT'),
+@@ -133,7 +97,7 @@
+     def before(needle,msg):
+         return needle, 'br_trace('+msg+');\n\t'+needle
+     bridge=ENVL/'pvr_bridge_k.c'
+-    check(sha(src/bridge)=='3d58c4ba9de31e05a6963bcd5d0f2f9e1fb64d51eb3b8752ad63a3e161ad1427','bridge baseline')
++    check(sha(src/bridge)=='5767aa77a62bc2da541bad411eedfa25b8412538cd9f59fc31abbc3f8282015d','bridge baseline')
+     check(re.search(r'^#define PVRSRV_BRIDGE_MM\s+6UL$',(src/'services/include/pvr_bridge.h').read_text(),re.M)
+           and re.search(r'^#define PVRSRV_BRIDGE_MM_DEVMEMINTMAPPAGES\s+PVRSRV_BRIDGE_MM_CMD_FIRST\+24$',
+                         (src/'generated/rogue/mm_bridge/common_mm_bridge.h').read_text(),re.M),'MM labels')
+@@ -184,7 +148,6 @@
+     shutil.copyfile(HERE/'br_mfg.c',src/BOARD/'br_mfg.c')
+     for f in ('lorne_domains.h','lorne_board.h'):
+         shutil.copyfile(POWER/f,src/BOARD/f)
+-    apply_memory_update(src)
+     annotate(src)
+     table_layout.apply(src)
+     # The PowerVR process-stats PID is stored at ksize(p) - sizeof(u32).
+@@ -207,7 +170,7 @@
+ 
+ def source_pins():
+     return {str(p.relative_to(LAB)):sha(p) for p in
+-            [MM_INPUT/'inputs.json',HERE/'rgxdefs_km.h',HERE/'build_driver.py',HERE/'table_layout.py',HERE/'br_mfg.c',HERE/'br_trace.h',PATCH,
++            [HERE/'build_driver.py',HERE/'table_layout.py',HERE/'br_mfg.c',HERE/'br_trace.h',PATCH,
+              POWER/'lorne_domains.h',POWER/'lorne_board.h',LAB/'build.py']}
+ 
+ def build(label):
+--- a/build_guest.py
++++ b/build_guest.py
+@@ -6,27 +6,16 @@
+ from build_driver import BASE, HERE, LAB, KO, F72, check, sha, command
+ from build_survey import emit
+ 
+-PIN='039de19d9c304d0c9383587f764a6c32bca4667fc49744a91f4b3b908229304e'
+-DDK=BASE/'ddk-09'
++PIN='8dcef3e323cabb97e722347b671609becd56d18355dc5d2d20f2c66bd012a611'
++DDK=BASE/'ddk-07'
+ 
+ def sign(work):
+     check(sha(DDK/'driver.json')==PIN,'DDK receipt')
+     doc=json.loads((DDK/'driver.json').read_bytes())
+     check(d.evidence()==doc['compiler'] and d.source_pins()==doc['source'],'DDK source')
+     info=doc['module']
+-    base=json.loads((BASE/'ddk-07/driver.json').read_bytes())
+-    check(sha(BASE/'ddk-07/driver.json')=='8dcef3e323cabb97e722347b671609becd56d18355dc5d2d20f2c66bd012a611' and
+-          all(info['versions'].get(k)==v for k,v in base['module']['versions'].items()),'baseline imports')
+-    routines=set(('DevmemXIntReserveRange DevmemXIntUnreserveRange DevmemXIntMapPages DevmemXIntUnmapPages '
+-                  'DevmemIntReserveRange2 DevmemIntUnreserveRange2 DevmemIntMapPMR2 DevmemIntUnmapPMR2 '
+-                  'DevmemIntChangeSparse2 RGXCreateFreeList2 RGXCreateZSBufferKM2 RGXCreateHWRTDataSet2').split())
+-    symbols={l.split()[-1] for l in command('llvm-nm',DDK/'src/pvrsrvkm.ko').splitlines() if l.strip()}
+-    check(routines<=symbols and {'PVRSRVBridgeRGXCreateZSBuffer2',
+-          'PVRSRVBridgeDevmemXIntMapPages','PVRSRVBridgeDevmemIntReserveRange2'}<=symbols,'MM services')
+     src=DDK/'pvrsrvkm.nodebug.ko'
+-    check(sha(src)==info['without_debug'] and info['crc_match'] and info['crc_count']==274
+-          and {'__traceiter_gpu_mem_total','__tracepoint_gpu_mem_total','find_pid_ns',
+-               'init_pid_ns','put_pid'}<=set(info['versions']) and 'sysfs_emit_at' in info['versions']
++    check(sha(src)==info['without_debug'] and info['crc_match'] and info['crc_count']==269 and 'sysfs_emit_at' in info['versions']
+           and 'kmalloc_size_roundup' in info['versions']
+           and all(x.endswith(('[-Wunused-but-set-variable]','[-Wimplicit-fallthrough]'))
+                   for x in doc['warnings']), 'DDK review')
+--- a/build_probe.py
++++ b/build_probe.py
+@@ -29,30 +29,18 @@
+     out=PRIVATE/label
+     check(not w.exists() and not out.exists(),'new label required')
+     reference=evidence()
+-    extra='661ac432807bcc0577a84e426537017709d3f5aae7e6c09604bf4d4dabd76fa7'
+-    old=read(PRIVATE/'probe-12/build.json',extra)
+-    check(old['driver']=='039de19d9c304d0c9383587f764a6c32bca4667fc49744a91f4b3b908229304e' and old['firmware']==reference['firmware']
++    extra='b00bec8eb6fa51cf2d5f7bdde1f4f07ffa6e30167951d18dafad1f78b31b1427'
++    old=read(PRIVATE/'probe-10/build.json',extra)
++    check(old['driver']=='8dcef3e323cabb97e722347b671609becd56d18355dc5d2d20f2c66bd012a611' and old['firmware']==reference['firmware']
+           and old['board']==reference['board'] and old['image_sha256']==reference['image_sha256']==KERNEL
+           and all(sha(LAB/n)==h for n,h in old['source'].items()),'driver lineage')
+-    for d in ['vm-ddk-v12']+['board-ddk-v12-'+m for m in ('native-power','ged','board','no-sh','no-fw','wrong-path')]:
++    for d in ['vm-ddk-v10']+['board-ddk-v10-'+m for m in ('native-power','ged','board','no-sh','no-fw','wrong-path')]:
+         ctrl=json.loads((BASE/d/'result.json').read_bytes())
+         check(ctrl.get('control_result',ctrl.get('verified')) and not ctrl['hardware'] and
+               ctrl['kernel']==KERNEL and ctrl['module']==old['files']['pvrsrvkm.ko'] and
+               sha(BASE/d/'console.log')==ctrl['console'] and
+               'BRVM memory counters zero' in (BASE/d/'console.log').read_text(errors='replace'),d)
+     vm_verified()
+-    tbl=BASE/'vm-tables-02'
+-    table_pin='5cb248c14f02cac37683ac2962ba1fab003860db12647f506795612ec839dfd8'
+-    tables=read(tbl/'result.json',table_pin)
+-    check(tables['verified'] and not tables['hardware'] and not tables['firmware_started']
+-          and tables['vm_module']!=old['files']['pvrsrvkm.ko'] and tables['image']==KERNEL
+-          and tables['production_receipt']==old['driver']
+-          and all(sha(HERE/k)==h for k,h in tables['tests'].items()),'VM-only table checks')
+-    check([p['cores'] for p in tables['probes']]==[2,4,8],'CPU profiles')
+-    for p in tables['probes']:
+-        log=tbl/('console-%d.log'%p['cores'])
+-        check(p['verified'] and sha(log)==p['console'] and
+-              b'BR_VM_DISPATCH memory=0 render=0' in log.read_bytes(),'MM and render tables')
+     check(sha(KO/'arch/arm64/boot/Image')==KERNEL,'image')
+     w.mkdir()
+     local=['build_probe.py','vk_files.py','system_side.py','runtime.py','verify.c','hal.h',
+@@ -61,7 +49,7 @@
+     sources={n:sha(HERE/n) for n in local}
+     items,h=layout(files(w),w)
+     (w/'vk_files.h').write_text(h)
+-    signed=PRIVATE/'probe-12/pvrsrvkm.ko'
++    signed=PRIVATE/'probe-10/pvrsrvkm.ko'
+     check(sha(signed)==old['files']['pvrsrvkm.ko'] and signed.read_bytes().endswith(b'~Module signature appended~\n'),'signature')
+     root=LAB.parents[1]/'target-powervr-f72-01'
+     cfg=json.loads((root/'firmware.json').read_bytes())
+@@ -100,7 +88,7 @@
+                                    b'/dev/dri/card0',b'/system/bin/vm_link',b'LD_LIBRARY_PATH=')),'recovery init')
+     check(evidence()==reference and all(sha(HERE/n)==p for n,p in sources.items()),'source drift')
+     rec=old | dict(label=label,physical=False,android_uses_gpu=False,driver_receipt=DRIVER,instrumented_receipt=extra,
+-        hardware_reference=PROOF,table_check=table_pin,runner=BUILD,probe=sha(B/'br_vk'),runtime=SYS,vm=VM,host=result,
++        hardware_reference=PROOF,runner=BUILD,probe=sha(B/'br_vk'),runtime=SYS,vm=VM,host=result,
+         files={'init':sha(w/'init'),'pvrsrvkm.ko':sha(signed),'vk-runtime':sha(archive)},
+         source=old['source'] | {HERE.name+'/'+n:h for n,h in sources.items()})
+     out.mkdir()
+--- a/rgxdefs_km.h
++++ /dev/null
+@@ -1,315 +0,0 @@
+-/*************************************************************************/ /*!
+-@Title          Rogue hw definitions (kernel mode)
+-@Copyright      Copyright (c) Imagination Technologies Ltd. All Rights Reserved
+-@License        Dual MIT/GPLv2
+-
+-The contents of this file are subject to the MIT license as set out below.
+-
+-Permission is hereby granted, free of charge, to any person obtaining a copy
+-of this software and associated documentation files (the "Software"), to deal
+-in the Software without restriction, including without limitation the rights
+-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+-copies of the Software, and to permit persons to whom the Software is
+-furnished to do so, subject to the following conditions:
+-
+-The above copyright notice and this permission notice shall be included in
+-all copies or substantial portions of the Software.
+-
+-Alternatively, the contents of this file may be used under the terms of
+-the GNU General Public License Version 2 ("GPL") in which case the provisions
+-of GPL are applicable instead of those above.
+-
+-If you wish to allow use of your version of this file only under the terms of
+-GPL, and not to allow others to use your version of this file under the terms
+-of the MIT license, indicate your decision by deleting the provisions above
+-and replace them with the notice and other provisions required by GPL as set
+-out in the file called "GPL-COPYING" included in this distribution. If you do
+-not delete the provisions above, a recipient may use your version of this file
+-under the terms of either the MIT license or GPL.
+-
+-This License is also included in this distribution in the file called
+-"MIT-COPYING".
+-
+-EXCEPT AS OTHERWISE STATED IN A NEGOTIATED AGREEMENT: (A) THE SOFTWARE IS
+-PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+-BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+-PURPOSE AND NONINFRINGEMENT; AND (B) IN NO EVENT SHALL THE AUTHORS OR
+-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-*/ /**************************************************************************/
+-
+-#ifndef RGXDEFS_KM_H
+-#define RGXDEFS_KM_H
+-
+-#if defined(RGX_BVNC_CORE_KM_HEADER) && defined(RGX_BNC_CONFIG_KM_HEADER)
+-#include RGX_BVNC_CORE_KM_HEADER
+-#include RGX_BNC_CONFIG_KM_HEADER
+-#endif
+-
+-#define IMG_EXPLICIT_INCLUDE_HWDEFS
+-#if defined(__KERNEL__)
+-#include "rgx_cr_defs_km.h"
+-#include "tmp_rgx_cr_defs_riscv_km.h"
+-#endif
+-#undef IMG_EXPLICIT_INCLUDE_HWDEFS
+-
+-#include "rgx_heap_firmware.h"
+-
+-/* The following Macros are picked up through BVNC headers for no hardware
+- * operations to be compatible with old build infrastructure.
+- */
+-#if defined(NO_HARDWARE)
+-/******************************************************************************
+- * Check for valid B.X.N.C
+- *****************************************************************************/
+-#if !defined(RGX_BVNC_KM_B) || !defined(RGX_BVNC_KM_V) || !defined(RGX_BVNC_KM_N) || !defined(RGX_BVNC_KM_C)
+-#error "Need to specify BVNC (RGX_BVNC_KM_B, RGX_BVNC_KM_V, RGX_BVNC_KM_N and RGX_BVNC_C)"
+-#endif
+-
+-/* Check core/config compatibility */
+-#if (RGX_BVNC_KM_B != RGX_BNC_KM_B) || (RGX_BVNC_KM_N != RGX_BNC_KM_N) || (RGX_BVNC_KM_C != RGX_BNC_KM_C)
+-#error "BVNC headers are mismatching (KM core/config)"
+-#endif
+-#endif
+-
+-/******************************************************************************
+- * RGX Version name
+- *****************************************************************************/
+-#define RGX_BVNC_KM_ST2(S)	#S
+-#define RGX_BVNC_KM_ST(S)	RGX_BVNC_KM_ST2(S)
+-#define RGX_BVNC_KM			RGX_BVNC_KM_ST(RGX_BVNC_KM_B) "." RGX_BVNC_KM_ST(RGX_BVNC_KM_V) "." RGX_BVNC_KM_ST(RGX_BVNC_KM_N) "." RGX_BVNC_KM_ST(RGX_BVNC_KM_C)
+-#define RGX_BVNC_KM_V_ST	RGX_BVNC_KM_ST(RGX_BVNC_KM_V)
+-
+-/* Maximum string size is [bb.vvvp.nnnn.cccc\0], includes null char */
+-#define RGX_BVNC_STR_SIZE_MAX (2+1+4+1+4+1+4+1)
+-#define RGX_BVNC_STR_FMTSPEC  "%u.%u.%u.%u"
+-#define RGX_BVNC_STRP_FMTSPEC "%u.%up.%u.%u"
+-
+-
+-/******************************************************************************
+- * RGX Defines
+- *****************************************************************************/
+-
+-#define BVNC_FIELD_MASK     ((1 << BVNC_FIELD_WIDTH) - 1)
+-#define C_POSITION          (0)
+-#define N_POSITION          ((C_POSITION) + (BVNC_FIELD_WIDTH))
+-#define V_POSITION          ((N_POSITION) + (BVNC_FIELD_WIDTH))
+-#define B_POSITION          ((V_POSITION) + (BVNC_FIELD_WIDTH))
+-
+-#define B_POSTION_MASK      (((IMG_UINT64)(BVNC_FIELD_MASK) << (B_POSITION)))
+-#define V_POSTION_MASK      (((IMG_UINT64)(BVNC_FIELD_MASK) << (V_POSITION)))
+-#define N_POSTION_MASK      (((IMG_UINT64)(BVNC_FIELD_MASK) << (N_POSITION)))
+-#define C_POSTION_MASK      (((IMG_UINT64)(BVNC_FIELD_MASK) << (C_POSITION)))
+-
+-#define GET_B(x)            (((x) & (B_POSTION_MASK)) >> (B_POSITION))
+-#define GET_V(x)            (((x) & (V_POSTION_MASK)) >> (V_POSITION))
+-#define GET_N(x)            (((x) & (N_POSTION_MASK)) >> (N_POSITION))
+-#define GET_C(x)            (((x) & (C_POSTION_MASK)) >> (C_POSITION))
+-
+-#define BVNC_PACK(B,V,N,C)  ((((IMG_UINT64)(B))) << (B_POSITION) | \
+-                             (((IMG_UINT64)(V))) << (V_POSITION) | \
+-                             (((IMG_UINT64)(N))) << (N_POSITION) | \
+-                             (((IMG_UINT64)(C))) << (C_POSITION) \
+-                            )
+-
+-#define RGX_CR_CORE_ID_CONFIG_N_SHIFT    (8U)
+-#define RGX_CR_CORE_ID_CONFIG_C_SHIFT    (0U)
+-
+-#define RGX_CR_CORE_ID_CONFIG_N_CLRMSK   (0XFFFF00FFU)
+-#define RGX_CR_CORE_ID_CONFIG_C_CLRMSK   (0XFFFFFF00U)
+-
+-#define RGXFW_MAX_NUM_OS                                  (8U)
+-#define RGXFW_HOST_OS                                     (0U)
+-#define RGXFW_GUEST_OSID_START                            (1U)
+-
+-#define RGXFW_THREAD_0                                    (0U)
+-#define RGXFW_THREAD_1                                    (1U)
+-
+-/* META cores (required for the RGX_FEATURE_META) */
+-#define MTP218   (1)
+-#define MTP219   (2)
+-#define LTP218   (3)
+-#define LTP217   (4)
+-
+-/* META Core memory feature depending on META variants */
+-#define RGX_META_COREMEM_32K      (32*1024)
+-#define RGX_META_COREMEM_48K      (48*1024)
+-#define RGX_META_COREMEM_64K      (64*1024)
+-#define RGX_META_COREMEM_96K      (96*1024)
+-#define RGX_META_COREMEM_128K     (128*1024)
+-#define RGX_META_COREMEM_256K     (256*1024)
+-
+-#if !defined(__KERNEL__)
+-#if (!defined(SUPPORT_TRUSTED_DEVICE) || defined(RGX_FEATURE_META_DMA)) && \
+-    (defined(RGX_FEATURE_META_COREMEM_SIZE) && RGX_FEATURE_META_COREMEM_SIZE != 0)
+-#define RGX_META_COREMEM_SIZE     (RGX_FEATURE_META_COREMEM_SIZE*1024U)
+-#define RGX_META_COREMEM          (1)
+-#define RGX_META_COREMEM_CODE     (1)
+-#if !defined(FIX_HW_BRN_50767) && defined(RGX_NUM_OS_SUPPORTED) && (RGX_NUM_OS_SUPPORTED == 1)
+-#define RGX_META_COREMEM_DATA     (1)
+-#endif
+-#else
+-#undef SUPPORT_META_COREMEM
+-#undef RGX_FEATURE_META_COREMEM_SIZE
+-#undef RGX_FEATURE_META_DMA
+-#define RGX_FEATURE_META_COREMEM_SIZE (0)
+-#define RGX_META_COREMEM_SIZE         (0)
+-#endif
+-#endif
+-
+-#define GET_ROGUE_CACHE_LINE_SIZE(x)    ((((IMG_INT32)(x)) > 0) ? ((x)/8) : (0))
+-
+-
+-#define MAX_HW_TA3DCONTEXTS	2U
+-
+-#define RGX_CR_SOFT_RESET_DUST_n_CORE_EN	(RGX_CR_SOFT_RESET_DUST_A_CORE_EN | \
+-											 RGX_CR_SOFT_RESET_DUST_B_CORE_EN | \
+-											 RGX_CR_SOFT_RESET_DUST_C_CORE_EN | \
+-											 RGX_CR_SOFT_RESET_DUST_D_CORE_EN | \
+-											 RGX_CR_SOFT_RESET_DUST_E_CORE_EN | \
+-											 RGX_CR_SOFT_RESET_DUST_F_CORE_EN | \
+-											 RGX_CR_SOFT_RESET_DUST_G_CORE_EN | \
+-											 RGX_CR_SOFT_RESET_DUST_H_CORE_EN)
+-
+-/* SOFT_RESET Rascal and DUSTs bits */
+-#define RGX_CR_SOFT_RESET_RASCALDUSTS_EN	(RGX_CR_SOFT_RESET_RASCAL_CORE_EN | \
+-											 RGX_CR_SOFT_RESET_DUST_n_CORE_EN)
+-
+-
+-
+-
+-/* SOFT_RESET steps as defined in the TRM */
+-#define RGX_S7_SOFT_RESET_DUSTS (RGX_CR_SOFT_RESET_DUST_n_CORE_EN)
+-
+-#define RGX_S7_SOFT_RESET_JONES (RGX_CR_SOFT_RESET_PM_EN  | \
+-                                 RGX_CR_SOFT_RESET_VDM_EN | \
+-                                 RGX_CR_SOFT_RESET_ISP_EN)
+-
+-#define RGX_S7_SOFT_RESET_JONES_ALL (RGX_S7_SOFT_RESET_JONES  | \
+-                                     RGX_CR_SOFT_RESET_BIF_EN | \
+-                                     RGX_CR_SOFT_RESET_SLC_EN | \
+-                                     RGX_CR_SOFT_RESET_GARTEN_EN)
+-
+-#define RGX_S7_SOFT_RESET2 (RGX_CR_SOFT_RESET2_BLACKPEARL_EN | \
+-                            RGX_CR_SOFT_RESET2_PIXEL_EN | \
+-                            RGX_CR_SOFT_RESET2_CDM_EN | \
+-                            RGX_CR_SOFT_RESET2_VERTEX_EN)
+-
+-
+-
+-#define RGX_MLIST_ENTRY_STRIDE	(4U) /* 4 bytes */
+-#define RGX_NUM_PM_ADDR_SPACES	(2U) /* VCE & TE share virtual space and Alist */
+-#define RGX_PM_MAX_PB_VIRT_ADDR_SPACE  (IMG_UINT64_C(0x400000000)) /* PM Maximum addressable limit */
+-
+-#define RGX_BIF_PM_PHYSICAL_PAGE_ALIGNSHIFT		(12U)
+-#define RGX_BIF_PM_PHYSICAL_PAGE_SIZE			(1U << RGX_BIF_PM_PHYSICAL_PAGE_ALIGNSHIFT)
+-
+-#define RGX_BIF_PM_VIRTUAL_PAGE_ALIGNSHIFT		(14U)
+-#define RGX_BIF_PM_VIRTUAL_PAGE_SIZE			(1U << RGX_BIF_PM_VIRTUAL_PAGE_ALIGNSHIFT)
+-
+-#define RGX_BIF_PM_FREELIST_BASE_ADDR_ALIGNSIZE	(16U)
+-
+-/* To get the number of required Dusts, divide the number of
+- * clusters by 2 and round up
+- */
+-#define RGX_REQ_NUM_DUSTS(CLUSTERS)    (((CLUSTERS) + 1U) / 2U)
+-
+-/* To get the number of required Bernado/Phantom(s), divide
+- * the number of clusters by 4 and round up
+- */
+-#define RGX_REQ_NUM_PHANTOMS(CLUSTERS) (((CLUSTERS) + 3U) / 4U)
+-#define RGX_REQ_NUM_BERNADOS(CLUSTERS) (((CLUSTERS) + 3U) / 4U)
+-#define RGX_REQ_NUM_BLACKPEARLS(CLUSTERS) (((CLUSTERS) + 3U) / 4U)
+-
+-#if !defined(__KERNEL__)
+-# define RGX_NUM_PHANTOMS (RGX_REQ_NUM_PHANTOMS(RGX_FEATURE_NUM_CLUSTERS))
+-#endif
+-
+-
+-/* RGX_FEATURE_CDM_CONTROL_STREAM_FORMAT is not defined for format 1 cores (so define it now). */
+-#if !defined(RGX_FEATURE_CDM_CONTROL_STREAM_FORMAT)
+-#define RGX_FEATURE_CDM_CONTROL_STREAM_FORMAT (1)
+-#endif
+-
+-/* META second thread feature depending on META variants and
+- * available CoreMem
+- */
+-#if defined(RGX_FEATURE_META) && (RGX_FEATURE_META == MTP218 || RGX_FEATURE_META == MTP219) && defined(RGX_FEATURE_S7_TOP_INFRASTRUCTURE) && (RGX_FEATURE_META_COREMEM_SIZE == 256)
+-#define RGXFW_META_SUPPORT_2ND_THREAD
+-#endif
+-
+-
+-/*
+- * FW MMU contexts
+- */
+-#if defined(SUPPORT_TRUSTED_DEVICE)
+-#define MMU_CONTEXT_MAPPING_FWPRIV (0x0) /* FW code/private data */
+-#define MMU_CONTEXT_MAPPING_FWIF   (0x7) /* Host/FW data */
+-#else
+-#define MMU_CONTEXT_MAPPING_FWPRIV (0x0)
+-#define MMU_CONTEXT_MAPPING_FWIF   (0x0)
+-#endif
+-
+-
+-/******************************************************************************
+- * WA HWBRNs
+- *****************************************************************************/
+-
+-#if defined(RGX_CR_JONES_IDLE_MASKFULL)
+-/* Workaround for HW BRN 57289 */
+-#if (RGX_CR_JONES_IDLE_MASKFULL != 0x0000000000007FFF)
+-#error This WA must be updated if RGX_CR_JONES_IDLE is expanded!!!
+-#endif
+-#undef RGX_CR_JONES_IDLE_MASKFULL
+-#undef RGX_CR_JONES_IDLE_TDM_SHIFT
+-#undef RGX_CR_JONES_IDLE_TDM_CLRMSK
+-#undef RGX_CR_JONES_IDLE_TDM_EN
+-#define RGX_CR_JONES_IDLE_MASKFULL                        (IMG_UINT64_C(0x0000000000003FFF))
+-#endif
+-
+-#if !defined(__KERNEL__)
+-#if !defined(RGX_FEATURE_SLC_SIZE_IN_BYTES)
+-#if defined(RGX_FEATURE_SLC_SIZE_IN_KILOBYTES)
+-#define RGX_FEATURE_SLC_SIZE_IN_BYTES (RGX_FEATURE_SLC_SIZE_IN_KILOBYTES * 1024)
+-#else
+-#define RGX_FEATURE_SLC_SIZE_IN_BYTES (0)
+-#endif
+-#endif
+-#endif
+-
+-#if !defined(__KERNEL__)
+-
+-#if defined(RGX_FEATURE_ROGUEXE)
+-#define RGX_NUM_RASTERISATION_MODULES	RGX_FEATURE_NUM_CLUSTERS
+-#else
+-#define RGX_NUM_RASTERISATION_MODULES	RGX_NUM_PHANTOMS
+-#endif
+-
+-#endif /* defined(__KERNEL__) */
+-
+-/* GPU CR timer tick in GPU cycles */
+-#define RGX_CRTIME_TICK_IN_CYCLES (256U)
+-
+-/*
+-  If the size of the SLC is less than this value then the TPU bypasses the SLC.
+- */
+-#define RGX_TPU_CACHED_SLC_SIZE_THRESHOLD			(128*1024)
+-
+-/*
+- * If the size of the SLC is bigger than this value then the TCU must not be bypassed in the SLC.
+- * In XE_MEMORY_HIERARCHY cores, the TCU is bypassed by default.
+- */
+-#define RGX_TCU_CACHED_SLC_SIZE_THRESHOLD			(32*1024)
+-
+-/*
+- * Register used by the FW to track the current boot stage (not used in MIPS)
+- */
+-#define RGX_FW_BOOT_STAGE_REGISTER     (RGX_CR_POWER_ESTIMATE_RESULT)
+-
+-/*
+- * Virtualisation definitions
+- */
+-#define RGX_VIRTUALISATION_REG_SIZE_PER_OS (RGX_CR_MTS_SCHEDULE1 - RGX_CR_MTS_SCHEDULE)
+-
+-#endif /* RGXDEFS_KM_H */
+--- a/table_layout.py
++++ b/table_layout.py
+@@ -1,15 +1,15 @@
+ """Adapt the private PowerVR bookkeeping tables to the Linux 6.6 C dialect.
+ 
+-Inputs are from the reviewed OPPO and Mudita v1.13 sources. All three arrays are
++Inputs are copies of the reviewed OPPO v1.13 sources. All three arrays are
+ internal to the kernel. No firmware structure or userspace ABI is changed.
+ """
+ from hashlib import sha256
+ 
+ ORIGINAL = {
+-    'common/pvr_notifier.c':'cd3b2feb81f6a7270de4b9db7e98371555bc63e1af730f3936d9ba96ffb3e73b',
+-    'common/mmu_common.c':'c47cb75a543ee3142cda2d8452041b07623e7b00fa11c58032c9923a5f301474',
+-    'common/pmr.c':'97ae7f5fb6ca079952d1f702ee196c428983d523bfd99a0738c79af95296d85e',
+-    'include/pmr.h':'b781453cafd4eff85db29da63726fc640fad579ac6ab733d8c7b5117e1cca1d6',
++    'common/pvr_notifier.c':'3d1bc1d1d5010ecb3637f56165c13acb9c75358c11748559fa580c03c91fa02d',
++    'common/mmu_common.c':'8f1c1d63c30f6d62d83b5a9c235fcd7be2175342dc2babc9f417c0a6ec6c3791',
++    'common/pmr.c':'88aa9350cdd7a2a7da70bcdc92afda7094c69e6957a7dfeded2e83ae2282da80',
++    'include/pmr.h':'7b02e3fd881da86add26ce2836c21ab1eac8bbcef6a2f4d489fa4aeac7695773',
+ }
+ 
+ def once(txt, old, new):
+--- a/vk_stage.h
++++ b/vk_stage.h
+@@ -146,7 +146,7 @@
+ 
+ static int vk_report(int attempted,const struct vk_result *x)
+ {
+-    char counters[1024];
++    char counters[768];
+     if (bootstrap_read_small("/sys/module/pvrsrvkm/parameters/br_memory",
+                              counters,sizeof(counters),0) || !*counters ||
+         counters[strlen(counters)-1]!='\n' ||
+--- a/vm_board.py
++++ b/vm_board.py
+@@ -72,7 +72,7 @@
+         allowed.update({'ged','gpufreq'})
+     require(children==allowed,'extra board resources')
+     src=HERE/'vm_init.c'
+-    require(digest(src)=='d246b3c236458a5c9cf5dd6b5a5ffac30ba4d3c121ad0260a1b58457667ecc96','VM source')
++    require(digest(src)=='71fdd196f32d639327a0bd28b1d4a3b87688c43ef67219d93394b2438a97c32b','VM source')
+     old='access("/sys/firmware/devicetree/base/soc/mfg_lorne@13000000",F_OK)==0'
+     require(src.read_text().count(old)==1,'VM guard')
+     text=src.read_text().replace(old,'access("/sys/firmware/devicetree/base/bloodrose,vm-guard",F_OK)!=0 ||\n'
+--- a/vm_dispatch.inc
++++ /dev/null
+@@ -1,31 +0,0 @@
+-/* SPDX-License-Identifier: GPL-2.0-only
+- * ARM virt only. Inspect the driver's already registered methods. */
+-int br_dispatch_vm(void);
+-static int br_vm_group(unsigned int group, unsigned int start, unsigned int stop)
+-{
+-    unsigned int first, last, i;
+-    if (group >= ARRAY_SIZE(g_BridgeDispatchTableStartOffsets))
+-        return -1;
+-    first = g_BridgeDispatchTableStartOffsets[group][PVR_DISPATCH_OFFSET_FIRST_FUNC];
+-    last = g_BridgeDispatchTableStartOffsets[group][PVR_DISPATCH_OFFSET_LAST_FUNC];
+-    if (!first || first > last || last >= ARRAY_SIZE(g_BridgeDispatchTable) || stop > last - first)
+-        return -2;
+-    for (i = start; i <= stop; ++i) {
+-        const PVRSRV_BRIDGE_DISPATCH_TABLE_ENTRY *e = &g_BridgeDispatchTable[first+i];
+-        if (!e->pfFunction || e->pfFunction == DummyBW ||
+-            !e->ui32InBufferSize || !e->ui32OutBufferSize)
+-            return -3;
+-        if (group == PVRSRV_BRIDGE_MM && (i == 37 || i == 42) &&
+-            (e->ui32InBufferSize != (i == 37 ? 24 : 28) || e->ui32OutBufferSize != 12))
+-            return -4;
+-    }
+-    return 0;
+-}
+-
+-int br_dispatch_vm(void)
+-{
+-    int mm = br_vm_group(PVRSRV_BRIDGE_MM, 37, 45);
+-    int render = br_vm_group(PVRSRV_BRIDGE_RGXTA3D, 15, 17);
+-    pr_info("BR_VM_DISPATCH memory=%d render=%d\n", mm, render);
+-    return mm || render;
+-}
+--- a/vm_init.c
++++ b/vm_init.c
+@@ -40,8 +40,8 @@
+                 printf("BRVM trace\n%s",txt);
+             if (p>=0) close(p);
+             int mf=open("/sys/module/pvrsrvkm/parameters/br_memory", O_RDONLY|O_CLOEXEC);
+-            char mtxt[1024]={0};
+-            static const char zero[]="op_pmr=0\nerr_pmr=0\nop_locked=0\nerr_locked=0\nop_map=0\nerr_map=0\nop_reserve=0\nerr_reserve=0\nop_pages=0\nerr_pages=0\nop_import=0\nerr_import=0\nop_export=0\nerr_export=0\nop_context=0\nerr_context=0\nop_ta3d=0\nerr_ta3d=0\nop_tq=0\nerr_tq=0\nop_xrsv=0\nerr_xrsv=0\nop_xmap=0\nerr_xmap=0\nop_rsv2=0\nerr_rsv2=0\nop_map2=0\nerr_map2=0\nbr_calls=0\nbr_rejects=0\nbr_mm=0\nbr_pages=0\nhead_group=0\nhead_cmd=0\nhead_in=0\nhead_out=0\nhead_err=0\ntail_group=0\ntail_cmd=0\ntail_in=0\ntail_out=0\ntail_err=0\n";
++            char mtxt[768]={0};
++            static const char zero[]="op_pmr=0\nerr_pmr=0\nop_locked=0\nerr_locked=0\nop_map=0\nerr_map=0\nop_reserve=0\nerr_reserve=0\nop_pages=0\nerr_pages=0\nop_import=0\nerr_import=0\nop_export=0\nerr_export=0\nop_context=0\nerr_context=0\nop_ta3d=0\nerr_ta3d=0\nop_tq=0\nerr_tq=0\nbr_calls=0\nbr_rejects=0\nbr_mm=0\nbr_pages=0\nhead_group=0\nhead_cmd=0\nhead_in=0\nhead_out=0\nhead_err=0\ntail_group=0\ntail_cmd=0\ntail_in=0\ntail_out=0\ntail_err=0\n";
+             if (mf<0 || read(mf,mtxt,sizeof(mtxt)-1)!=(ssize_t)sizeof(zero)-1 || strcmp(mtxt,zero)) {
+                 puts("BRVM counters failed");
+                 goto out;
+--- a/vm_mmu.inc
++++ /dev/null
+@@ -1,42 +0,0 @@
+-/* ARM virt only. Use the types of the compiled MMU, without touching registers. */
+-int br_mmu_vm(void);
+-int br_mmu_vm(void)
+-{
+-    const IMG_UINT32 sizes[] = {1, 2, 9, 512, 1024};
+-    unsigned int t, i;
+-    static_assert(sizeof(MMU_CONTEXT) == offsetof(MMU_CONTEXT, sBaseLevelInfo.apsNextLevel));
+-    static_assert(sizeof(MMU_Levelx_INFO) == offsetof(MMU_Levelx_INFO, apsNextLevel));
+-    for (t = 0; t < ARRAY_SIZE(sizes); ++t) {
+-        const IMG_UINT32 n = sizes[t];
+-        MMU_CONTEXT *root;
+-        MMU_Levelx_INFO *middle, *leaf;
+-        size_t a = struct_size(root, sBaseLevelInfo.apsNextLevel, n);
+-        size_t b = struct_size(middle, apsNextLevel, n);
+-        size_t c = struct_size(leaf, apsNextLevel, 0);
+-        int rc = 0;
+-        if (a != sizeof(*root) + n * sizeof(middle) ||
+-            b != sizeof(*middle) + n * sizeof(leaf) || c != sizeof(*leaf))
+-            return 21;
+-        root = OSAllocZMemNoStats(a);
+-        middle = OSAllocZMemNoStats(b);
+-        leaf = OSAllocZMemNoStats(c);
+-        if (!root || !middle || !leaf) {
+-            rc = 22;
+-            goto out;
+-        }
+-        for (i = 0; i < n; ++i) {
+-            root->sBaseLevelInfo.apsNextLevel[i] = middle;
+-            middle->apsNextLevel[i] = leaf;
+-        }
+-        for (i = 0; i < n; ++i)
+-            if (root->sBaseLevelInfo.apsNextLevel[i] != middle ||
+-                middle->apsNextLevel[i] != leaf)
+-                rc = 23;
+-out:
+-        if (leaf) OSFreeMemNoStats(leaf);
+-        if (middle) OSFreeMemNoStats(middle);
+-        if (root) OSFreeMemNoStats(root);
+-        if (rc) return rc;
+-    }
+-    return 0;
+-}
+--- a/vm_notify.inc
++++ /dev/null
+@@ -1,94 +0,0 @@
+-/* Appended to pvr_notifier.c in the temporary ARM virt build only. */
+-#include <linux/of.h>
+-#include <linux/printk.h>
+-
+-static void br_notify_hit(PVRSRV_DBGREQ_HANDLE data, IMG_UINT32 level,
+-                          DUMPDEBUG_PRINTF_FUNC *printer, void *file)
+-{
+-    IMG_UINT32 *hits = data;
+-    (*hits)++;
+-}
+-
+-static int br_notify_cycle(PVRSRV_DEVICE_NODE *node, const IMG_UINT32 *ids, IMG_UINT32 n)
+-{
+-    IMG_UINT32 i, count = 0, hits[9] = {};
+-    IMG_HANDLE tokens[9] = {};
+-    DEBUG_REQUEST_TABLE *table;
+-    int rc = 0;
+-    static_assert(offsetof(DEBUG_REQUEST_TABLE, asEntry) == sizeof(DEBUG_REQUEST_TABLE));
+-    if (!n || n > ARRAY_SIZE(tokens) || node->hDebugTable)
+-        return 1;
+-    if (PVRSRVRegisterDbgTable(node, ids, n) != PVRSRV_OK)
+-        return 2;
+-    table = (DEBUG_REQUEST_TABLE *)node->hDebugTable;
+-    if (!table)
+-        return 3;
+-    if (table->ui32RequestCount != n || !table->hLock ||
+-        PVRSRVRegisterDbgTable(node, ids, n) != PVRSRV_ERROR_DBGTABLE_ALREADY_REGISTERED ||
+-        table != (DEBUG_REQUEST_TABLE *)node->hDebugTable) {
+-        rc = 4;
+-        goto out;
+-    }
+-    for (i = 0; i < n; i++) {
+-        if (table->asEntry[i].ui32RequesterID != ids[i] ||
+-            !dllist_is_empty(&table->asEntry[i].sListHead)) {
+-            rc = 5;
+-            goto out;
+-        }
+-        if (PVRSRVRegisterDbgRequestNotify(&tokens[i], node, br_notify_hit, ids[i], &hits[i])
+-            != PVRSRV_OK) {
+-            rc = 6;
+-            goto out;
+-        }
+-        count++;
+-    }
+-    for (i = 0; i < n; i++) {
+-        DEBUG_REQUEST_NOTIFY *notify = tokens[i];
+-        PDLLIST_NODE head = &table->asEntry[i].sListHead;
+-        if (!notify || dllist_get_next_node(head) != &notify->sListNode ||
+-            notify->ui32RequesterID != ids[i] || notify->psDevNode != node ||
+-            notify->hDbgRequestHandle != &hits[i] || notify->pfnDbgRequestNotify != br_notify_hit) {
+-            rc = 7;
+-            goto out;
+-        }
+-        notify->pfnDbgRequestNotify(notify->hDbgRequestHandle, 0, NULL, NULL);
+-        if (hits[i] != 1) {
+-            rc = 8;
+-            goto out;
+-        }
+-    }
+-out:
+-    while (count)
+-        if (PVRSRVUnregisterDbgRequestNotify(tokens[--count]) != PVRSRV_OK)
+-            rc = 9;
+-    for (i = 0; i < n; i++)
+-        if (!dllist_is_empty(&table->asEntry[i].sListHead))
+-            rc = 10;
+-    PVRSRVUnregisterDbgTable(node);
+-    return node->hDebugTable ? 11 : rc;
+-}
+-
+-int br_notify_vm(const IMG_UINT32 *ids, IMG_UINT32 n);
+-int br_notify_vm(const IMG_UINT32 *ids, IMG_UINT32 n)
+-{
+-    PVRSRV_DEVICE_NODE *node;
+-    IMG_UINT32 cycle;
+-    int rc = 0;
+-    if (!of_machine_is_compatible("linux,dummy-virt") || !ids || n != 9)
+-        return 12;
+-    node = OSAllocZMemNoStats(sizeof(*node));
+-    if (!node)
+-        return 13;
+-    if (PVRSRVRegisterDbgTable(node, NULL, n) != PVRSRV_ERROR_INVALID_PARAMS ||
+-        PVRSRVRegisterDbgTable(node, ids, 0) != PVRSRV_ERROR_INVALID_PARAMS ||
+-        PVRSRVRegisterDbgTable(node, ids, U32_MAX) != PVRSRV_ERROR_INVALID_PARAMS ||
+-        node->hDebugTable)
+-        rc = 14;
+-    for (cycle = 0; !rc && cycle < 64; cycle++) {
+-        rc = br_notify_cycle(node, ids, 1);
+-        if (!rc) rc = br_notify_cycle(node, ids, 2);
+-        if (!rc) rc = br_notify_cycle(node, ids, n);
+-    }
+-    OSFreeMemNoStats(node);
+-    return rc;
+-}
+--- a/vm_pmr.inc
++++ /dev/null
+@@ -1,31 +0,0 @@
+-/* ARM virt only. Exercise the PMR header + sparse translation allocation. */
+-int br_pmr_vm(void);
+-int br_pmr_vm(void)
+-{
+-    const IMG_UINT32 sizes[] = {1, 2, 9, 512, 1024};
+-    unsigned int t, i;
+-    static_assert(sizeof(PMR_MAPPING_TABLE) == offsetof(PMR_MAPPING_TABLE, aui32Translation));
+-    static_assert(sizeof(PMR) % __alignof__(PMR_MAPPING_TABLE) == 0);
+-    for (t = 0; t < ARRAY_SIZE(sizes); ++t) {
+-        IMG_UINT32 n = sizes[t];
+-        PMR_MAPPING_TABLE *table;
+-        PMR *pmr;
+-        int rc = 0;
+-        size_t len = size_add(sizeof(*pmr), struct_size(table, aui32Translation, n));
+-        if (len != sizeof(*pmr) + sizeof(*table) + n * sizeof(IMG_UINT32))
+-            return 31;
+-        pmr = OSAllocMemNoStats(len);
+-        if (!pmr) return 32;
+-        table = (PMR_MAPPING_TABLE *)(pmr + 1);
+-        table->ui32NumVirtChunks = n;
+-        for (i = 0; i < n; ++i)
+-            table->aui32Translation[i] = n - 1 - i;
+-        for (i = 0; i < n; ++i)
+-            if (table->aui32Translation[i] != n - 1 - i)
+-                rc = 33;
+-        if (table->ui32NumVirtChunks != n) rc = 34;
+-        OSFreeMemNoStats(pmr);
+-        if (rc) return rc;
+-    }
+-    return 0;
+-}
+--- a/vm_tables.py
++++ /dev/null
+@@ -1,109 +0,0 @@
+-#!/usr/bin/env python3
+-"""Private ARM virt integration tests of in-kernel DDK table management.
+-This is an independent non-deployable VM build. Never emits recovery artifacts.
+-"""
+-import subprocess as sp
+-import re, json, sys
+-import build_driver as d
+-import build_guest as guest
+-from build_driver import BASE, HERE, check, sha, command, KO, KS
+-from vm_test import IMAGE
+-
+-HOOK=r'''
+-#include <linux/of.h>
+-#include <linux/printk.h>
+-extern int br_notify_vm(const IMG_UINT32 *ids, IMG_UINT32 n);
+-extern int br_mmu_vm(void);
+-extern int br_pmr_vm(void);
+-extern int br_dispatch_vm(void);
+-int br_run_tables(void);
+-int br_run_tables(void)
+-{
+-    int notify, mmu, pmr, dispatch;
+-    static_assert(ARRAY_SIZE(g_aui32DebugOrderTable) == 9);
+-    if (!of_machine_is_compatible("linux,dummy-virt"))
+-        return -ENODEV;
+-    notify = br_notify_vm(g_aui32DebugOrderTable, ARRAY_SIZE(g_aui32DebugOrderTable));
+-    mmu = br_mmu_vm();
+-    pmr = br_pmr_vm();
+-    dispatch = br_dispatch_vm();
+-    pr_info("BR_VM_TABLES notify=%d mmu=%d pmr=%d\n", notify, mmu, pmr);
+-    return (notify || mmu || pmr || dispatch) ? -EINVAL : 0;
+-}
+-'''
+-def build(work):
+-    check(sha(guest.DDK/'driver.json')==guest.PIN, 'reference')
+-    ref=json.loads((guest.DDK/'driver.json').read_bytes())
+-    check(d.evidence()==ref['compiler'] and d.source_pins()==ref['source'],'provenance')
+-    check(sha(IMAGE)==ref['image_sha256'],'kernel')
+-    work.mkdir()
+-    src=d.prepare(work)
+-    common=src/'services/server/common'
+-    for name, inc in (('pvr_notifier','notify'),('mmu_common','mmu'),('pmr','pmr'),('srvcore','dispatch'),('pvrsrv',None)):
+-        p=common/(name+'.c')
+-        check(sha(p)==sha(guest.DDK/'src'/p.relative_to(src)),'different production code')
+-        with p.open('a') as fp:
+-            fp.write('\n'+((HERE/('vm_'+inc+'.inc')).read_text() if inc else HOOK)+'\n')
+-    p=src/d.ENVL/'module_common.c'
+-    txt=p.read_text()
+-    start=txt.index('int PVRSRVDriverInit(void)')
+-    pos=txt.index('\treturn 0;',start)
+-    p.write_text(txt[:start]+'extern int br_run_tables(void);\n'+
+-                 txt[start:pos]+'\treturn br_run_tables();'+txt[pos+len('\treturn 0;'):])
+-    make=['make','--no-print-directory','-C',KS,'O='+str(d.ident.WORK),'-j4',
+-          'M='+str(src),'CONFIG_MTK_GPU_SUPPORT=m','modules']
+-    log=d.log_run(make,'driver.log',work)
+-    check('BTF [M]' in log, 'no BTF')
+-    for name in ('pvr_notifier','mmu_common','pmr','srvcore','pvrsrv'):
+-        flags=(common/('.'+name+'.o.cmd')).read_text()
+-        check(all(k in flags for k in ['-fsanitize=kcfi','-fstrict-flex-arrays=3',
+-              '-fsanitize=array-bounds','-fsanitize=local-bounds','-Werror=cast-function-type-strict']),
+-              'missing Kbuild checks')
+-    mod=src/'pvrsrvkm.ko'
+-    check('br_run_tables' in command('llvm-nm',mod),'missing test')
+-    check('br_run_tables' not in command('llvm-nm',guest.DDK/'src/pvrsrvkm.ko'),'production/test mix')
+-    command('llvm-strip','--strip-debug',mod,'-o',work/'vm_only.ko')
+-    command(KO/'scripts/sign-file','sha256',KO/'certs/signing_key.pem',
+-            KO/'certs/signing_key.x509',work/'vm_only.ko',work/'pvrsrvkm.ko')
+-    command('aarch64-linux-gnu-gcc','-static','-O2','-Wall','-Wextra','-Werror','-s',
+-            HERE/'vm_init.c','-o',work/'init')
+-    with (work/'initrd').open('xb') as archive:
+-        sp.run(['cpio','-H','newc','--reproducible','--owner=0:0','-o'], cwd=work,
+-               input=b'init\npvrsrvkm.ko\n',stdout=archive,check=True)
+-    return {'production_receipt':guest.PIN,'image':sha(IMAGE),'vm_module':sha(work/'pvrsrvkm.ko'),
+-            'initrd':sha(work/'initrd'),'tests':{f.name:sha(f) for f in [HERE/'vm_tables.py',HERE/'vm_init.c',*sorted(HERE.glob('vm_*.inc'))]}}
+-
+-def test(w,cores,ram):
+-    args=['qemu-system-aarch64','-nodefaults','-no-reboot','-monitor','none','-display','none',
+-          '-nic','none','-serial','stdio','-accel','tcg,thread=multi','-machine','virt-8.2,gic-version=3',
+-          '-cpu','cortex-a57','-smp',str(cores),'-m',ram,'-kernel',str(IMAGE),'-initrd','initrd',
+-          '-append','console=ttyAMA0 earlycon=pl011,0x09000000 rdinit=/init loglevel=7 panic=-1']
+-    console=w/f'console-{cores}.log'
+-    with console.open('xb') as output:
+-        r=sp.run(args,cwd=w,timeout=65,stdin=sp.DEVNULL,stdout=output,stderr=sp.STDOUT)
+-    log=console.read_text(errors='replace')
+-    expected=['BR_VM_DISPATCH memory=0 render=0','BR_VM_TABLES notify=0 mmu=0 pmr=0','BRVM finit_module=0 errno=0',
+-              'BRVM module ready','registered=0\nfw_start=0\nfw_started=0','Power down']
+-    faults=['Kernel panic','CFI failure','Internal error:','WARNING: CPU:',
+-            'BUG:','Unexpected kernel BRK','Unable to handle kernel','runtime error:','UBSAN:']
+-    ok=(r.returncode==0 and all(k in log for k in expected) and
+-        log.count('BR_VM_TABLES')==1 and not any(k in log for k in faults))
+-    print('virt',cores,ram,'pass' if ok else 'failed',flush=True)
+-    if not ok:
+-        print('\n'.join(line[:180] for line in log.splitlines()
+-                        if any(s in line for s in faults+['BR_VM','BRVM','pc :']))[-1024:])
+-    return dict(cores=cores,ram=ram,console=sha(console),verified=ok)
+-
+-if __name__=='__main__':
+-    label=sys.argv[1]
+-    check(re.fullmatch('vm-tables-[0-9]{2}',label),'vm label')
+-    w=BASE/label
+-    doc=build(w)
+-    results=[]
+-    for cpu,ram in [(2,'768M'),(4,'1536M'),(8,'4096M')]:
+-        results.append(test(w,cpu,ram))
+-        if not results[-1]['verified']: break
+-    ok=len(results)==3 and all(res['verified'] for res in results)
+-    doc.update(verified=ok,hardware=False,firmware_started=False,probes=results)
+-    (w/'result.json').write_text(json.dumps(doc,indent=2)+'\n')
+-    check(ok,'VM tables')

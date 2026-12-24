@@ -1,0 +1,226 @@
+--- /dev/null
++++ b/BrDamage.h
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: Apache-2.0
++#pragma once
++#include "br_layers.h"
++
++// LayerCommand.damage is expressed in uncropped source coordinates.
++// Empty vector = unknown/full. Only the single canonical empty rectangle
++// declares unchanged content. Invalid rectangles always widen to full.
++template<class Commands>
++static inline br_damage BrDamage(const Commands& rects) {
++    br_damage d{};
++    if (rects.empty() || rects.size()>64) return d;
++    for (const auto& item:rects) {
++        if (!item) return {};
++        const auto& r=*item;
++        if (rects.size()==1 && r.left==0 && r.top==0 && r.right==0 && r.bottom==0) {
++            d.kind=BR_DIFF_NONE;
++            return d;
++        }
++        if (r.left<0 || r.top<0 || r.left>=r.right || r.top>=r.bottom ||
++            r.right>BR_DIM || r.bottom>BR_DIM) return {};
++        if (!d.kind || r.left<d.left) d.left=r.left;
++        if (!d.kind || r.top<d.top) d.top=r.top;
++        if (r.right>d.right) d.right=r.right;
++        if (r.bottom>d.bottom) d.bottom=r.bottom;
++        d.kind=BR_DIFF_RECT;
++    }
++    return d;
++}
+--- a/br_gles.c
++++ b/br_gles.c
+@@ -29,7 +29,38 @@
+     int x,y,w,h,sw,sh,format,blend,transform,visible;
+     float rgba[4],opacity;
+ };
++/* A hint restricts which input rows need a byte comparison. Record identity
++ * separately from draw geometry. Identical geometry on another layer is not
++ * proof of identical content. Never trust a hint across a missed present. */
++struct br_source {
++    int64_t layer_id;
++    int width,height,stride,sx,sy;
++};
++static struct br_source br_source_info(const struct br_layer *l,int64_t id) {
++    return (struct br_source){id,l->width,l->height,l->stride,l->sx,l->sy};
++}
++static int br_match_source(const struct br_source *a,const struct br_source *b) {
++    return b->layer_id>0 && a->layer_id==b->layer_id && a->width==b->width &&
++        a->height==b->height && a->stride==b->stride && a->sx==b->sx && a->sy==b->sy;
++}
++static int br_restrict(const struct br_damage *d,const struct br_layer *l,int *lo,int *hi) {
++    if (d->kind==BR_DIFF_NONE && !d->left && !d->right && !d->top && !d->bottom) {
++        *hi=0;return 1;
++    }
++    if (d->kind!=BR_DIFF_RECT || d->left<0 || d->top<0 || d->left>=d->right ||
++        d->top>=d->bottom || d->right>l->width || d->bottom>l->height) return 0;
++    if (d->right<=l->sx || d->left>=l->sx+l->sw ||
++        d->bottom<=l->sy || d->top>=l->sy+l->sh) {
++        *hi=0;return 1;
++    }
++    *lo=d->top<=l->sy?0:d->top-l->sy;
++    *hi=d->bottom>=l->sy+l->sh?l->sh:d->bottom-l->sy;
++    return *hi-*lo<l->sh;
++}
+ struct br_history {
++    struct br_source source[BR_LIMIT];
++    unsigned audits[BR_LIMIT];
++    int ignore_damage;
+     struct br_match layout[BR_LIMIT];
+     int width,height;
+     unsigned count;
+@@ -251,9 +282,10 @@
+     if (bottom>changed->hi) changed->hi=bottom;
+ }
+ static struct br_band br_changes(struct br_history *prev,const struct br_target *t,
+-                                  struct br_band *bands) {
++                                  struct br_band *bands,struct br_inputs *inputs,int retained) {
+     const struct br_band full={0,t->height,NULL};
+     struct br_match next[BR_LIMIT]={0};
++    struct br_source source[BR_LIMIT]={0};
+     const int same_size=prev->count && prev->width==t->width && prev->height==t->height;
+     struct br_band changed={t->height,0,NULL};
+     size_t size=0;
+@@ -263,10 +295,17 @@
+         next[i].visible=br_visible(t,l);
+         if (!next[i].visible || l->format==BR_SOLID) continue;
+         next[i].offset=size;
++        if (inputs) source[i]=br_source_info(l,inputs->damage[i].layer_id);
+         size+=(size_t)l->sw*l->sh*(l->format==BR_565?2:4);
++    }
++    if (inputs) {
++        inputs->total_bytes=size;
++        inputs->excluded_bytes=0;
++        inputs->inconsistent=prev->ignore_damage;
+     }
+     if (!size || size>BR_PIXEL_BUDGET || !br_grow(&prev->pixels,&prev->capacity,size)) {
+         prev->count=0;
++        memset(prev->audits,0,sizeof(prev->audits));
+         return full;
+     }
+     /* Both footprints can contribute damage when a layer moves. A
+@@ -278,6 +317,14 @@
+         if (now && old && !memcmp(now,old,sizeof(*old))) continue;
+         if (old && old->visible) br_region(&changed,old->y,old->y+old->h);
+         if (now && now->visible) br_region(&changed,now->y,now->y+now->h);
++    }
++    for (unsigned i=0;i<BR_LIMIT;i++) {
++        if (!inputs || !retained || !same_size || i>=t->count || i>=prev->count ||
++            !prev->layout[i].visible || !next[i].visible ||
++            !br_match_source(prev->source+i,source+i) ||
++            prev->layout[i].format!=next[i].format || prev->layout[i].sw!=next[i].sw ||
++            prev->layout[i].sh!=next[i].sh || prev->layout[i].offset!=next[i].offset)
++            prev->audits[i]=0;
+     }
+     for (unsigned i=0;i<t->count;++i) {
+         const struct br_layer *l=&t->layers[i];
+@@ -293,6 +340,23 @@
+          * draw actually uploaded this slot. */
+         if (same_size && i<prev->count && old->visible && old->format==l->format &&
+             old->sw==l->sw && old->sh==l->sh && old->offset==next[i].offset) {
++            int restricted=inputs && retained && !prev->ignore_damage &&
++                br_match_source(prev->source+i,source+i) &&
++                br_restrict(inputs->damage+i,l,&lo,&hi);
++            /* Independently verify the first claim, then one in eight.
++             * A mismatch corrects the current frame and disarms all hints
++             * for the lifetime of this renderer. */
++            if (restricted && !(prev->audits[i]++ & 7u)) {
++                int outside=0;
++                for (int y=0;y<l->sh;++y) {
++                    if (y>=lo && y<hi) continue;
++                    if (memcmp(dst+(size_t)y*row,src+(size_t)y*l->stride,row)) {outside=1;break;}
++                }
++                if (outside) {
++                    inputs->inconsistent=prev->ignore_damage=1;
++                    lo=0;hi=l->sh;
++                }
++            } else if (restricted) inputs->excluded_bytes+=row*(l->sh-(hi-lo));
+             while (lo<hi && !memcmp(dst+lo*row,src+(size_t)lo*l->stride,row)) ++lo;
+             while (hi>lo && !memcmp(dst+(hi-1)*row,src+(size_t)(hi-1)*l->stride,row)) --hi;
+         }
+@@ -307,6 +371,7 @@
+     prev->height=t->height;
+     prev->count=t->count;
+     memcpy(prev->layout,next,sizeof(next));
++    memcpy(prev->source,source,sizeof(source));
+     if (changed.lo<0) changed.lo=0;
+     if (changed.hi>t->height) changed.hi=t->height;
+     /* Retain a real draw on unchanged submissions. */
+@@ -374,12 +439,12 @@
+ static uint64_t br_now(void) {return 0;}
+ static void br_costs(uint64_t upload_ns,uint64_t read_ns) {(void)upload_ns;(void)read_ns;}
+ #endif
+-static int br_draw(struct br_state *s,const struct br_target *t) {
++static int br_draw(struct br_state *s,const struct br_target *t,struct br_inputs *inputs,int retained) {
+     const size_t row=(size_t)t->width*4;
+     if (!br_grow(&s->output,&s->out_cap,row*t->height)) return BR_STORAGE;
+     struct br_band bands[BR_LIMIT]={0};
+     uint64_t stamp=br_now();
+-    struct br_band region=br_changes(&s->prev,t,bands);
++    struct br_band region=br_changes(&s->prev,t,bands,inputs,retained);
+     uint64_t upload=br_now()-stamp;
+     int partial=region.lo!=0 || region.hi!=t->height;
+     if (partial) {
+@@ -449,7 +514,7 @@
+                   {.x=0,.y=0,.w=1,.h=1,.opacity=.5f,.rgba={1,0,0,1},
+                    .format=BR_SOLID,.blend=BR_PREMULT}}};
+     const uint8_t expect[16]={128,0,100,255,100,0,0,255,0,150,0,255,60,60,60,255};
+-    int e=br_draw(s,&t);
++    int e=br_draw(s,&t,NULL,0);
+     if (e) return e;
+     for (int i=0;i<16;i++) if (abs((int)s->output[i]-expect[i])>1) return BR_CHECK;
+     s->checked=1;
+@@ -469,7 +534,11 @@
+ #ifdef BR_HOST_TEST
+ void br_test_end(void) { br_close(&state); }
+ #endif
+-int br_compose_retained_v2(const struct br_target *t,struct br_retained *out) {
++int br_compose_damage_v3(const struct br_target *t,struct br_retained *out,struct br_inputs *inputs) {
++    if (inputs) {
++        inputs->total_bytes=inputs->excluded_bytes=0;
++        inputs->inconsistent=0;
++    }
+     const uint64_t offered=out?out->serial:0;
+     if (out) *out=(struct br_retained){0};
+     if (!br_validate(t) || t->width<2 || t->height<2) return BR_BAD;
+@@ -483,7 +552,7 @@
+     if (!rc) {
+         rc=br_open(s,t->width,t->height);
+         if (!rc && !s->checked) rc=br_calibrate(s);
+-        if (!rc) rc=br_draw(s,t);
++        if (!rc) rc=br_draw(s,t,inputs,retained);
+         if (!rc && !eglMakeCurrent(s->display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT))
+             rc=BR_DETACH;
+         if (rc) {
+@@ -515,3 +584,6 @@
+ int br_compose_v1(const struct br_target *t) {
+     return br_compose_retained_v2(t,NULL);
+ }
++int br_compose_retained_v2(const struct br_target *t,struct br_retained *out) {
++    return br_compose_damage_v3(t,out,NULL);
++}
+--- a/br_layers.h
++++ b/br_layers.h
+@@ -47,6 +47,21 @@
+ typedef int (*br_retained_fn)(const struct br_target *, struct br_retained *);
+ __attribute__((visibility("default"))) int br_compose_retained_v2(
+     const struct br_target *, struct br_retained *);
++/* Pre-transform Android buffer coordinates. A zero-initialized hint
++ * always requests an exact comparison. No borrowed pointers or handles. */
++enum { BR_DIFF_ALL=0, BR_DIFF_NONE=1, BR_DIFF_RECT=2 };
++struct br_damage {
++    int64_t layer_id;
++    int32_t kind,left,top,right,bottom;
++};
++struct br_inputs {
++    struct br_damage damage[BR_LIMIT];
++    uint64_t total_bytes, excluded_bytes;
++    uint32_t inconsistent;
++};
++typedef int (*br_damage_fn)(const struct br_target *, struct br_retained *, struct br_inputs *);
++__attribute__((visibility("default"))) int br_compose_damage_v3(
++    const struct br_target *, struct br_retained *, struct br_inputs *);
+ #ifdef __cplusplus
+ }
+ #endif

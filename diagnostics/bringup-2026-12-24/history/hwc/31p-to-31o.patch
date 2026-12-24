@@ -1,0 +1,704 @@
+--- a/br_ahb.c
++++ /dev/null
+@@ -1,89 +0,0 @@
+-/* SPDX-License-Identifier: MIT */
+-#include "br_ahb.h"
+-#include <string.h>
+-#include <stdlib.h>
+-#define BR_WIDTH 1080u
+-#define BR_HEIGHT 2400u
+-static int has_ahb(const struct br_ahb_api *f,VkPhysicalDevice d) {
+-    uint32_t n=0;
+-    VkResult r=f->ext(d,NULL,&n,NULL);
+-    if (r!=VK_SUCCESS || n>1024) return -1;
+-    if (!n) return 0;
+-    VkExtensionProperties *props=calloc(n,sizeof(*props));
+-    if (!props) return -1;
+-    uint32_t count=n;
+-    r=f->ext(d,NULL,&count,props);
+-    int found=0;
+-    if (r!=VK_SUCCESS || count>n) found=-1;
+-    else for (uint32_t i=0;i<count;i++) {
+-        if (!strncmp(props[i].extensionName,
+-              VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME,
+-              VK_MAX_EXTENSION_NAME_SIZE)) {found=1;break;}
+-    }
+-    free(props);
+-    return found;
+-}
+-struct br_ahb_result br_ahb_query(const struct br_ahb_api *f,
+-    uint32_t instance_version,VkPhysicalDevice d) {
+-    struct br_ahb_result result={0};
+-#define STOP(code) do {result.state=(code);return result;} while (0)
+-    if (!f || !f->properties || !f->ext || !f->format || !f->supported || !d)
+-        STOP(BR_AHB_BAD_INPUT);
+-    if (instance_version<VK_API_VERSION_1_1) STOP(BR_AHB_VERSION);
+-    VkPhysicalDeviceProperties p={0};
+-    f->properties(d,&p);
+-    if (p.vendorID!=0x1010 || p.deviceID!=0x24208504 || p.driverVersion!=5776728 ||
+-        p.deviceType!=VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ||
+-        !memchr(p.deviceName,0,sizeof(p.deviceName)) ||
+-        !strstr(p.deviceName,"PowerVR Rogue GM9446")) STOP(BR_AHB_WRONG_DEVICE);
+-    if (p.apiVersion<VK_API_VERSION_1_1) STOP(BR_AHB_VERSION);
+-    int available=has_ahb(f,d);
+-    if (available<0) STOP(BR_AHB_EXTENSION_QUERY);
+-    if (!available) STOP(BR_AHB_NO_EXTENSION);
+-    const VkExternalMemoryHandleTypeFlagBits kind=
+-        VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
+-    VkPhysicalDeviceExternalImageFormatInfo external={
+-        .sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO,.handleType=kind};
+-    VkPhysicalDeviceImageFormatInfo2 req={
+-        .sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2,.pNext=&external,
+-        .format=VK_FORMAT_R8G8B8A8_UNORM,.type=VK_IMAGE_TYPE_2D,
+-        .tiling=VK_IMAGE_TILING_OPTIMAL,
+-        .usage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_SAMPLED_BIT};
+-    VkAndroidHardwareBufferUsageANDROID usage={
+-        .sType=VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_USAGE_ANDROID};
+-    VkExternalImageFormatProperties out={
+-        .sType=VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES,.pNext=&usage};
+-    VkImageFormatProperties2 reply={
+-        .sType=VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2,.pNext=&out};
+-    if (f->format(d,&req,&reply)!=VK_SUCCESS) STOP(BR_AHB_FORMAT);
+-    VkExternalMemoryProperties m=out.externalMemoryProperties;
+-    if (!(m.externalMemoryFeatures&VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) ||
+-        !(m.compatibleHandleTypes&kind)) STOP(BR_AHB_NOT_IMPORTABLE);
+-    result.dedicated_only=!!(m.externalMemoryFeatures&VK_EXTERNAL_MEMORY_FEATURE_DEDICATED_ONLY_BIT);
+-    VkImageFormatProperties a=reply.imageFormatProperties;
+-    if (a.maxExtent.width<BR_WIDTH || a.maxExtent.height<BR_HEIGHT || !a.maxExtent.depth ||
+-        a.maxMipLevels<1 || a.maxArrayLayers<1 || !(a.sampleCounts&VK_SAMPLE_COUNT_1_BIT) ||
+-        a.maxResourceSize<(VkDeviceSize)BR_WIDTH*BR_HEIGHT*4) STOP(BR_AHB_DIMENSIONS);
+-    const uint64_t gpu=AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE|AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER;
+-    const uint64_t flags=usage.androidHardwareBufferUsage;
+-    if ((flags&gpu)!=gpu || (flags&AHARDWAREBUFFER_USAGE_PROTECTED_CONTENT)) STOP(BR_AHB_MISSING_USAGE);
+-    AHardwareBuffer_Desc desc={.width=BR_WIDTH,.height=BR_HEIGHT,.layers=1,
+-        .format=AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,.usage=flags};
+-    if (f->supported(&desc)!=1) STOP(BR_AHB_ALLOCATOR_UNSUPPORTED);
+-    desc.usage|=AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN;
+-    result.cpu_read_descriptor_supported=(f->supported(&desc)==1);
+-    STOP(BR_AHB_DESCRIPTOR_SUPPORTED);
+-#undef STOP
+-}
+-struct br_ahb_result br_ahb_live(PFN_vkGetInstanceProcAddr lookup,
+-    uint32_t instance_version,VkInstance instance,VkPhysicalDevice d) {
+-    if (!lookup || !instance || !d) return (struct br_ahb_result){.state=BR_AHB_BAD_INPUT};
+-    if (instance_version<VK_API_VERSION_1_1)
+-        return (struct br_ahb_result){.state=BR_AHB_VERSION};
+-#define GET(name) (PFN_vk##name)lookup(instance,"vk" #name)
+-    struct br_ahb_api f={.properties=GET(GetPhysicalDeviceProperties),
+-        .format=GET(GetPhysicalDeviceImageFormatProperties2),
+-        .ext=GET(EnumerateDeviceExtensionProperties),.supported=AHardwareBuffer_isSupported};
+-#undef GET
+-    return br_ahb_query(&f,instance_version,d);
+-}
+--- a/br_ahb.h
++++ /dev/null
+@@ -1,36 +0,0 @@
+-/* SPDX-License-Identifier: MIT
+- * AHardwareBuffer format preflight for a Vulkan 1.1 instance. Nothing
+- * here allocates/imports buffers, changes a driver or creates images.
+- * The caller owns the instance and physical device for the whole call.
+- */
+-#ifndef BR_AHB_H
+-#define BR_AHB_H
+-#define VK_USE_PLATFORM_ANDROID_KHR 1
+-#define VK_NO_PROTOTYPES 1
+-#include <vulkan/vulkan.h>
+-#include <android/hardware_buffer.h>
+-#include <stdint.h>
+-enum br_ahb_state {
+-    BR_AHB_NOT_RUN, BR_AHB_BAD_INPUT, BR_AHB_WRONG_DEVICE, BR_AHB_VERSION,
+-    BR_AHB_EXTENSION_QUERY, BR_AHB_NO_EXTENSION, BR_AHB_FORMAT,
+-    BR_AHB_NOT_IMPORTABLE, BR_AHB_DIMENSIONS, BR_AHB_MISSING_USAGE,
+-    BR_AHB_ALLOCATOR_UNSUPPORTED, BR_AHB_DESCRIPTOR_SUPPORTED
+-};
+-struct br_ahb_api {
+-    PFN_vkGetPhysicalDeviceProperties properties;
+-    PFN_vkEnumerateDeviceExtensionProperties ext;
+-    PFN_vkGetPhysicalDeviceImageFormatProperties2 format;
+-    int (*supported)(const AHardwareBuffer_Desc *);
+-};
+-struct br_ahb_result {
+-    enum br_ahb_state state;
+-    uint32_t dedicated_only;
+-    uint32_t cpu_read_descriptor_supported;
+-};
+-/* Only pass dispatch functions from a live instance created at the
+- * indicated version. A positive result is not an import or draw. */
+-struct br_ahb_result br_ahb_query(const struct br_ahb_api *api,
+-    uint32_t instance_version, VkPhysicalDevice physical);
+-struct br_ahb_result br_ahb_live(PFN_vkGetInstanceProcAddr lookup,
+-    uint32_t instance_version,VkInstance instance,VkPhysicalDevice physical);
+-#endif
+--- a/br_gles.c
++++ b/br_gles.c
+@@ -181,9 +181,6 @@
+     s->ready=1;
+     return BR_DONE;
+ }
+-#ifdef __ANDROID__
+-static unsigned (*br_ahb_status)(void);
+-#endif
+ static int br_open(struct br_state *s,int w,int h) {
+     if (!s->display) {
+         if (!br_hardware()) return BR_NO_DEVICE;
+@@ -193,7 +190,6 @@
+         static void *dri;
+         if (!dri) dri=dlopen("/vendor/lib64/zink_dri.so",RTLD_NOW|RTLD_LOCAL);
+         if (!dri) return br_egl_fallback(br_info(BS_DRI,br_link_detail(dlerror())),0);
+-        br_ahb_status=(unsigned (*)(void))dlsym(dri,"br_zink_ahb_status_v1");
+         unsigned (*progress)(void)=(unsigned (*)(void))dlsym(dri,"br_zink_status_v1");
+         if (!progress || !dlsym(dri,"__driDriverGetExtensions_zink"))
+             return br_egl_fallback(br_info(BS_DRI_SYMBOL,0),0);
+@@ -355,14 +351,15 @@
+     return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;
+ }
+ static void br_costs(uint64_t upload_ns,uint64_t read_ns) {
++    static uint64_t tex,readback;
+     static unsigned count;
+-    (void)upload_ns;
+-    (void)read_ns;
+-    if (count>=1000000) return;
++    if (count>=1000000 || upload_ns>60000000000ULL || read_ns>60000000000ULL) return;
++    tex+=upload_ns;
++    readback+=read_ns;
+     ++count;
+     if (count<8 || (count%8)==0)
+-        __android_log_print(ANDROID_LOG_INFO,"BloodRoseGLES","br31p %u %u",count,
+-            br_ahb_status?br_ahb_status():0u);
++        __android_log_print(ANDROID_LOG_INFO,"BloodRoseGLES","br31n %u %u %u",count,
++            (unsigned)(tex/count/1000000u),(unsigned)(readback/count/1000000u));
+ }
+ #else
+ static uint64_t br_now(void) {return 0;}
+--- a/build_graphics_stats.py
++++ b/build_graphics_stats.py
+@@ -10,9 +10,9 @@
+ PRIVATE=LAB/'private'
+ G31='1c445335f25d20237f1699a6b2923f58911a1021b337ff77fe3e6d7d78cec2ff'
+ HWC='aa3a09149033f01ec2ba98f55c846a808f43c363aacd8f78b6287fbee91ee47e'
+-RENDER='adb6440057fd0ea83ff277f64e0115fb05bef1a8dc518af973034de6a1bcf7f1'
++RENDER='3403f208860a5e82c1f589a743d53faeab80ae3303f78303590a66503b8213cd'
+ F72='91daf8bce21355b6235339605c832a13defe1c88c2308ce156d25dc3f7c2d499'
+-NAME='br31p-graphics.erofs.img'
++NAME='br31o-graphics.erofs.img'
+ RC='etc/init/hwc3.rc'
+ SYNC='etc/ueventd.rc'
+ SYNC_PIN='1cc6acee95767c2fcc510e14fc5cd8740f09f171fa9ae4cf49546141532f5499'
+@@ -95,7 +95,7 @@
+                 with tar.open('xb') as fh:
+                     recipe.vm.write_tar(fh,wanted,lambda n:inputs.get(n,tree/n))
+                 sp.run(['mkfs.erofs','--tar=f','-b4096','-zlz4hc,9','-C4096','--preserve-mtime',
+-                    '-U8e9ca506-11d1-41fe-889f-cc6db7c29caa','-E^xattr-name-filter',image,tar],
++                    '-Ub3188ed8-d177-46cf-910b-e1c3b79d9145','-E^xattr-name-filter',image,tar],
+                     check=True,stdout=sp.DEVNULL,env=dict(os.environ,SOURCE_DATE_EPOCH='1702768060'))
+         sig=digest(image)
+         with recipe.mounted(image,sig) as tree:
+@@ -108,10 +108,10 @@
+             need(compare['verified'] and compare['hardlink_groups_preserved'],'metadata')
+         delta=sorted(k for k in inv if inv[k]!=wanted[k])
+         need(delta==sorted([primary,RC,'lib64','lib64/hw','etc']),'unrelated edits')
+-        ref=HERE.parent/'physical-ui-gpu-31o/graphics-02/verification.json'
+-        paired=json.loads(pinned(ref,'236ae2ade43fbea915d0df5575379e6b38fcd563935c0cdefcfb68de6536d2c0').read_bytes())['inventory']
+-        need(wanted.keys()==paired.keys() and {n for n in paired if paired[n]!=wanted[n]}
+-             =={'lib64/libbr_gles.so','lib64/zink_dri.so'},'only AHB client and observer in O versus P')
++        ref=HERE.parent/'physical-ui-gpu-31n/graphics-02/verification.json'
++        paired=json.loads(pinned(ref,'4f86b9922465661208828c517fbd2c2dddeb943c36d8cedf58d126ef279508e2').read_bytes())['inventory']
++        need(wanted.keys()==paired.keys() and [n for n in paired if paired[n]!=wanted[n]]
++             ==['lib64/libbr_gles.so'],'only GLES backend in N versus O')
+         receipt=dict(image=NAME,image_sha256=sig,size=image.stat().st_size,control_sha256=G31,
+             control_image_sha256=control['image_sha256'],parent=old.BEFORE,idc_sha256=old.IDC,
+             primary=primary,composer_sha256=wanted[primary]['sha256'],renderer=RENDER,hwc=HWC,
+--- a/build_renderer.py
++++ b/build_renderer.py
+@@ -27,7 +27,7 @@
+     meta=json.loads(evidence.read_bytes())
+     for name,h in meta['files'].items(): pinned(parent/name,h)
+     out=HERE/'renderer-01'
+-    inputs={n:digest(HERE/n) for n in ['build_renderer.py','br_layers.h','br_bounds.h','br_gles.c','hwc_client.c','br_gpu_diag.h','br_ahb.h','br_ahb.c']}
++    inputs={n:digest(HERE/n) for n in ['build_renderer.py','br_layers.h','br_bounds.h','br_gles.c','hwc_client.c','br_gpu_diag.h']}
+     need(not out.exists(),'publish only to a new directory')
+     with tempfile.TemporaryDirectory(prefix='br-graphics-') as temp:
+         w=P(temp)
+@@ -38,26 +38,20 @@
+         flags=[cc,'-std=c11','-fPIC','-O2','-fvisibility=hidden','-fstack-protector-strong','-Wall',
+                '-Wextra','-Werror','-D_FORTIFY_SOURCE=2','-ffile-prefix-map='+str(HERE)+'=/br/graphics','-I',w]
+         base.run(*flags,'-c',HERE/'hwc_client.c','-o',w/'client.o')
+-        # Keep the original ABI control independent of the AHB experiment.
+-        previous=pinned(HERE.parent/'physical-ui-gpu-31o/hwc_client.c',
+-            '98d080012d264b1283e0d39fb1a28c908f4b410bed4d61b52389e2a97497fb97')
+-        base.run(*flags,'-c',previous,'-o',w/'previous.o')
+-        base.relink(w,w/'previous.o')
+-        base.run(*flags,'-c',HERE/'br_ahb.c','-o',w/'ahb.o')
++        base.relink(w,w/'client.o')
+         # Retain the stock build check and export one read-only progress function.
+         args,target=base.driver_recipe()
+         original=next(a for a in args if a.endswith('/dri_rose.sym'))
+         export=P(original).read_text()
+         need(''.join(export.split())=='{global:__driDriverGetExtensions_zink;local:*;};','export list')
+         symbols=w/'dri.sym'
+-        symbols.write_text(export.replace('  local:', '    br_zink_status_v1;\n    br_zink_ahb_status_v1;\n  local:'))
++        symbols.write_text(export.replace('  local:', '    br_zink_status_v1;\n  local:'))
+         driver=w/'zink_dri.so'
+         z=base.NDK/'sysroot/usr/lib/aarch64-linux-android/libz.a'
+         cmd=[driver if a==target else symbols if a==original else a for a in args if a not in ('-lz','-lvulkan')]
+         cmd.insert(cmd.index('-Wl,--start-group'),w/'client.o')
+-        cmd.insert(cmd.index('-Wl,--start-group'),w/'ahb.o')
+         cmd.insert(cmd.index('-Wl,--end-group'),z)
+-        base.run(*cmd,'-lnativewindow','-ldl','-Wl,-z,noexecstack,-z,relro,-z,now')
++        base.run(*cmd,'-ldl','-Wl,-z,noexecstack,-z,relro,-z,now')
+         base.run(base.NDK/'bin/llvm-strip','--strip-unneeded',driver)
+         lib='libbr_gles.so'
+         base.run(*flags,'-shared','-Wl,-soname,'+lib,'-Wl,--no-undefined,-z,now,-z,relro,-z,noexecstack',
+@@ -69,11 +63,10 @@
+             report=base.run(base.NDK/'bin/llvm-readelf','--dyn-symbols','-hdWl',w/f).decode()
+             deps[f]=re.findall(r'\(NEEDED\).*?\[([^\]]+)\]',report)
+             need('AArch64' in report and 'GNU_RELRO' in report and 'TEXTREL' not in report and
+-                set(deps[f])<=set(keep+['libc.so','libm.so','libdl.so','liblog.so','libnativewindow.so']),'ELF '+f)
++                set(deps[f])<=set(keep+['libc.so','libm.so','libdl.so','liblog.so']),'ELF '+f)
+             if f=='zink_dri.so':
+-                need('br_zink_ahb_status_v1' in report and 'AHardwareBuffer_isSupported' in report
+-                     and 'br_zink_status_v1' in report and '__driDriverGetExtensions_zink' in report and
+-                     not re.search(r'\bUND vk',report) and set(deps[f])=={'libc.so','libm.so','libdl.so','liblog.so','libglapi.so','libnativewindow.so'}
++                need('br_zink_status_v1' in report and '__driDriverGetExtensions_zink' in report and
++                     not re.search(r'\bUND vk',report) and set(deps[f])=={'libc.so','libm.so','libdl.so','liblog.so','libglapi.so'}
+                      and 'BIND_NOW' in report and (w/f).stat().st_size<16*1024**2,'driver and diagnostic')
+             if f==lib:
+                 need('br_compose_v1' in report and 'BIND_NOW' in report and
+--- a/build_ui.py
++++ b/build_ui.py
+@@ -1,4 +1,4 @@
+-"""#31p. Add the PowerVR boot path and bounded HWC status to the original UI."""
++"""#31o. Add the PowerVR boot path and bounded HWC status to the original UI."""
+ import json,sys,re,subprocess
+ from pathlib import Path
+ from hashlib import sha256
+@@ -8,10 +8,10 @@
+ PRE=ROOT/'physical-ui-sim-31g'
+ OUT=HERE/'launcher-01'
+ GFX=HERE/'graphics-02'
+-GFX_PIN='3e0a36c091709f592f7d3f6b47e441d46fe58500cf341e4c0a49eecf62c48627'
++GFX_PIN='236ae2ade43fbea915d0df5575379e6b38fcd563935c0cdefcfb68de6536d2c0'
+ PRE_PIN='52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa'
+ PRE_ELF='8d596b9071b8202de74a6fe6e78ecceb0753603fedf0d0b5dbd7d466860f3e6d'
+-FLAGS='bad1ffee140c926157ace0da0c76978ec258320a17912bf170f9cd3c32f51ace'
++FLAGS='4b38011d19860fd02e36b6d4a93dc8efcefabf05cda1662a449aece359d5f201'
+ POWER='dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426'
+ def pinned(p,h):
+     raw=p.read_bytes()
+@@ -58,7 +58,7 @@
+     head=once(head,context,context+b'\n'+context.replace(b'/fstab.mt6779',b'/ueventd.rc'))
+     out[C]=once(head,b'    if (!runtime_simpledrm_node())',b'    if (!runtime_simpledrm_node() && !br_gpu_devices())')
+     need(src[OBS].count(b'BRINPUT/2')==3,'observer frame')
+-    out[OBS]=src[OBS].replace(b'BRINPUT/2',b'BRINPUT/6')
++    out[OBS]=src[OBS].replace(b'BRINPUT/2',b'BRINPUT/5')
+     need(sorted(k for k in out if out[k]!=src.get(k))==CHANGED,'source delta')
+     return out
+ def check_elf(elf,ctrl,volumes):
+@@ -72,7 +72,7 @@
+               b'BRINPUT/1',b'BRINPUT/2',b'br-input-report',ctrl['policy_sha256'].encode())), 'Observer ELF')
+     need(all(t.encode() in raw for t in ['physical-staging','physical-post-transfer-guard',
+            'physical-runtime-returned','physical-ram-batch-rejected','physical-preflight-or-disk-inventory',
+-           'BRDISPLAY/2 BEGIN kernel=31\n','ft3518=','BRINPUT/6 unavailable\n','BRTCH/2 unavailable\n',
++           'BRDISPLAY/2 BEGIN kernel=31\n','ft3518=','BRINPUT/5 unavailable\n','BRTCH/2 unavailable\n',
+            'BRCAD/1 BEGIN','vendor/usr','vendor/overlay','physical-target-rejected','client32.so','client64.so',
+            'system/lib/libgui.so','system/lib64/libgui.so','start zygote','start ueventd','/br-volatile/user',
+             'physical-powervr-start','/dev/dri/card0','/dev/dri/renderD128','/dev/pvr_sync','/vendor/etc/ueventd.rc',
+@@ -100,13 +100,13 @@
+     after=derive(source,volumes)
+     def report(control,files,raw):
+         d=observer.report_for(control,files,raw)
+-        return d|dict(scope='CPH2205 #31p. GLES with hardware buffer descriptor query in Android, manual GLES HWC preview.',
++        return d|dict(scope='CPH2205 #31o. GLES damage tracking for moving layers in Android, manual GLES HWC preview.',
+             immediate_parent_sha256=PRE_PIN,immediate_parent_binary_sha256=PRE_ELF,
+             graphics_evidence_sha256=GFX_PIN,composer_sha256=meta['composer_sha256'],
+             rro_sha256=meta['rro_sha256'],graphics_changed_sources=CHANGED,
+             flags_sha256=FLAGS,power_source_sha256=POWER,hwc_statistics=True,
+-            display_report=d['display_report']|dict(input_protocol='BRINPUT/6'),
+-            input_report_source_sha256=digest(observer.delta.record().replace(b'BRINPUT/2',b'BRINPUT/6')),
++            display_report=d['display_report']|dict(input_protocol='BRINPUT/5'),
++            input_report_source_sha256=digest(observer.delta.record().replace(b'BRINPUT/2',b'BRINPUT/5')),
+             second_sample='96 seconds after sample A, on the same manual session')
+     newdata=ctrl,flags,volumes,after
+     return newdata,dict(OUT=OUT,HERE=HERE,inputs=lambda:newdata,report_for=report,
+--- a/gpu_flags.py
++++ b/gpu_flags.py
+@@ -1,6 +1,7 @@
+-"""Two fixed-size GPU samples. AHB query only when the presentation counter is positive. No strings or PIDs leave Android."""
++"""Two fixed-size GPU samples. Profile only when the presentation counter is positive. No strings or PIDs leave Android."""
+ def program():
+     return ' '.join((
++        'function binms(x){return x<4?1:x<8?2:x<16?3:x<32?4:x<48?5:x<64?6:7}',
+         'function put(first,n,x){if(x>=2^n)x=2^n-1; for(i=0;i<n;i++){b[first+i]=int(x)%2;x=int(x/2)}}',
+         '/topResumedActivity=.* u0 /{if(/com[.](google[.]android|ape)[.]setupwizard/)b[2]=1;if(/FallbackHome/)a=1;if(/com[.]motorola[.]launcher3/)a=2}',
+         '/^BSF/{s=1;next} /^BEVT/{s=0;e=1;next}',
+@@ -9,9 +10,9 @@
+         's&&/com[.]motorola[.]launcher3/{h=1}',
+         'e&&/boot_progress_system_run/{starts++}',
+         'e&&/am_(anr|crash)/{if(/com[.]motorola[.]launcher3/)bad=4;if(/com[.](google[.]android|ape)[.]setupwizard/)bad=5;if(/com[.]android[.]systemui/)bad=6;if(/system_server/)bad=7}',
+-        '/^BGLES/{while((getline row)>0){if(row~/^br31p [0-9]+ [0-9]+/&&split(row,t)==3&&t[3]!~/[^0-9]/&&t[2]+0>0&&t[3]+0<64&&(t[3]+0<=11||int(t[3])%16==11)){nc=t[2]+0;ah=t[3]+0}if(row~/^br31k [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+/&&split(row,m)==6&&m[3]+0<=m[2]+0&&m[4]+0<1048576){b[1]=1;ok=m[2]+0;multi=m[3]+0;why=m[4]+0;cost=m[5]+0}}}',
++        '/^BGLES/{while((getline row)>0){if(row~/^br31n [0-9]+ [0-9]+ [0-9]+/&&split(row,t)==4&&t[2]+0>0&&t[3]+0<=60000&&t[4]+0<=60000){nc=t[2]+0;tu=binms(t[3]+0);tr=binms(t[4]+0)}if(row~/^br31k [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+/&&split(row,m)==6&&m[3]+0<=m[2]+0&&m[4]+0<1048576){b[1]=1;ok=m[2]+0;multi=m[3]+0;why=m[4]+0;cost=m[5]+0}}}',
+         'END{b[4]=(ok>0);put(5,3,bad?bad:(a==2&&h?3:a));b[8]=(starts>1);',
+-        'if(ok){vld=nc>0&&nc>=ok-16&&nc<=ok+16;put(5,3,vld?ah%8:0);put(9,10,ok);put(19,3,multi);put(22,3,vld?int(ah/8):0);put(25,4,int(cost/8))}else put(9,20,why);',
++        'if(ok){vld=nc>0&&nc>=ok-16&&nc<=ok+16;put(5,3,vld?tu:0);put(9,10,ok);put(19,3,multi);put(22,3,vld?tr:0);put(25,4,int(cost/8))}else put(9,20,why);',
+         'for(i=1;i<=28;i++)v=v (b[i]?1:0);print v}'))
+ def service():
+     cmd=("report() { ( dumpsys -t 6 activity activities; echo BSF; dumpsys -t 6 SurfaceFlinger --list; "
+--- a/gpu_report.py
++++ b/gpu_report.py
+@@ -1,4 +1,4 @@
+-"""Bounded BRINPUT/6 record transferred after BRTCH/2. Contains no coordinates."""
++"""Bounded BRINPUT/5 record transferred after BRTCH/2. Contains no coordinates."""
+ import re, time, json
+ from hashlib import sha256
+ 
+@@ -11,9 +11,9 @@
+ STAGES=["none","eglGetPlatformDisplay","dlopen_zink","dri_symbol","client_identity","dlopen_vulkan","HMI","render_node","open_vk0","hal_api","hal_opened","instance_extensions","vkCreateInstance","instance_valid","device_query_ready","physical_count","physical_list","physical_present","check_GM9446","vkCreateDevice","logical_created","egl_version","render_permissions","sync_permissions"]
+ STATES=['unknown','fallback_home','launcher_resumed','launcher_resumed_and_layer','launcher_anr_or_crash',
+         'wizard_anr_or_crash','system_ui_anr_or_crash','system_server_anr_or_crash']
+-AHB=('unavailable','invalid_input','wrong_hardware','api_version','extension_query',
+-     'extension_missing','format_unsupported','not_importable','dimensions','usage',
+-     'allocator_rejected','descriptor_supported')
++def band(i):
++    bounds=[0,4,8,16,32,48,64,None]
++    return [bounds[i-1],bounds[i]] if i else None
+ 
+ def sample(mask):
+     if not mask: return None
+@@ -28,13 +28,13 @@
+     phase=0 if positive else (aux>>5)&31
+     detail=0 if positive else (aux>>10)&63
+     low=0 if positive else aux>>16
+-    code=(((mask>>4)&7)|(((mask>>21)&7)<<3)) if positive else 0
+-    if ((code>11 and (code&15)!=11) or multi>shown or (positive and not shown) or (not mask&1 and (positive or aux)) or
++    texture=band((mask>>4)&7) if positive else None
++    wait=band((mask>>21)&7) if positive else None
++    if (bool(texture)!=bool(wait) or multi>shown or (positive and not shown) or (not mask&1 and (positive or aux)) or
+         phase>=len(STAGES) or (not positive and error!=4 and aux>31)):
+         raise ValueError('Invalid graphics code')
+     return dict(log=bool(mask&1),wizard_resumed=bool(mask&2),wizard_layer=bool(mask&4),
+-                ahb=AHB[code&15],dedicated_only=bool(code&16) if (code&15)==11 else None,
+-                cpu_read_desc=bool(code&32) if (code&15)==11 else None,import_tested=False,
++                texture_ms=texture,readback_ms=wait,
+                 framework=None if positive else STATES[(mask>>4)&7],multiple_system_starts=bool(mask&128),
+                 latest_fallback=error,stage=STAGES[phase],detail=detail,
+                 egl_error=('0x%04x'%(0x3000+low) if error==4 and low else None),
+@@ -42,9 +42,9 @@
+                 multi_clipped=multi==7,cost_clipped=cost==15)
+ 
+ def decode(raw):
+-    if raw==b'BRINPUT/6 unavailable\n':
++    if raw==b'BRINPUT/5 unavailable\n':
+         return dict(status='unavailable')
+-    if len(raw)>LIMIT or not re.fullmatch(rb'BRINPUT/6(?: (?:0|[1-9][0-9]{0,9})){8}\n',raw):
++    if len(raw)>LIMIT or not re.fullmatch(rb'BRINPUT/5(?: (?:0|[1-9][0-9]{0,9})){8}\n',raw):
+         raise ValueError('Invalid BRINPUT frame')
+     fields=list(map(int,raw.split()[1:]))
+     magic,a,b,reader,sync,dropped,down,up=fields
+@@ -67,5 +67,5 @@
+     with (folder/'input.json').open('x',encoding='utf8') as f:
+         json.dump(result,f,indent=2)
+         f.write('\n')
+-    print("BRINPUT/6",{k:v for k,v in result.items() if k.startswith('android_') or k=='status'},flush=True)
++    print("BRINPUT/5",{k:v for k,v in result.items() if k.startswith('android_') or k=='status'},flush=True)
+     return result
+--- a/hwc_client.c
++++ b/hwc_client.c
+@@ -15,15 +15,9 @@
+ #include <sys/utsname.h>
+ #include "br_hardware.h"
+ #include "br_gpu_diag.h"
+-#include "br_ahb.h"
+ #include <stdatomic.h>
+ #include <errno.h>
+ static _Atomic unsigned checkpoint;
+-static _Atomic unsigned ahb_status;
+-static uint32_t client_api;
+-__attribute__((visibility("default"))) unsigned br_zink_ahb_status_v1(void) {
+-    return atomic_load(&ahb_status);
+-}
+ static inline void mark(unsigned step,unsigned detail) {
+     atomic_store(&checkpoint,br_info(step,detail));
+ }
+@@ -129,8 +123,6 @@
+     if (r==VK_SUCCESS) {
+         if (!*i) return VK_ERROR_INITIALIZATION_FAILED;
+         current=*i;
+-        client_api=info->pApplicationInfo?info->pApplicationInfo->apiVersion:VK_API_VERSION_1_0;
+-        atomic_store(&ahb_status,0);
+         mark(BS_INSTANCE_OK,0);
+         query_device=(PFN_vkGetDeviceProcAddr)hal->get(current,"vkGetDeviceProcAddr");
+         if (!query_device) {
+@@ -217,15 +209,6 @@
+     INSTANCE(vkCreateDevice);
+     VkResult r=call(p,info,a,d);
+     mark(r==VK_SUCCESS?BS_LOGICAL_OK:BS_LOGICAL,category(r));
+-    /* Preserve the device result. Query only, without requesting extra
+-     * extensions or allocating/importing buffers for this drawing path. */
+-    if (r==VK_SUCCESS && !atomic_load(&ahb_status)) {
+-        struct br_ahb_result q=br_ahb_live(vkGetInstanceProcAddr,client_api,current,p);
+-        unsigned code=(unsigned)q.state;
+-        if (q.state==BR_AHB_DESCRIPTOR_SUPPORTED)
+-            code|=(q.dedicated_only<<4)|(q.cpu_read_descriptor_supported<<5);
+-        atomic_store(&ahb_status,code);
+-    }
+     return r;
+ }
+ VKAPI_ATTR void VKAPI_CALL
+--- a/profile31.py
++++ b/profile31.py
+@@ -1,4 +1,4 @@
+-"""#31p. Private, manual Android display with a verified PowerVR graphics backend."""
++"""#31o. Private, manual Android display with a verified PowerVR graphics backend."""
+ from pathlib import Path
+ from hashlib import sha256
+ from importlib.util import spec_from_file_location, module_from_spec
+@@ -9,8 +9,8 @@
+ CTRL = ROOT/'physical-ui-route-31c'
+ MANUAL = ROOT/'physical-ui-manual-31d'
+ LAUNCHER = HERE/'launcher-01'
+-COMPILE31 = '33b94175a13f6df83291e6ff2794c8a7fe2d0e640142d64189dcd5a9f683a951'
+-ELF31 = '1a2bd0f154abc8fd3e62f398610bcea3201dc47aa4ad9b6d87046dbd7b02c31f'
++COMPILE31 = '1767849808c535100450a1f6221f21197f4ec199f2463eca92d2d4c5a6558116'
++ELF31 = 'af59ba45173c93dbb84854c3f6b79fea6efe036c57ebf213f494899f08030c75'
+ MODE = '53a072c69f1a59a486038d27331cc80147cd83115c11d44200979e7d769f63e9'
+ 
+ def _load(key,path,expected):
+@@ -26,24 +26,24 @@
+ ref = _load('display31g',ROOT/'physical-ui-sim-31g/profile31.py','8c3dacf3c2052de580bcf3e80ca5610f137d6e8a2047712d1afc828c02e0a03e')
+ need,read,pack,volumes=ref.need,ref.read,ref.pack,ref.volumes
+ mode=ref.mode
+-MANIFEST31='3d8ad88052595400377aed1a1c23a963f20191831002bb8314826bdf21878339'
+-BUNDLE_SHA,BUNDLE_BYTES='fb73be349fb7467b79aa514419368d6b9fa0ce5a4524fc0f99b8a8ed5ba0a820',3215298560
++MANIFEST31='f361bc9e91cb324cfe569ea56fcdebf1c0dc7ba8808a1eaa4791b8e7b80e6598'
++BUNDLE_SHA,BUNDLE_BYTES='e196ce0bee21199e1dc294f172ce547ef4b6a922ffbc37c038a5e26bb42b0197',3215294464
+ GFX=HERE/'graphics-02'
+ CHANGES={
+-    "scope": "CPH2205 #31p. GLES with hardware buffer descriptor query in Android, manual GLES HWC preview.",
+-    "elf_sha256": "1a2bd0f154abc8fd3e62f398610bcea3201dc47aa4ad9b6d87046dbd7b02c31f",
+-    "elf_bytes": 2305824,
++    "scope": "CPH2205 #31o. GLES damage tracking for moving layers in Android, manual GLES HWC preview.",
++    "elf_sha256": "af59ba45173c93dbb84854c3f6b79fea6efe036c57ebf213f494899f08030c75",
++    "elf_bytes": 2305888,
+     "pinned_source_sha256": {
+-        "handoff/bootstrap_assets.generated.h": "f0f0b9616fe488612a62a7bc0037a95d2f51470930fd2a14e85cca48d6ca5914",
+-        "volume_pins.h": "382ead8e7407d4b598e0fedd638dabeccb35b78295f32dd3f550b69ab649b5a1",
++        "handoff/bootstrap_assets.generated.h": "159795c16d125e5854d0b697813964aa9a824fee732ced520cf03037d7f8bb07",
++        "volume_pins.h": "0d62e4c708951ff2476ec996adf7406695a122a95e0293033b6f89d5653c9265",
+         "handoff/ram14/physical_ram14.c": "9369110cffd9eeaa0a85b00a1e1c332b960018d9bc15ff544bb403eccf444d9a",
+         "handoff/ram14/physical_main.h": "761b8995880483e1c6883ceacea573b9dd0c520ce7d916d9dcd551cdc7599799",
+-        "handoff/ram14/observer.h": "2b688d5ec97a6a4066d5c92cf476d33540fc02f51e4a3012cd4c34ab642b17e2",
++        "handoff/ram14/observer.h": "424f5ebe09fa4fc66a1c66bae710c34cedc92c7eb353c1760282096acd312904",
+         "handoff/ram14/power_gpu.h": "dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426"
+     },
+-    "manifest_sha256": "3d8ad88052595400377aed1a1c23a963f20191831002bb8314826bdf21878339",
+-    "provisional_bundle_sha256": "fb73be349fb7467b79aa514419368d6b9fa0ce5a4524fc0f99b8a8ed5ba0a820",
+-    "provisional_bundle_bytes": 3215298560,
++    "manifest_sha256": "f361bc9e91cb324cfe569ea56fcdebf1c0dc7ba8808a1eaa4791b8e7b80e6598",
++    "provisional_bundle_sha256": "e196ce0bee21199e1dc294f172ce547ef4b6a922ffbc37c038a5e26bb42b0197",
++    "provisional_bundle_bytes": 3215294464,
+     "display_report": {
+         "kernel_build": 31,
+         "protocol": "BRDISPLAY/2",
+@@ -53,12 +53,12 @@
+         "movie_protocol": "BRMOVIE/1",
+         "cpu_protocol": "BRCPU/1",
+         "touch_protocol": "BRTCH/2",
+-        "input_protocol": "BRINPUT/6"
++        "input_protocol": "BRINPUT/5"
+     },
+-    "graphics_evidence_sha256": "3e0a36c091709f592f7d3f6b47e441d46fe58500cf341e4c0a49eecf62c48627",
++    "graphics_evidence_sha256": "236ae2ade43fbea915d0df5575379e6b38fcd563935c0cdefcfb68de6536d2c0",
+     "composer_sha256": "22468dd1fd2e37f7847832925904793c6f8099beb8995f6df9ef57b29ce9af3c",
+-    "flags_sha256": "bad1ffee140c926157ace0da0c76978ec258320a17912bf170f9cd3c32f51ace",
+-    "input_report_source_sha256": "57043dd11932670d1a01e7c5d70005321e363f2454d18b8cf0f8e2a3ee950cfb",
++    "flags_sha256": "4b38011d19860fd02e36b6d4a93dc8efcefabf05cda1662a449aece359d5f201",
++    "input_report_source_sha256": "3eb93f30f97aa2ad0133a8d02d932e413ad6449058b5f1a711ea0f0ebb5e7474",
+     "immediate_parent_sha256": "52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa",
+     "immediate_parent_binary_sha256": "8d596b9071b8202de74a6fe6e78ecceb0753603fedf0d0b5dbd7d466860f3e6d",
+     "second_sample": "96 seconds after sample A, on the same manual session",
+@@ -109,7 +109,7 @@
+          and all(pack.sha(after[k])==v for k,v in CHANGES['pinned_source_sha256'].items()),
+          'Unexpected source delta')
+ def launcher(number,compile_sha,manifest_sha):
+-    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31p')
++    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31o')
+     folder, original, control_volumes = ref.launcher(31,ref.COMPILE31,ref.MANIFEST31)
+     compiled = json.loads(read(LAUNCHER/'compile.json',COMPILE31),object_pairs_hook=pack.unique_keys)
+     validate_meta(compiled,original)
+@@ -120,7 +120,7 @@
+     need(len(raw)==compiled['elf_bytes'] and raw[:6]==b'\x7fELF\x02\x01' and raw[18:20]==b'\xb7\x00'
+          and all(i in raw for i in (mode.MARK,b'physical-target-rejected',b'physical-preflight-or-disk-inventory',
+                  b'physical-post-transfer-guard',b'physical-runtime-returned',b'BRDISPLAY/2 BEGIN kernel=31\n',
+-                 b'BRINPUT/6',b'BloodRoseGLES:I',b'physical-powervr-start',b'/dev/dri/renderD128',b'/vendor/etc/ueventd.rc',b'/dev/pvr_sync',b'ft3518=',b'BRTCH/2',b'BRCAD/1 BEGIN',b'br-screen-report',b'vendor/usr',
++                 b'BRINPUT/5',b'BloodRoseGLES:I',b'physical-powervr-start',b'/dev/dri/renderD128',b'/vendor/etc/ueventd.rc',b'/dev/pvr_sync',b'ft3518=',b'BRTCH/2',b'BRCAD/1 BEGIN',b'br-screen-report',b'vendor/usr',
+                  b'/system/bin/init',b'/sys/kernel/bloodrose_input_status',ref.POLICY31_SHA.encode(),BUNDLE_SHA.encode(),
+                  ref.BRD,*(s.encode() for s in (*ref.adapter.COPIES.values(),*ref.adapter.CLIENT_FILES.values(),ref.route.NEW))))
+          and not any(i in raw for i in (b'physical-observation-deadline',b'physical-supervisor-clock',b'cmd input ',
+--- a/receive31.py
++++ b/receive31.py
+@@ -20,7 +20,7 @@
+     r.need(folder == r.LAUNCHER and compiled["display_report"] == dict(
+         kernel_build=31, protocol="BRDISPLAY/2", cadence_protocol="BRCAD/1",
+         phase_protocol="BRBLIT/1", phase_source="br_opaque_frame",
+-        movie_protocol="BRMOVIE/1", cpu_protocol="BRCPU/1", touch_protocol="BRTCH/2", input_protocol="BRINPUT/6"), "Unexpected display protocol")
++        movie_protocol="BRMOVIE/1", cpu_protocol="BRCPU/1", touch_protocol="BRTCH/2", input_protocol="BRINPUT/5"), "Unexpected display protocol")
+     r.need(len(volumes) == 5 and tuple(v.name for v in volumes) == r.volumes.ROLES and
+            sum(v.size for v in volumes) == BUNDLE_BYTES and
+            r.volumes.bundle_digest(volumes) == BUNDLE_SHA, "Wrong five-volume UI bundle")
+@@ -29,7 +29,7 @@
+ 
+ def _check_summary(summary, build, build_sha, compiled):
+     r.need(summary == dict(
+-        arm="gpu-31p", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
++        arm="gpu-31o", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
+         policy_sha256=compiled["policy_sha256"], build_sha256=build_sha,
+         compile_receipt_sha256=r.COMPILE31, volume_manifest_sha256=r.MANIFEST31,
+         manifest=(r.LAUNCHER/"manifest.json").relative_to(ROOT).as_posix()),
+@@ -168,7 +168,7 @@
+ 
+ 
+ def collect31(run: Path) -> int:
+-    """Receive only a validated gpu-31p run. Return code denotes telemetry, not Android UI success."""
++    """Receive only a validated gpu-31o run. Return code denotes telemetry, not Android UI success."""
+     run, preflight_sha, compiled, volumes, summary = _validated31(run)
+     source = run / "preflight.json"
+ 
+--- a/test_bands.c
++++ b/test_bands.c
+@@ -121,6 +121,6 @@
+ }
+ int main(void) {
+     exercise(49,53); exercise(1080,2400);
+-    printf("Reference 31l vs 31p: %zu frames, %zu exact pixels, stride padding intact\n",frames,pixels);
++    printf("Reference 31l vs 31o: %zu frames, %zu exact pixels, stride padding intact\n",frames,pixels);
+     br_test_end(); ref_end(); return 0;
+ }
+--- a/test_bands.py
++++ b/test_bands.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Offline regression and moving-layer tests for physical-ui-gpu-31p. Uses llvmpipe on WSL."""
++"""Offline regression and moving-layer tests for physical-ui-gpu-31o. Uses llvmpipe on WSL."""
+ from pathlib import Path
+ import os, subprocess, tempfile, hashlib
+ here=Path(__file__).resolve().parent
+@@ -8,7 +8,7 @@
+ if hashlib.sha256(prev.read_bytes()).hexdigest()!='93dbc5afab4df62e5b16c975c433e4ae46f110ce3b2cc93129add15176871fc1': raise ValueError(prev)
+ tools=Path('/opt/bloodrose/build/mt6779-pvr-31/rose-hwc')
+ libs=tools/'lib/usr/lib/x86_64-linux-gnu'
+-for path,pin in [(ref,'85d46964dfe19fe93151b68cbef7883ece985e487651010d444082c01630ac37'), (here/'br_gles.c','abb1d3fd763f1e211180e9d3a40fa7923f06309ffcddc628ddd294722571cedb')]:
++for path,pin in [(ref,'85d46964dfe19fe93151b68cbef7883ece985e487651010d444082c01630ac37'), (here/'br_gles.c','7c2804d6a953916686e7472cf3bfc827aca526229e179988d8e72dddb7b56021')]:
+     if hashlib.sha256(path.read_bytes()).hexdigest()!=pin: raise ValueError(path)
+ env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',GALLIUM_DRIVER='llvmpipe',
+          LP_NUM_THREADS='3', EGL_PLATFORM='surfaceless')
+--- a/test_status.py
++++ b/test_status.py
+@@ -7,7 +7,7 @@
+     value=sp.check_output(['awk',f.program()],input=lines.encode(),timeout=3).decode().strip()
+     assert len(value)==28 and set(value)<={'1','0'},value
+     fields=[r.HEAD,2**31+int(value[::-1],2),0,0,0,0,0,0]
+-    return r.decode(('BRINPUT/6 '+' '.join(map(str,fields))+'\n').encode())['android_a']
++    return r.decode(('BRINPUT/5 '+' '.join(map(str,fields))+'\n').encode())['android_a']
+ 
+ def test():
+     lines='  topResumedActivity=ActivityRecord{ x u0 com.google.android.setupwizard/.SetupWizardActivity }\nBSF\ncom.google.android.setupwizard/hello\nBEVT\nBGLES\n'
+@@ -23,22 +23,16 @@
+     hi=apply(lines+'br31k 1024 72 0 189 0\n')
+     assert hi['cost_clipped'] and hi['multi_clipped'] and hi['shown_clipped']
+     assert f.service().count(b'sleep 14;')==1 and f.service().count(b'sleep 26;')==1
+-    for code in [*range(12),27,43,59]:
+-        v=apply(lines+f'br31p 48 {code}\nbr31k 48 26 30 55 2\n')
+-        assert v['ahb']==r.AHB[code&15] and v['import_tested'] is False,v
++    for ms,level in [(0,1),(3,1),(4,2),(7,2),(8,3),(15,3),(16,4),(31,4),(32,5),
++                     (47,5),(48,6),(63,6),(64,7),(1000,7)]:
++        v=apply(lines+f'br31n 48 {ms} 16\nbr31k 48 26 30 55 2\n')
++        assert v['texture_ms']==r.band(level) and v['readback_ms']==[16,32],v
+         assert v['shown']==48 and v['multi']==7 and v['multi_clipped'] and v['framework'] is None
+-        assert v['cpu_read_desc']==(bool(code&32) if (code&15)==11 else None)
+-        assert v['dedicated_only']==(bool(code&16) if (code&15)==11 else None)
+-    for row in ['br31p 4 11','br31p 102 11','br31p 48 60','br31p 48 27x','br31p 48 16','br31n 48 1 1']:
++    for row in ['br31n 4 26 26','br31n 102 4 15','br31n 48 2 60001','other']:
+         v=apply(lines+row+'\nbr31k 48 26 30 55 2\n')
+-        assert v['ahb']=='unavailable' and not v['import_tested']
+-    for code in range(64):
+-        if code<=11 or code%16==11:continue
+-        try:r.sample((1<<31)|9|256|((code&7)<<4)|((code>>3)<<21))
+-        except ValueError:pass
+-        else:raise AssertionError('impossible descriptor flags')
+-    assert not apply(lines+'br31p 4 11\n')['log']
+-    print('15 valid AHB states, 49 rejected states and exclusion of stale reports')
++        assert v['texture_ms'] is v['readback_ms'] is None
++    assert not apply(lines+'br31n 4 4 4\n')['log']
++    print('Verified 14 band boundaries and exclusion of stale profiles')
+     for k in range(32):
+         v=apply(lines+f'br31k 0 0 {k} 0 1\n')
+         assert v['latest_fallback']==k and not v['multi'] and not v['shown']
+--- a/verify_run31.py
++++ b/verify_run31.py
+@@ -9,7 +9,7 @@
+ from profile31 import need, ROOT, pack
+ 
+ def verify(name):
+-    need(re.fullmatch(r'physical-kernel31-glesp-\d{8}T\d{6}Z',name),'Physical #31 directory required')
++    need(re.fullmatch(r'physical-kernel31-gleso-\d{8}T\d{6}Z',name),'Physical #31 directory required')
+     d=ROOT/name
+     need(d.resolve()==d and d.is_dir(),'Unexpected folder')
+     receipts={}
+@@ -28,7 +28,7 @@
+     flash=read('package/flash.log')
+     raw=read('package/recovery.img')
+     need(build['candidate_sha256']==report['candidate_sha256']==pre['image_sha256']==receipts['package/recovery.img']
+-         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31p'
++         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31o'
+          and pre['write_target']=='recovery' and pre['product']=='k79v1_64' and pre['unlocked']=='yes'
+          and not pre['is_userspace'] and 0<=pre['preflight_age_seconds']<=120 and
+          re.findall(rb"Writing '([^']+)'",flash)==[b'recovery'] and re.search(rb"Writing 'recovery'\s+OKAY",flash),
+@@ -89,7 +89,7 @@
+                additional_multi_floor=b['multi']-a['multi'] if increasing else None,
+                hwui_app_acceleration_verified=False,zero_copy=False,
+                mean_includes_first_initialization=True,scope='HWC3 present, not application rendering')
+-    return dict(device='CPH2205',variant='gpu-31p',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
++    return dict(device='CPH2205',variant='gpu-31o',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
+         recovery_sha256=build['candidate_sha256'],changed_dtbo_entries=[9],write_target='recovery',staged=stage,
+         ft3518_before_android=state[1],touch=touch,dispatch=dispatch,observation=observation,software_keymint=True,data_limit_mib=768,
+         samples=len(movies),movie_classification=dict(Counter(r['kind'] for r in movies)),
+--- a/vm_dynamic.c
++++ b/vm_dynamic.c
+@@ -60,9 +60,6 @@
+         return 0;
+     }
+     if (code!=br_info(BS_NODE,0) || !check("/vendor/lib64/hw/vulkan.mt6779.so","HMI")) return 17;
+-    unsigned (*query)(void)=(unsigned(*)(void))check("/vendor/lib64/zink_dri.so","br_zink_ahb_status_v1");
+-    if (!query || query()!=0u) return 19;
+-    puts("BRVM AHB no device status=0");
+     puts("BRVM vendor elf linkage ok hardware=0");
+     return 0;
+ }
+--- a/vm_dynamic.py
++++ b/vm_dynamic.py
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+ """Run the handset DLL selection and no-device fallback on ARM64 virt.
+ The system directory and the two read-only APEX extracts come from the
+-same system volume as the #31p manifest. This test does not emulate a GPU.
++same system volume as the #31o manifest. This test does not emulate a GPU.
+ """
+ from build_renderer import HERE as LOCAL,LAB,need,digest,pinned
+ import sys,json,os,re,shutil,subprocess as sp
+@@ -14,7 +14,7 @@
+ B=BASE/'rose-hwc'
+ ORIG=B/'a14'
+ K=BASE.parent/'kernel31-ft3518-01-link/out-copy/arch/arm64/boot/Image'
+-IMG='3e0a36c091709f592f7d3f6b47e441d46fe58500cf341e4c0a49eecf62c48627'
++IMG='236ae2ade43fbea915d0df5575379e6b38fcd563935c0cdefcfb68de6536d2c0'
+ R=P('apex/com.android.runtime')
+ BI=R/'lib64/bionic'
+ SYS=P('system/lib64')
+@@ -96,7 +96,6 @@
+     for row in log.splitlines():
+         if any(t in row for t in ('BRVM','CANNOT LINK','execve','linker:','WARNING','Failed to execute')):print(row[:510])
+     need(r.returncode==0 and 'BRVM exit=0' in log and ('BRVM absent usc detected' if omit else 'BRVM vendor elf linkage ok hardware=0') in log
+-         and (omit or 'BRVM AHB no device status=0' in log)
+          and 'BRVM rule path=/dev/pvr_sync mode=0660 uid=0 gid=1003' in log
+          and 'BRVM fallback=3 preserved=16' in log and 'Power down' in log and 'Kernel panic' not in log,
+          'VM Android linker')

@@ -1,0 +1,456 @@
+--- a/br_gles.c
++++ b/br_gles.c
+@@ -25,8 +25,7 @@
+ #define BR_PIXEL_BUDGET (24u*1024u*1024u)
+ struct br_band { int lo,hi; const uint8_t *packed; };
+ struct br_match {
+-    size_t offset;
+-    int x,y,w,h,sw,sh,format,blend,transform,visible;
++    int x,y,w,h,sw,sh,format,blend,transform;
+     float rgba[4],opacity;
+ };
+ struct br_history {
+@@ -236,53 +235,34 @@
+     else { d.sw=l->sw; d.sh=l->sh; }
+     return d;
+ }
+-static void br_region(struct br_band *changed,int y,int bottom) {
+-    if (y<changed->lo) changed->lo=y;
+-    if (bottom>changed->hi) changed->hi=bottom;
+-}
+ static struct br_band br_changes(struct br_history *prev,const struct br_target *t,
+                                   struct br_band *bands) {
+     const struct br_band full={0,t->height,NULL};
+-    struct br_match next[BR_LIMIT]={0};
+-    const int same_size=prev->count && prev->width==t->width && prev->height==t->height;
+-    struct br_band changed={t->height,0,NULL};
+     size_t size=0;
++    int same=prev->width==t->width && prev->height==t->height && prev->count==t->count;
+     for (unsigned i=0;i<t->count;++i) {
+         const struct br_layer *l=&t->layers[i];
+-        next[i]=br_stamp(l);
+-        next[i].visible=br_visible(t,l);
+-        if (!next[i].visible || l->format==BR_SOLID) continue;
+-        next[i].offset=size;
++        struct br_match now=br_stamp(l);
++        if (memcmp(&now,&prev->layout[i],sizeof(now))) same=0;
++        prev->layout[i]=now;
++        if (l->format==BR_SOLID || !br_visible(t,l)) continue;
+         size+=(size_t)l->sw*l->sh*(l->format==BR_565?2:4);
+     }
+-    if (!size || size>BR_PIXEL_BUDGET || !br_grow(&prev->pixels,&prev->capacity,size)) {
+-        prev->count=0;
+-        return full;
+-    }
+-    /* Both footprints can contribute damage when a layer moves. A
+-     * disappearing cursor, for example, must reveal its old background.
+-     * The source texture itself remains valid across a pure translation. */
+-    for (unsigned i=0;i<prev->count || i<t->count;++i) {
+-        const struct br_match *old=i<prev->count?prev->layout+i:NULL;
+-        const struct br_match *now=i<t->count?next+i:NULL;
+-        if (now && old && !memcmp(now,old,sizeof(*old))) continue;
+-        if (old && old->visible) br_region(&changed,old->y,old->y+old->h);
+-        if (now && now->visible) br_region(&changed,now->y,now->y+now->h);
+-    }
++    prev->count=0;
++    if (!size || size>BR_PIXEL_BUDGET || !br_grow(&prev->pixels,&prev->capacity,size))
++        return full; /* Leave bands unset for the original upload path. */
++    prev->width=t->width; prev->height=t->height; prev->count=t->count;
++    struct br_band changed={t->height,0,NULL};
++    size_t offset=0;
+     for (unsigned i=0;i<t->count;++i) {
+         const struct br_layer *l=&t->layers[i];
+-        if (l->format==BR_SOLID || !next[i].visible) continue;
++        if (l->format==BR_SOLID || !br_visible(t,l)) continue;
+         const size_t bpp=l->format==BR_565?2:4,row=(size_t)l->sw*bpp;
+         const uint8_t *src=(const uint8_t *)l->base+(size_t)l->sy*l->stride+l->sx*bpp;
+-        uint8_t *dst=prev->pixels+next[i].offset;
+-        const struct br_match *old=prev->layout+i;
++        uint8_t *dst=prev->pixels+offset;
++        offset+=row*l->sh;
+         int lo=0,hi=l->sh;
+-        /* Packed slots are traversed in increasing offset order. Only
+-         * compare against an old slot when earlier writes cannot overlap
+-         * it, the GLES texture still has the same shape and the previous
+-         * draw actually uploaded this slot. */
+-        if (same_size && i<prev->count && old->visible && old->format==l->format &&
+-            old->sw==l->sw && old->sh==l->sh && old->offset==next[i].offset) {
++        if (same) {
+             while (lo<hi && !memcmp(dst+lo*row,src+(size_t)lo*l->stride,row)) ++lo;
+             while (hi>lo && !memcmp(dst+(hi-1)*row,src+(size_t)(hi-1)*l->stride,row)) --hi;
+         }
+@@ -291,16 +271,15 @@
+         if (row==(size_t)l->stride) memcpy(dst+lo*row,src+lo*row,row*(hi-lo));
+         else for (int y=lo;y<hi;++y) memcpy(dst+y*row,src+(size_t)y*l->stride,row);
+         int exact=!l->transform && l->sw==l->w && l->sh==l->h;
+-        br_region(&changed,l->y+(exact?lo:0),l->y+(exact?hi:l->h));
+-    }
+-    prev->width=t->width;
+-    prev->height=t->height;
+-    prev->count=t->count;
+-    memcpy(prev->layout,next,sizeof(next));
++        int y0=l->y+(exact?lo:0), y1=l->y+(exact?hi:l->h);
++        if (y0<changed.lo) changed.lo=y0;
++        if (y1>changed.hi) changed.hi=y1;
++    }
+     if (changed.lo<0) changed.lo=0;
+     if (changed.hi>t->height) changed.hi=t->height;
+-    /* Retain a real draw on unchanged submissions. */
+-    return same_size && changed.lo<changed.hi ? changed : full;
++    /* Always do a real draw for the presentation counter. A transition,
++     * empty range or new geometry deliberately gets a full frame. */
++    return same && changed.lo<changed.hi ? changed : full;
+ }
+ static int br_upload(struct br_state *s,const struct br_layer *l,unsigned index,const struct br_band *band) {
+     if (l->format==BR_SOLID) {
+--- a/build_graphics_stats.py
++++ b/build_graphics_stats.py
+@@ -10,9 +10,9 @@
+ PRIVATE=LAB/'private'
+ G31='1c445335f25d20237f1699a6b2923f58911a1021b337ff77fe3e6d7d78cec2ff'
+ HWC='aa3a09149033f01ec2ba98f55c846a808f43c363aacd8f78b6287fbee91ee47e'
+-RENDER='3403f208860a5e82c1f589a743d53faeab80ae3303f78303590a66503b8213cd'
++RENDER='cd210a4893cca59a32e94358809c2efa59dc143f98b05923270a14b0e28ce69f'
+ F72='91daf8bce21355b6235339605c832a13defe1c88c2308ce156d25dc3f7c2d499'
+-NAME='br31o-graphics.erofs.img'
++NAME='br31n-graphics.erofs.img'
+ RC='etc/init/hwc3.rc'
+ SYNC='etc/ueventd.rc'
+ SYNC_PIN='1cc6acee95767c2fcc510e14fc5cd8740f09f171fa9ae4cf49546141532f5499'
+@@ -95,7 +95,7 @@
+                 with tar.open('xb') as fh:
+                     recipe.vm.write_tar(fh,wanted,lambda n:inputs.get(n,tree/n))
+                 sp.run(['mkfs.erofs','--tar=f','-b4096','-zlz4hc,9','-C4096','--preserve-mtime',
+-                    '-Ub3188ed8-d177-46cf-910b-e1c3b79d9145','-E^xattr-name-filter',image,tar],
++                    '-U9b15d661-33a5-4c9c-96f8-53d438b82436','-E^xattr-name-filter',image,tar],
+                     check=True,stdout=sp.DEVNULL,env=dict(os.environ,SOURCE_DATE_EPOCH='1702768060'))
+         sig=digest(image)
+         with recipe.mounted(image,sig) as tree:
+@@ -108,10 +108,10 @@
+             need(compare['verified'] and compare['hardlink_groups_preserved'],'metadata')
+         delta=sorted(k for k in inv if inv[k]!=wanted[k])
+         need(delta==sorted([primary,RC,'lib64','lib64/hw','etc']),'unrelated edits')
+-        ref=HERE.parent/'physical-ui-gpu-31n/graphics-02/verification.json'
+-        paired=json.loads(pinned(ref,'4f86b9922465661208828c517fbd2c2dddeb943c36d8cedf58d126ef279508e2').read_bytes())['inventory']
++        ref=HERE.parent/'physical-ui-gpu-31m/graphics-02/verification.json'
++        paired=json.loads(pinned(ref,'af280dc523a3d77e8237562d23f587a6f15de080e2bdf72b0ce1ce875b0a8709').read_bytes())['inventory']
+         need(wanted.keys()==paired.keys() and [n for n in paired if paired[n]!=wanted[n]]
+-             ==['lib64/libbr_gles.so'],'only GLES backend in N versus O')
++             ==['lib64/libbr_gles.so'],'only GLES backend in M versus N')
+         receipt=dict(image=NAME,image_sha256=sig,size=image.stat().st_size,control_sha256=G31,
+             control_image_sha256=control['image_sha256'],parent=old.BEFORE,idc_sha256=old.IDC,
+             primary=primary,composer_sha256=wanted[primary]['sha256'],renderer=RENDER,hwc=HWC,
+--- a/build_ui.py
++++ b/build_ui.py
+@@ -1,4 +1,4 @@
+-"""#31o. Add the PowerVR boot path and bounded HWC status to the original UI."""
++"""#31n. Add the PowerVR boot path and bounded HWC status to the original UI."""
+ import json,sys,re,subprocess
+ from pathlib import Path
+ from hashlib import sha256
+@@ -8,7 +8,7 @@
+ PRE=ROOT/'physical-ui-sim-31g'
+ OUT=HERE/'launcher-01'
+ GFX=HERE/'graphics-02'
+-GFX_PIN='236ae2ade43fbea915d0df5575379e6b38fcd563935c0cdefcfb68de6536d2c0'
++GFX_PIN='4f86b9922465661208828c517fbd2c2dddeb943c36d8cedf58d126ef279508e2'
+ PRE_PIN='52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa'
+ PRE_ELF='8d596b9071b8202de74a6fe6e78ecceb0753603fedf0d0b5dbd7d466860f3e6d'
+ FLAGS='4b38011d19860fd02e36b6d4a93dc8efcefabf05cda1662a449aece359d5f201'
+@@ -100,7 +100,7 @@
+     after=derive(source,volumes)
+     def report(control,files,raw):
+         d=observer.report_for(control,files,raw)
+-        return d|dict(scope='CPH2205 #31o. GLES damage tracking for moving layers in Android, manual GLES HWC preview.',
++        return d|dict(scope='CPH2205 #31n. GLES upload and readback timing in Android, manual GLES HWC preview.',
+             immediate_parent_sha256=PRE_PIN,immediate_parent_binary_sha256=PRE_ELF,
+             graphics_evidence_sha256=GFX_PIN,composer_sha256=meta['composer_sha256'],
+             rro_sha256=meta['rro_sha256'],graphics_changed_sources=CHANGED,
+--- a/profile31.py
++++ b/profile31.py
+@@ -1,4 +1,4 @@
+-"""#31o. Private, manual Android display with a verified PowerVR graphics backend."""
++"""#31n. Private, manual Android display with a verified PowerVR graphics backend."""
+ from pathlib import Path
+ from hashlib import sha256
+ from importlib.util import spec_from_file_location, module_from_spec
+@@ -9,8 +9,8 @@
+ CTRL = ROOT/'physical-ui-route-31c'
+ MANUAL = ROOT/'physical-ui-manual-31d'
+ LAUNCHER = HERE/'launcher-01'
+-COMPILE31 = '1767849808c535100450a1f6221f21197f4ec199f2463eca92d2d4c5a6558116'
+-ELF31 = 'af59ba45173c93dbb84854c3f6b79fea6efe036c57ebf213f494899f08030c75'
++COMPILE31 = 'fc390d9091e787d5feca9eabe587df345d67ce2800a0f66f50f6711401079c96'
++ELF31 = 'd70b464ab0f3a89f188713e1163aa243ab7393f8c3fec686aa71496974c628ac'
+ MODE = '53a072c69f1a59a486038d27331cc80147cd83115c11d44200979e7d769f63e9'
+ 
+ def _load(key,path,expected):
+@@ -26,23 +26,23 @@
+ ref = _load('display31g',ROOT/'physical-ui-sim-31g/profile31.py','8c3dacf3c2052de580bcf3e80ca5610f137d6e8a2047712d1afc828c02e0a03e')
+ need,read,pack,volumes=ref.need,ref.read,ref.pack,ref.volumes
+ mode=ref.mode
+-MANIFEST31='f361bc9e91cb324cfe569ea56fcdebf1c0dc7ba8808a1eaa4791b8e7b80e6598'
+-BUNDLE_SHA,BUNDLE_BYTES='e196ce0bee21199e1dc294f172ce547ef4b6a922ffbc37c038a5e26bb42b0197',3215294464
++MANIFEST31='ab7c5c954a18dade03cedd05c8b7779dae5f9bc88b0c4c76cc6bf39c998261c2'
++BUNDLE_SHA,BUNDLE_BYTES='1c9f008029a0a39fe49d30ce201f96f39d6c5443aed3f1f6aeb622854c59562e',3215294464
+ GFX=HERE/'graphics-02'
+ CHANGES={
+-    "scope": "CPH2205 #31o. GLES damage tracking for moving layers in Android, manual GLES HWC preview.",
+-    "elf_sha256": "af59ba45173c93dbb84854c3f6b79fea6efe036c57ebf213f494899f08030c75",
++    "scope": "CPH2205 #31n. GLES upload and readback timing in Android, manual GLES HWC preview.",
++    "elf_sha256": "d70b464ab0f3a89f188713e1163aa243ab7393f8c3fec686aa71496974c628ac",
+     "elf_bytes": 2305888,
+     "pinned_source_sha256": {
+         "handoff/bootstrap_assets.generated.h": "159795c16d125e5854d0b697813964aa9a824fee732ced520cf03037d7f8bb07",
+-        "volume_pins.h": "0d62e4c708951ff2476ec996adf7406695a122a95e0293033b6f89d5653c9265",
++        "volume_pins.h": "29dcaa637341352f9e6163b7337d25f58f59a29399076ebc1c4b6446d8c8ac7c",
+         "handoff/ram14/physical_ram14.c": "9369110cffd9eeaa0a85b00a1e1c332b960018d9bc15ff544bb403eccf444d9a",
+         "handoff/ram14/physical_main.h": "761b8995880483e1c6883ceacea573b9dd0c520ce7d916d9dcd551cdc7599799",
+         "handoff/ram14/observer.h": "424f5ebe09fa4fc66a1c66bae710c34cedc92c7eb353c1760282096acd312904",
+         "handoff/ram14/power_gpu.h": "dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426"
+     },
+-    "manifest_sha256": "f361bc9e91cb324cfe569ea56fcdebf1c0dc7ba8808a1eaa4791b8e7b80e6598",
+-    "provisional_bundle_sha256": "e196ce0bee21199e1dc294f172ce547ef4b6a922ffbc37c038a5e26bb42b0197",
++    "manifest_sha256": "ab7c5c954a18dade03cedd05c8b7779dae5f9bc88b0c4c76cc6bf39c998261c2",
++    "provisional_bundle_sha256": "1c9f008029a0a39fe49d30ce201f96f39d6c5443aed3f1f6aeb622854c59562e",
+     "provisional_bundle_bytes": 3215294464,
+     "display_report": {
+         "kernel_build": 31,
+@@ -55,7 +55,7 @@
+         "touch_protocol": "BRTCH/2",
+         "input_protocol": "BRINPUT/5"
+     },
+-    "graphics_evidence_sha256": "236ae2ade43fbea915d0df5575379e6b38fcd563935c0cdefcfb68de6536d2c0",
++    "graphics_evidence_sha256": "4f86b9922465661208828c517fbd2c2dddeb943c36d8cedf58d126ef279508e2",
+     "composer_sha256": "22468dd1fd2e37f7847832925904793c6f8099beb8995f6df9ef57b29ce9af3c",
+     "flags_sha256": "4b38011d19860fd02e36b6d4a93dc8efcefabf05cda1662a449aece359d5f201",
+     "input_report_source_sha256": "3eb93f30f97aa2ad0133a8d02d932e413ad6449058b5f1a711ea0f0ebb5e7474",
+@@ -109,7 +109,7 @@
+          and all(pack.sha(after[k])==v for k,v in CHANGES['pinned_source_sha256'].items()),
+          'Unexpected source delta')
+ def launcher(number,compile_sha,manifest_sha):
+-    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31o')
++    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31n')
+     folder, original, control_volumes = ref.launcher(31,ref.COMPILE31,ref.MANIFEST31)
+     compiled = json.loads(read(LAUNCHER/'compile.json',COMPILE31),object_pairs_hook=pack.unique_keys)
+     validate_meta(compiled,original)
+--- a/receive31.py
++++ b/receive31.py
+@@ -29,7 +29,7 @@
+ 
+ def _check_summary(summary, build, build_sha, compiled):
+     r.need(summary == dict(
+-        arm="gpu-31o", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
++        arm="gpu-31n", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
+         policy_sha256=compiled["policy_sha256"], build_sha256=build_sha,
+         compile_receipt_sha256=r.COMPILE31, volume_manifest_sha256=r.MANIFEST31,
+         manifest=(r.LAUNCHER/"manifest.json").relative_to(ROOT).as_posix()),
+@@ -168,7 +168,7 @@
+ 
+ 
+ def collect31(run: Path) -> int:
+-    """Receive only a validated gpu-31o run. Return code denotes telemetry, not Android UI success."""
++    """Receive only a validated gpu-31n run. Return code denotes telemetry, not Android UI success."""
+     run, preflight_sha, compiled, volumes, summary = _validated31(run)
+     source = run / "preflight.json"
+ 
+--- a/test_bands.c
++++ b/test_bands.c
+@@ -53,10 +53,10 @@
+     u[bytes-34]^=100; pair(&t,a,b,1,1);
+     u[10*pitch]^=101; u[13*pitch+2]^=75;
+     pair(&t,a,b,4,4);
+-    t.layers[1].rgba[2]=.3f; pair(&t,a,b,0,32);
+-    t.layers[1].y=-20; pair(&t,a,b,0,36);
++    t.layers[1].rgba[2]=.3f; pair(&t,a,b,height,height);
++    t.layers[1].y=-20; pair(&t,a,b,height,height);
+     t.layers[1]=t.layers[0]; t.layers[1].base=s; t.layers[1].blend=BR_COVERAGE;
+-    pair(&t,a,b,height,height);
++    pair(&t,a,b,2*height,height);
+     s[16*pitch+3]^=123; u[19*pitch]^=129;
+     pair(&t,a,b,2,4);
+     t.layers[0].opacity=0;
+@@ -72,46 +72,14 @@
+         p->w=width-1; p->h=height-2;
+         p->format=k%5==1?BR_565:(k%2?BR_RGBA:BR_RGBX);
+         p->blend=k%3; p->opacity=(float)(k%8+1)/8.f;
+-        pair(&t,a,b,-1,-1);
++        pair(&t,a,b,-1,height);
+         s[9*pitch+19]^=113;
+         pair(&t,a,b,1,-1);
+     }
+-    t.count=1; t.layers[0].y=-3; pair(&t,a,b,0,height);
++    t.count=1; t.layers[0].y=-3; pair(&t,a,b,height,height);
+     u[4*pitch+1]^=32; pair(&t,a,b,1,1);
+     t.layers[0].y=height+2; pair(&t,a,b,0,height);
+     t.layers[0].y=1; pair(&t,a,b,height,height);
+-    /* Add a small translucent pointer above a constant full-screen
+-     * buffer, walk it in two axes, fade, recolor and remove it. */
+-    t.count=1; t.layers[0].y=0;
+-    pair(&t,a,b,-1,height);
+-    uint8_t cursor[12*9*4];
+-    for (size_t k=0;k<sizeof(cursor);++k) cursor[k]=(uint8_t)(k*47);
+-    t.count=2;
+-    t.layers[1]=(struct br_layer){.base=cursor,.length=sizeof(cursor),.width=12,.height=9,
+-        .sw=12,.sh=9,.stride=48,.format=BR_RGBA,.blend=BR_COVERAGE,.opacity=1,
+-        .x=3,.y=5,.w=12,.h=9};
+-    pair(&t,a,b,9,9);
+-    for (int k=0;k<10;k++) {
+-        t.layers[1].x+=2;t.layers[1].y+=2;
+-        pair(&t,a,b,0,11);
+-    }
+-    t.layers[1].opacity=.4f; pair(&t,a,b,0,9);
+-    cursor[21]^=120; pair(&t,a,b,1,1);
+-    t.layers[1].x=-7; t.layers[1].y=-5;
+-    pair(&t,a,b,0,34);
+-    t.count=1; pair(&t,a,b,0,4);
+-    /* Resizing the first crop shifts packed offsets below it. The second
+-     * texture is the same shape but cannot reuse the overwritten bytes. */
+-    t.count=2;
+-    t.layers[1].x=1;t.layers[1].y=1;
+-    pair(&t,a,b,9,9);
+-    t.layers[0].sh-=3; pair(&t,a,b,height-3+9,height);
+-    t.layers[0].sh+=3; pair(&t,a,b,height+9,height);
+-    t.layers[0].base=s; t.layers[1].opacity=0;
+-    pair(&t,a,b,-1,-1);
+-    t.layers[1].opacity=1; pair(&t,a,b,9,9);
+-    t.layers[0].base=u; t.count=1;
+-    pair(&t,a,b,-1,-1);
+     if (width>500) {
+         t.count=3;t.layers[1]=t.layers[0];t.layers[2]=t.layers[0];
+         pair(&t,a,b,3*height,height); pair(&t,a,b,3*height,height);
+@@ -121,6 +89,6 @@
+ }
+ int main(void) {
+     exercise(49,53); exercise(1080,2400);
+-    printf("Reference 31l vs 31o: %zu frames, %zu exact pixels, stride padding intact\n",frames,pixels);
++    printf("Reference 31l vs 31n: %zu frames, %zu exact pixels, stride padding intact\n",frames,pixels);
+     br_test_end(); ref_end(); return 0;
+ }
+--- a/test_bands.py
++++ b/test_bands.py
+@@ -1,14 +1,12 @@
+ #!/usr/bin/env python3
+-"""Offline regression and moving-layer tests for physical-ui-gpu-31o. Uses llvmpipe on WSL."""
++"""Offline regression tests for physical-ui-gpu-31n. Uses llvmpipe on WSL."""
+ from pathlib import Path
+ import os, subprocess, tempfile, hashlib
+ here=Path(__file__).resolve().parent
+ ref=here.parent/'physical-ui-gpu-31l/br_gles.c'
+-prev=here.parent/'physical-ui-gpu-31n/br_gles.c'
+-if hashlib.sha256(prev.read_bytes()).hexdigest()!='93dbc5afab4df62e5b16c975c433e4ae46f110ce3b2cc93129add15176871fc1': raise ValueError(prev)
+ tools=Path('/opt/bloodrose/build/mt6779-pvr-31/rose-hwc')
+ libs=tools/'lib/usr/lib/x86_64-linux-gnu'
+-for path,pin in [(ref,'85d46964dfe19fe93151b68cbef7883ece985e487651010d444082c01630ac37'), (here/'br_gles.c','7c2804d6a953916686e7472cf3bfc827aca526229e179988d8e72dddb7b56021')]:
++for path,pin in [(ref,'85d46964dfe19fe93151b68cbef7883ece985e487651010d444082c01630ac37'), (here/'br_gles.c','93dbc5afab4df62e5b16c975c433e4ae46f110ce3b2cc93129add15176871fc1')]:
+     if hashlib.sha256(path.read_bytes()).hexdigest()!=pin: raise ValueError(path)
+ env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',GALLIUM_DRIVER='llvmpipe',
+          LP_NUM_THREADS='3', EGL_PLATFORM='surfaceless')
+@@ -21,10 +19,6 @@
+     link=['-l:libEGL.so.1','-L'+str(libs),'-Wl,-rpath,'+str(libs),'-l:libGLESv2.so.2','-lpthread']
+     run(*cc,'-o',root/'test','br_gles.c','test_backend.c',*link)
+     run(root/'test')
+-    run(*cc,'-Dbr_compose_v1=ref_compose','-Dbr_test_end=ref_end','-Dbr_test_cost=ref_cost',
+-        '-c',prev,'-o',root/'prev.o')
+-    run(*cc,'-o',root/'motion','br_gles.c','test_motion.c',root/'prev.o',*link)
+-    run(root/'motion')
+     for sanitize in (False,True):
+         flags=cc.copy()
+         if sanitize:
+--- a/test_motion.c
++++ /dev/null
+@@ -1,45 +0,0 @@
+-/* SPDX-License-Identifier: MIT
+- * Offline pixel and transfer accounting for a moving 40x40 translucent
+- * marker. Do not interpret as a timing or FPS benchmark. */
+-#include "br_bounds.h"
+-#include <stdio.h>
+-#include <stdlib.h>
+-#include <string.h>
+-void br_test_end(void);
+-void ref_end(void);
+-int ref_compose(const struct br_target *);
+-void br_test_cost(size_t *,size_t *);
+-void ref_cost(size_t *,size_t *);
+-#define CHECK(e) do { if (!(e)) { fprintf(stderr,"bad line %d\n",__LINE__); return 1; } } while (0)
+-int main(void) {
+-    const int w=1080,h=2400,side=40,pitch=w*4+32;
+-    const size_t size=(size_t)pitch*h;
+-    uint8_t *src=malloc(size),*n=malloc(size),*o=malloc(size);
+-    CHECK(src&&n&&o);
+-    for (size_t i=0;i<size;i++) src[i]=(uint8_t)(i*37+(i>>4));
+-    uint8_t cursor[40*40*4];
+-    for (size_t i=0;i<sizeof(cursor);i++) cursor[i]=((i&3)==3)?128:255;
+-    struct br_target t={.abi=BR_ABI,.count=2,.stride=pitch,.length=size,.width=w,.height=h,
+-        .layers={{.base=src,.length=size,.width=w,.height=h,.stride=pitch,
+-           .sx=0,.sy=0,.sw=w,.sh=h,.w=w,.h=h,.blend=BR_REPLACE,.format=BR_RGBX,.opacity=1},
+-        {.base=cursor,.length=sizeof(cursor),.width=side,.height=side,.stride=side*4,
+-           .sw=side,.sh=side,.w=side,.h=side,.blend=BR_COVERAGE,.format=BR_RGBA,.opacity=1}}};
+-    size_t nr=0,nw=0,orr=0,ow=0;
+-    for (int i=0;i<=24;i++) {
+-        t.layers[1].x=100+i*27; t.layers[1].y=500+i*12;
+-        memset(n,0xbc,size);memset(o,0xbc,size);
+-        t.base=n; CHECK(!ref_compose(&t));
+-        t.base=o; CHECK(!br_compose_v1(&t));
+-        CHECK(!memcmp(n,o,size));
+-        size_t n0,n1,o0,o1;
+-        ref_cost(&n0,&n1);br_test_cost(&o0,&o1);
+-        if (!i) {nr=n1;nw=n0;orr=o1;ow=o0;continue;}
+-        CHECK(n0-nw==(size_t)(h+side)*i && n1-nr==(size_t)h*i);
+-        CHECK(o0==ow && o1-orr==(size_t)(side+12)*i);
+-        if (i==24) {
+-            printf("24 moves, %zu exact pixels, input bytes %zu -> %zu, readback bytes %zu -> %zu\n",
+-                    (size_t)i*w*h,(size_t)i*4*(w*h+side*side),o0-ow,(n1-nr)*w*4,(o1-orr)*w*4);
+-        }
+-    }
+-    br_test_end();ref_end();free(n);free(o);free(src);return 0;
+-}
+--- a/verify_run31.py
++++ b/verify_run31.py
+@@ -9,7 +9,7 @@
+ from profile31 import need, ROOT, pack
+ 
+ def verify(name):
+-    need(re.fullmatch(r'physical-kernel31-gleso-\d{8}T\d{6}Z',name),'Physical #31 directory required')
++    need(re.fullmatch(r'physical-kernel31-glesn-\d{8}T\d{6}Z',name),'Physical #31 directory required')
+     d=ROOT/name
+     need(d.resolve()==d and d.is_dir(),'Unexpected folder')
+     receipts={}
+@@ -28,7 +28,7 @@
+     flash=read('package/flash.log')
+     raw=read('package/recovery.img')
+     need(build['candidate_sha256']==report['candidate_sha256']==pre['image_sha256']==receipts['package/recovery.img']
+-         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31o'
++         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31n'
+          and pre['write_target']=='recovery' and pre['product']=='k79v1_64' and pre['unlocked']=='yes'
+          and not pre['is_userspace'] and 0<=pre['preflight_age_seconds']<=120 and
+          re.findall(rb"Writing '([^']+)'",flash)==[b'recovery'] and re.search(rb"Writing 'recovery'\s+OKAY",flash),
+@@ -89,7 +89,7 @@
+                additional_multi_floor=b['multi']-a['multi'] if increasing else None,
+                hwui_app_acceleration_verified=False,zero_copy=False,
+                mean_includes_first_initialization=True,scope='HWC3 present, not application rendering')
+-    return dict(device='CPH2205',variant='gpu-31o',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
++    return dict(device='CPH2205',variant='gpu-31n',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
+         recovery_sha256=build['candidate_sha256'],changed_dtbo_entries=[9],write_target='recovery',staged=stage,
+         ft3518_before_android=state[1],touch=touch,dispatch=dispatch,observation=observation,software_keymint=True,data_limit_mib=768,
+         samples=len(movies),movie_classification=dict(Counter(r['kind'] for r in movies)),
+--- a/vm_dynamic.py
++++ b/vm_dynamic.py
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+ """Run the handset DLL selection and no-device fallback on ARM64 virt.
+ The system directory and the two read-only APEX extracts come from the
+-same system volume as the #31o manifest. This test does not emulate a GPU.
++same system volume as the #31n manifest. This test does not emulate a GPU.
+ """
+ from build_renderer import HERE as LOCAL,LAB,need,digest,pinned
+ import sys,json,os,re,shutil,subprocess as sp
+@@ -14,7 +14,7 @@
+ B=BASE/'rose-hwc'
+ ORIG=B/'a14'
+ K=BASE.parent/'kernel31-ft3518-01-link/out-copy/arch/arm64/boot/Image'
+-IMG='236ae2ade43fbea915d0df5575379e6b38fcd563935c0cdefcfb68de6536d2c0'
++IMG='4f86b9922465661208828c517fbd2c2dddeb943c36d8cedf58d126ef279508e2'
+ R=P('apex/com.android.runtime')
+ BI=R/'lib64/bionic'
+ SYS=P('system/lib64')

@@ -1,6 +1,6 @@
 # Trabajo pendiente de BloodRose
 
-El objetivo es un port de Motorola Android 14 para el OPPO Reno5 Lite CPH2205 que permita usar el teléfono y conservar el arranque normal de ColorOS. El [informe de diciembre](phone-2026-12-21.md) documenta los resultados en el panel. El último perfil de Android probado es #31g.
+El objetivo es un port de Motorola Android 14 para el OPPO Reno5 Lite CPH2205 que permita usar el teléfono y conservar el arranque normal de ColorOS. El [informe de diciembre](phone-2026-12-21.md) documenta los resultados en el panel. El último perfil de Android probado es [#31q](laboratorio/GPU-kernel31/GLES-31i.md).
 
 ## Confirmado en el dispositivo
 
@@ -8,11 +8,13 @@ El objetivo es un port de Motorola Android 14 para el OPPO Reno5 Lite CPH2205 qu
 - Bienvenida de Motorola con la paleta de BloodRose, entrada táctil repetida y desplazamiento de la lista de idiomas.
 - Lectura del título, instrucciones e ilustración en el paso de la SIM y avance a la pantalla siguiente.
 - [Identificación física de la GPU PowerVR](powervr-2026-12-21.md) y retorno de los dominios de alimentación a su estado inicial.
+- Inicio del firmware, registro DRM y controles físicos de Vulkan, Mesa y EGL. Cuatro mediciones con actividad y capa visibles acreditan composición de la interfaz por la PowerVR.
+- Las filas conservadas dieron una imagen limpia en la última prueba. Los indicadores de búfer externo de ColorOS presentan [una discrepancia](laboratorio/GPU-kernel31/AHB-31.md).
 
 ## Próximas comprobaciones
 
-1. Validar en un entorno aislado las tablas de tamaño variable del controlador. El borrador está pendiente de compilación. Confirmar el registro del nodo de renderizado y el inicio del firmware antes de evaluar los controladores gráficos de Android.
-2. Verificar un dibujo Vulkan fuera de pantalla en la GPU y comparar todos los píxeles. Conservar el camino por software como referencia.
+1. Medir el trabajo de CPU antes y después del dibujo. El [experimento #31r](../diagnostics/bringup-2026-12-24/experimental/) sólo contiene una parte de la lógica que usa las regiones modificadas. Faltan integración, compilación, comparación de píxeles y validación en el panel.
+2. Comprobar la compatibilidad de intercambio de búferes con una imagen sintética, la sincronización y el renderizador de HWUI dentro del proceso de la aplicación. Mantener una ruta de reserva comprobada.
 3. Capturar el estado del asistente al salir de navegación, comprobar la ventana enfocada y el lanzamiento de HOME. Corregir el contraste de navegación y correo. La causa de la pantalla negra permanece abierta.
 4. Medir la cadencia desde el primer fotograma y la latencia de entrada. Investigar las lecturas fallidas del FT3518 y verificar la estabilidad durante sesiones largas.
 5. Validar almacenamiento, microSD, recursos de MT6360 y control de alimentación con evidencia de la placa. La sesión actual usa datos temporales.

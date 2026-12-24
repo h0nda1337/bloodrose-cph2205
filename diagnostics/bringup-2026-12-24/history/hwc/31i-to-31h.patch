@@ -1,0 +1,860 @@
+--- /dev/null
++++ b/GuestGles.h
+@@ -0,0 +1,111 @@
++// SPDX-License-Identifier: Apache-2.0
++// Included in the anonymous namespace after GetBufferSpec().
++// One lock per mapper buffer, retained until GLES readback is complete.
++// Neither pointers nor buffer contents are logged or exported.
++static br_compose_fn BrLoadComposer() {
++    if (access("/dev/dri/renderD128", R_OK | W_OK) != 0) return nullptr;
++    void* lib = dlopen("/vendor/lib64/libbr_gles.so", RTLD_LOCAL | RTLD_NOW);
++    if (!lib) {
++        ALOGW("BRGLES vendor backend unavailable");
++        return nullptr;
++    }
++    return reinterpret_cast<br_compose_fn>(dlsym(lib, "br_compose_v1"));
++}
++
++static size_t BrPlaneSize(GrallocBuffer& b) {
++    auto planes = b.GetPlaneLayouts();
++    if (!planes || planes->size() != 1) return 0;
++    const auto& p = planes->front();
++    if (p.offsetInBytes != 0 || p.totalSizeInBytes <= 0 || p.totalSizeInBytes > (128LL << 20)) return 0;
++    return static_cast<size_t>(p.totalSizeInBytes);
++}
++
++static bool BrTryLayers(Gralloc& gralloc, const std::vector<Layer*>& layers,
++                        GrallocBuffer& destination, uint8_t* base,
++                        uint32_t width, uint32_t height, uint32_t pitch) {
++    if (width != 1080 || height != 2400 || pitch < width*4 || pitch>BR_DIM*8 ||
++        !base || layers.empty() || layers.size()>BR_LIMIT) return false;
++    for (Layer* layer : layers) {
++        if (!layer) return false;
++        auto type = layer->getCompositionType();
++        if (type != Composition::SOLID_COLOR && type != Composition::DEVICE) return false;
++    }
++    static const auto compose = BrLoadComposer();
++    if (!compose) return false;
++    const auto fmt = destination.GetDrmFormat();
++    if (!fmt || (*fmt != DRM_FORMAT_ABGR8888 && *fmt != DRM_FORMAT_XBGR8888)) return false;
++    br_target out{};
++    out.abi = BR_ABI;
++    out.width = static_cast<int32_t>(width);
++    out.height = static_cast<int32_t>(height);
++    out.stride = static_cast<int32_t>(pitch);
++    out.base = base;
++    out.length = BrPlaneSize(destination);
++    if (!out.length) return false;
++    std::optional<GrallocBuffer> inputs[BR_LIMIT];
++    std::optional<GrallocBufferView> locks[BR_LIMIT];
++    bool texture = false;
++    for (Layer* layer : layers) {
++        const auto frame = layer->getDisplayFrame();
++        if (frame.right <= frame.left || frame.bottom <= frame.top ||
++            frame.left < -BR_DIM || frame.top < -BR_DIM ||
++            frame.right > BR_DIM || frame.bottom > BR_DIM) return false;
++        const auto index = out.count++;
++        auto& plane = out.layers[index];
++        plane.x = frame.left;
++        plane.y = frame.top;
++        plane.w = frame.right - frame.left;
++        plane.h = frame.bottom - frame.top;
++        plane.opacity = layer->getPlaneAlpha();
++        switch (layer->getBlendMode()) {
++            case common::BlendMode::NONE: plane.blend=BR_REPLACE; break;
++            case common::BlendMode::PREMULTIPLIED: plane.blend=BR_PREMULT; break;
++            case common::BlendMode::COVERAGE: plane.blend=BR_COVERAGE; break;
++            default: return false;
++        }
++        if (layer->getCompositionType() == Composition::SOLID_COLOR) {
++            auto color = layer->getColor();
++            plane.format = BR_SOLID;
++            plane.rgba[0] = color.r; plane.rgba[1] = color.g;
++            plane.rgba[2] = color.b; plane.rgba[3] = color.a;
++            continue;
++        }
++        auto crop = layer->getSourceCropInt();
++        if (crop.left<0 || crop.top<0 || crop.right<=crop.left || crop.bottom<=crop.top ||
++            crop.right>BR_DIM || crop.bottom>BR_DIM) return false;
++        auto handle = layer->waitAndGetBuffer();
++        if (!handle) return false;
++        auto& b=inputs[index];
++        auto& v=locks[index];
++        b=gralloc.Import(handle);
++        if (!b || !b->BrReadable()) return false;
++        plane.length = BrPlaneSize(*b);
++        if (!plane.length) return false;
++        v=b->Lock();
++        if (!v) return false;
++        auto spec=GetBufferSpec(*b,*v,crop);
++        if (!spec) return false;
++        switch (spec->drmFormat) {
++            case DRM_FORMAT_ABGR8888: plane.format=BR_RGBA; break;
++            case DRM_FORMAT_XBGR8888: plane.format=BR_RGBX; break;
++            case DRM_FORMAT_RGB565: plane.format=BR_565; break;
++            default: return false;
++        }
++        plane.base=spec->buffer;
++        plane.width=spec->width;
++        plane.height=spec->height;
++        plane.stride=spec->strideBytes;
++        plane.sx=spec->cropX; plane.sy=spec->cropY;
++        plane.sw=spec->cropWidth; plane.sh=spec->cropHeight;
++        plane.transform=static_cast<int32_t>(layer->getTransform());
++        texture=true;
++    }
++    if (!texture) return false;
++    const int rc=compose(&out);
++    static std::atomic<unsigned> successes{0},failures{0};
++    auto& count=rc?failures:successes;
++    const unsigned n=count.fetch_add(1,std::memory_order_relaxed)+1;
++    if (n<=3 || (n&(n-1))==0)
++        ALOGI("BRGLES result=%d n=%u planes=%u",rc,n,out.count);
++    return rc==BR_DONE;
++}
+--- a/GuestGlesStats.h
++++ b/GuestGlesStats.h
+@@ -22,28 +22,8 @@
+     return static_cast<size_t>(p.totalSizeInBytes);
+ }
+ 
+-// The existing 720x1612 movie goes straight to the tested vectorized
+-// path. Never request a system boot property from a vendor HAL. This
+-// conservative check only selects a fallback and never modifies pixels.
+-static bool BrPossibleMovie(const br_target& frame) {
+-    if (!br_validate(&frame)) return false;
+-    for (unsigned i=0;i<frame.count;++i) {
+-        const auto& p=frame.layers[i];
+-        if ((p.format!=BR_RGBA && p.format!=BR_RGBX) || p.transform) continue;
+-        if (p.sw==720 && p.sh==1612) return true;
+-        if (p.sw!=1080 || p.sh!=2400) continue;
+-        const auto* first=static_cast<const uint8_t*>(p.base)+p.sy*p.stride+4*p.sx;
+-        bool outsideBlack=true;
+-        for (int y : {240,580,1040,1560,1860,2160}) {
+-            const auto* row=first+y*p.stride;
+-            for (int x : {45,120,960,1035}) {
+-                const auto* pix=row+4*x;
+-                if (pix[0] || pix[1] || pix[2]) outsideBlack=false;
+-            }
+-        }
+-        if (outsideBlack) return true;
+-    }
+-    return false;
++static bool BrAndroidReady() {
++    return ::android::base::GetProperty("sys.boot_completed","")=="1";
+ }
+ static uint64_t BrNanos() {
+     timespec ts{};
+@@ -154,6 +134,5 @@
+         texture=true;
+     }
+     if (!texture) return 29;
+-    if (BrPossibleMovie(out)) return -1;
+     return compose.fn(&out);
+ }
+--- /dev/null
++++ b/build_graphics.py
+@@ -0,0 +1,114 @@
++#!/usr/bin/env python3
++"""Build a local, read-only vendor overlay derived from the 31g inventory."""
++from build_renderer import HERE,LAB,need,digest,pinned
++from pathlib import Path as P
++import os,sys,json,subprocess as sp,importlib.util as iu
++from tempfile import TemporaryDirectory
++
++OLD=HERE.parent/'physical-ui-sim-31g'
++OUT=HERE/'graphics-01'
++PRIVATE=LAB/'private'
++G31='1c445335f25d20237f1699a6b2923f58911a1021b337ff77fe3e6d7d78cec2ff'
++HWC='2187755cd94ff70f0919faa0a5d38bbbc6028330c384d1741445e7eb765a6ab2'
++RENDER='e9d42caf2dd416d0e3165fa5b0575638c0a226fbded6382101a2a7b5afdc10c1'
++F72='91daf8bce21355b6235339605c832a13defe1c88c2308ce156d25dc3f7c2d499'
++NAME='br31h-graphics.erofs.img'
++RC='etc/init/hwc3.rc'
++def prepare():
++    source=pinned(OLD/'build_graphics.py','6c6527c98d5d58ac2c1e44ecaeed7aa133ea5322166492c362c50cef739319d6')
++    spec=iu.spec_from_file_location('old_overlay',source)
++    old=iu.module_from_spec(spec)
++    spec.loader.exec_module(old)
++    base=json.loads(pinned(OLD/'graphics-01/verification.json',G31).read_bytes())
++    pin=json.loads(pinned(old.PARENT/'verification.json',old.BEFORE).read_bytes())
++    inv=old.prepare(pin['inventory'])
++    image=pinned(OLD/'graphics-01'/base['image'],base['image_sha256'])
++    primary=old.recipe.COMPOSER
++    need(base['verified'] and base['idc_sha256']==old.IDC and
++        inv[primary]['sha256']==base['composer_sha256'] and pin['offline_required'] and
++        not pin['accounts_allowed'],'control')
++    return old,base,inv,image,primary
++def runtime():
++    manifest=json.loads(pinned(PRIVATE/'runtime-vk31-02/manifest.json',F72).read_bytes())
++    out={}
++    for name,meta in manifest['files'].items():
++        if not name.startswith('/vendor/lib64/'): continue
++        need('..' not in P(name).parts and name.endswith('.so'),'vendor ELF')
++        rel=name.removeprefix('/vendor/')
++        src=next(p for q in ('02','01') if (p:=PRIVATE/('runtime-vk31-'+q)/'files'/name[1:]).is_file())
++        need(src.stat().st_size==meta['size'],'F.72 size')
++        out[rel]=pinned(src,meta['sha256'])
++    need(len(out)==22 and 'lib64/hw/vulkan.mt6779.so' in out,'F.72 runtime')
++    return out
++def artifacts(folder,pin):
++    w=HERE/folder
++    items=json.loads(pinned(w/'build.json',pin).read_bytes())
++    for k,v in items['inputs' if 'inputs' in items else 'source'].items(): pinned(HERE/k,v)
++    return {k:pinned(w/k,v) for k,v in items['files'].items()}
++def derive(tree,invent,root,primary):
++    private=runtime()
++    renderer={'lib64/'+k:v for k,v in artifacts('renderer-01',RENDER).items()}
++    add=private|renderer
++    need(len(add)==27 and not (add.keys()&invent.keys()),'library name collision')
++    text=(tree/RC).read_text()
++    anchor='    group graphics drmrpc\n'
++    need(text.count(anchor)==1 and '    user system\n' in text and 'setenv' not in text,'HWC service')
++    params=''.join('    setenv '+s+'\n' for s in ('LIBGL_DRIVERS_PATH /vendor/lib64',
++             'MESA_LOADER_DRIVER_OVERRIDE zink','GALLIUM_THREAD 0'))
++    modified=root/'hwc3.rc'
++    modified.write_text(text.replace(anchor,anchor+params))
++    replacement={RC:modified,primary:artifacts('composer-01',HWC)[P(primary).name]}
++    new=invent.copy()
++    for name,path in (add|replacement).items():
++        template=(name if name in replacement else 'lib64/hw/vulkan.pastel.so'
++                  if name.startswith('lib64/hw/') else 'lib64/android.hardware.audio.common-util.so')
++        m=invent[template]
++        need(m['nlink']==1 and m['type']=='regular' and not m['capability_present'],'template')
++        new[name]=m|dict(size=path.stat().st_size,sha256=digest(path))
++        if name in add:
++            parent=P(name).parent.as_posix()
++            new[parent]=new[parent]|dict(size=new[parent]['size']+12+len(P(name).name))
++    return new,add|replacement
++def main():
++    old,control,inv,src,primary=prepare()
++    recipe=old.recipe
++    recipe.check_namespace()
++    with TemporaryDirectory(dir=HERE) as tmp:
++        temp=P(tmp)
++        stage=temp/'built';stage.mkdir()
++        image=(OUT if OUT.exists() else stage)/NAME
++        with recipe.mounted(src,control['image_sha256']) as tree:
++            before=recipe.vm.inventory(tree)
++            need(before['entries']==inv,'original inventory')
++            wanted,inputs=derive(tree,inv,temp,primary)
++            if not OUT.exists():
++                tar=temp/'vendor.tar'
++                with tar.open('xb') as fh:
++                    recipe.vm.write_tar(fh,wanted,lambda n:inputs.get(n,tree/n))
++                sp.run(['mkfs.erofs','--tar=f','-b4096','-zlz4hc,9','-C4096','--preserve-mtime',
++                    '-U090431bf-8006-46ea-9b43-8b956fd56dbc','-E^xattr-name-filter',image,tar],
++                    check=True,stdout=sp.DEVNULL,env=dict(os.environ,SOURCE_DATE_EPOCH='1702768060'))
++        sig=digest(image)
++        with recipe.mounted(image,sig) as tree:
++            after=recipe.vm.inventory(tree)
++            actual=after['entries']
++            need(actual.keys()==wanted.keys(),'filenames')
++            for k,v in wanted.items():
++                need(actual[k]==v,('changed metadata or file',k,{n:(v[n],actual[k].get(n)) for n in v if actual[k].get(n)!=v[n]}))
++            compare=recipe.vm.compare(before|dict(entries=wanted),after)
++            need(compare['verified'] and compare['hardlink_groups_preserved'],'metadata')
++        delta=sorted(k for k in inv if inv[k]!=wanted[k])
++        need(delta==sorted([primary,RC,'lib64','lib64/hw']),'unrelated edits')
++        receipt=dict(image=NAME,image_sha256=sig,size=image.stat().st_size,control_sha256=G31,
++            control_image_sha256=control['image_sha256'],parent=old.BEFORE,idc_sha256=old.IDC,
++            primary=primary,composer_sha256=wanted[primary]['sha256'],renderer=RENDER,hwc=HWC,
++            f72=F72,rro_sha256=control['rro_sha256'],changed=delta,additions=sorted(wanted.keys()-inv.keys()),
++            local_only=True,physical_execution=False,verified=True,inventory=wanted)
++        if OUT.exists():
++            need(json.loads((OUT/'verification.json').read_bytes())==receipt,'receipt')
++        else:
++            (stage/'verification.json').write_text(json.dumps(receipt,indent=2)+'\n')
++            stage.rename(OUT)
++        print('vendor',sig,receipt['size'],len(wanted),'receipt',digest(OUT/'verification.json'))
++if __name__=='__main__':
++    main()
+--- a/build_graphics_stats.py
++++ b/build_graphics_stats.py
+@@ -9,10 +9,10 @@
+ OUT=HERE/'graphics-02'
+ PRIVATE=LAB/'private'
+ G31='1c445335f25d20237f1699a6b2923f58911a1021b337ff77fe3e6d7d78cec2ff'
+-HWC='1dc516618394b6ad5795e4012db6ebdcc4c10387b6892a4194692f9942639923'
++HWC='17121df107759870b2b11dc8792b4dc013190ba8d6b0b52fc594a84e4c4dee98'
+ RENDER='e9d42caf2dd416d0e3165fa5b0575638c0a226fbded6382101a2a7b5afdc10c1'
+ F72='91daf8bce21355b6235339605c832a13defe1c88c2308ce156d25dc3f7c2d499'
+-NAME='br31i-graphics.erofs.img'
++NAME='br31h-graphics.erofs.img'
+ RC='etc/init/hwc3.rc'
+ def prepare():
+     source=pinned(OLD/'build_graphics.py','6c6527c98d5d58ac2c1e44ecaeed7aa133ea5322166492c362c50cef739319d6')
+@@ -86,7 +86,7 @@
+                 with tar.open('xb') as fh:
+                     recipe.vm.write_tar(fh,wanted,lambda n:inputs.get(n,tree/n))
+                 sp.run(['mkfs.erofs','--tar=f','-b4096','-zlz4hc,9','-C4096','--preserve-mtime',
+-                    '-Uffaeb22d-976a-458c-8982-5a0482758567','-E^xattr-name-filter',image,tar],
++                    '-Uecf7c20c-4464-4c23-989a-d574dd07a17c','-E^xattr-name-filter',image,tar],
+                     check=True,stdout=sp.DEVNULL,env=dict(os.environ,SOURCE_DATE_EPOCH='1702768060'))
+         sig=digest(image)
+         with recipe.mounted(image,sig) as tree:
+--- /dev/null
++++ b/build_hwc.py
+@@ -0,0 +1,102 @@
++#!/usr/bin/env python3
++"""Offline derivative of the verified 31g HWC build. No vendor files are modified."""
++from pathlib import Path
++import os,sys,hashlib,shutil,json,subprocess as sp
++from tempfile import TemporaryDirectory
++from concurrent.futures import ThreadPoolExecutor
++from build_renderer import HERE,need,digest as sha,pinned
++
++OLD=HERE.parent/'ranchu-ui-opacity-02'
++pinned(OLD/'build_physical.py','a9b9901646bf73650f44c7d6c5606bdcb013c1f0588d9bb39c3f65aef6cb3d50')
++sys.path.insert(0,str(OLD))
++import build_physical as p
++SOURCE=p.SOURCE
++OUT=HERE/'composer-01'
++def insert(path,needle,new):
++    old=path.read_text()
++    need(old.count(needle)==1,'anchor '+needle)
++    path.write_text(old.replace(needle,new))
++def derive(src):
++    p.prev.render_c(src)
++    p.prev.correction(src)
++    p.prev.enable_vector(src)
++    for k in ['Fill.h','GuestFrameComposer.cpp']:
++        shutil.copyfile(p.OUT/k,src/k)
++    guest=pinned(src/'GuestFrameComposer.cpp','0208604a58af7eb874fddad8d075574e0245922faae1d10e7539b8d43014c3cd')
++    for k in ['GuestGles.h','br_layers.h']:
++        shutil.copyfile(HERE/k,src/k)
++    insert(guest,'#include "BloodRoseTrace.h"','''#include "BloodRoseTrace.h"
++#include <dlfcn.h>
++#include <unistd.h>
++#include "br_layers.h"''')
++    insert(guest,'}  // namespace\n\nHWC3::Error GuestFrameComposer::init()', '''#include "GuestGles.h"
++}  // namespace
++
++HWC3::Error GuestFrameComposer::init()''')
++    anchor='  } else {\n    const auto* baseLayer = layers.front();'
++    insert(guest,anchor,'''  } else if (!BrTryLayers(*mGralloc, layers, *compositionResultBufferOpt,
++                          compositionResultBufferData, compositionResultBufferWidth,
++                          compositionResultBufferHeight, compositionResultBufferStride)) {
++    const auto* baseLayer = layers.front();''')
++    insert(src/'Gralloc.h','  std::optional<uint32_t> GetWidth();',
++            '  bool BrReadable();\n  std::optional<uint32_t> GetWidth();')
++    insert(src/'Gralloc.cpp','std::optional<uint32_t> GrallocBuffer::GetWidth() {','''bool GrallocBuffer::BrReadable() {
++  if (!gralloc_ || !buffer_) return false;
++  hidl_vec<uint8_t> encoded;
++  uint64_t usage = 0;
++  if (gralloc_->GetMetadata(buffer_, ::android::gralloc4::MetadataType_Usage, &encoded) != Error::NONE ||
++      ::android::gralloc4::decodeUsage(encoded, &usage) != 0) return false;
++  return !(usage & static_cast<uint64_t>(BufferUsage::PROTECTED));
++}
++
++std::optional<uint32_t> GrallocBuffer::GetWidth() {''')
++def build():
++    need(os.geteuid()!=0 and not OUT.exists(),'unprivileged fresh output')
++    recipe,_=p.vm.inputs()
++    pins,_,tests=p.lineage()
++    original=pinned(p.OUT/'build.json','f7b20d0b8b5676c0c483a6c06c2c8e940b2420812c13714bee420cbc3eff834d')
++    meta=json.loads(original.read_bytes())
++    control=pinned(p.OUT/meta['binary'],meta['trial_binary_sha256'])
++    with TemporaryDirectory(prefix='br-guest-gpu-') as temp:
++        root=Path(temp)
++        src=root/'hwc3'
++        derive(src)
++        need(all(sha(src/k)==h for k,h in pins.items()),'retirement or movie drift')
++        host=p.prev.test(src,root,True)
++        def compile_unit(item):
++            cmd=[k.replace(str(SOURCE),str(src)) for k in item['command']]
++            before=cmd[cmd.index('-o')+1]
++            need(sha(Path(before))==item['sha256'],'original object')
++            obj=root/item['object']
++            cmd[cmd.index('-o')+1]=str(obj)
++            cmd.insert(1,'-fdebug-prefix-map='+temp+'=/bloodrose/ui-gles')
++            out=sp.run(cmd,cwd=root,stdout=sp.PIPE,stderr=sp.STDOUT)
++            if out.returncode: raise ValueError(item['object']+'\n'+out.stdout.decode()[-1400:])
++            return before,str(obj)
++        with ThreadPoolExecutor(max_workers=3) as pool:
++            objects=list(pool.map(compile_unit,sorted(recipe['recompiled'],key=lambda i:i['object'] not in ('GuestFrameComposer.o','Gralloc.o'))))
++        link=list(recipe['command'])
++        for old,new in objects: link[link.index(old)]=new
++        binary=root/control.name
++        link[link.index('-o')+1]=str(binary)
++        sp.run(link,cwd=root,check=True)
++        before,after=p.vm.abi(control),p.vm.abi(binary)
++        new=sorted(set(after[1])-set(before[1]))
++        print('New imports',new,flush=True)
++        need(sha(binary)!=sha(control) and before[0]==after[0] and
++            all('decodeUsage' in n or n.split('@')[0] in ['access','__errno','__memset_chk'] for n in new)
++            and b'libbr_gles.so\0' in binary.read_bytes(),'unexpected ABI')
++        with TemporaryDirectory(dir=HERE) as tempout:
++            d=Path(tempout)/'result';d.mkdir()
++            changed=['GuestFrameComposer.cpp','GuestGles.h','Gralloc.h','Gralloc.cpp','br_layers.h']
++            for f in changed: shutil.copyfile(src/f,d/f)
++            shutil.copyfile(binary,d/binary.name)
++            info=dict(parent=sha(original),inputs={k:sha(HERE/k) for k in
++                ['build_hwc.py','GuestGles.h','br_layers.h']},sources={k:sha(d/k) for k in changed},
++                retained=pins,files={binary.name:sha(binary)},recipe=p.vm.RECIPE,abi=after[0],
++                additional_imports=new,movie_test=host)
++            (d/'build.json').write_text(json.dumps(info,indent=2)+'\n')
++            d.rename(OUT)
++    print('HWC',sha(OUT/'build.json'),info['files'])
++if __name__=='__main__':
++    build()
+--- a/build_hwc_stats.py
++++ b/build_hwc_stats.py
+@@ -23,18 +23,18 @@
+     for k in ['Fill.h','GuestFrameComposer.cpp']:
+         shutil.copyfile(p.OUT/k,src/k)
+     guest=pinned(src/'GuestFrameComposer.cpp','0208604a58af7eb874fddad8d075574e0245922faae1d10e7539b8d43014c3cd')
+-    for k in ['GuestGlesStats.h','br_layers.h','br_bounds.h']:
++    for k in ['GuestGlesStats.h','br_layers.h']:
+         shutil.copyfile(HERE/k,src/k)
+     insert(guest,'#include "BloodRoseTrace.h"','''#include "BloodRoseTrace.h"
+ #include <dlfcn.h>
+ #include <time.h>
+ #include <unistd.h>
+-#include "br_bounds.h"''')
++#include "br_layers.h"''')
+     insert(guest,'}  // namespace\n\nHWC3::Error GuestFrameComposer::init()', '''#include "GuestGlesStats.h"
+ }  // namespace
+ 
+ HWC3::Error GuestFrameComposer::init()''')
+-    insert(guest,'  if (noOpComposition) {','''  const bool brReady=!noOpComposition;
++    insert(guest,'  if (noOpComposition) {','''  const bool brReady=!noOpComposition && BrAndroidReady();
+   int brResult=30;
+   uint64_t brElapsed=0;
+   auto brGpu=[&] {
+@@ -48,7 +48,7 @@
+   };
+   if (noOpComposition) {''')
+     insert(guest,'  *outDisplayFence = std::move(fence);',
+-        '''  if (brReady && brResult>=0 && error==HWC3::Error::None) BrPresented(brResult,layers.size(),brElapsed);
++        '''  if (brReady && error==HWC3::Error::None) BrPresented(brResult,layers.size(),brElapsed);
+   *outDisplayFence = std::move(fence);''')
+     anchor='  } else {\n    const auto* baseLayer = layers.front();'
+     insert(guest,anchor,'''  } else if (!brGpu()) {
+@@ -103,11 +103,11 @@
+             and b'libbr_gles.so\0' in binary.read_bytes(),'unexpected ABI')
+         with TemporaryDirectory(dir=HERE) as tempout:
+             d=Path(tempout)/'result';d.mkdir()
+-            changed=['GuestFrameComposer.cpp','GuestGlesStats.h','Gralloc.h','Gralloc.cpp','br_layers.h','br_bounds.h']
++            changed=['GuestFrameComposer.cpp','GuestGlesStats.h','Gralloc.h','Gralloc.cpp','br_layers.h']
+             for f in changed: shutil.copyfile(src/f,d/f)
+             shutil.copyfile(binary,d/binary.name)
+             info=dict(parent=sha(original),inputs={k:sha(HERE/k) for k in
+-                ['build_hwc_stats.py','GuestGlesStats.h','br_layers.h','br_bounds.h']},sources={k:sha(d/k) for k in changed},
++                ['build_hwc_stats.py','GuestGlesStats.h','br_layers.h']},sources={k:sha(d/k) for k in changed},
+                 retained=pins,files={binary.name:sha(binary)},recipe=p.vm.RECIPE,abi=after[0],
+                 additional_imports=new,movie_test=host)
+             (d/'build.json').write_text(json.dumps(info,indent=2)+'\n')
+--- a/build_ui.py
++++ b/build_ui.py
+@@ -1,4 +1,4 @@
+-"""#31i. Add the PowerVR boot path and bounded HWC status to the original UI."""
++"""#31h. Add the PowerVR boot path and bounded HWC status to the original UI."""
+ import json,sys,re,subprocess
+ from pathlib import Path
+ from hashlib import sha256
+@@ -8,7 +8,7 @@
+ PRE=ROOT/'physical-ui-sim-31g'
+ OUT=HERE/'launcher-01'
+ GFX=HERE/'graphics-02'
+-GFX_PIN='3a0b270a68f97a3ed9d782f14d2c198959a15443b6ef47d30ceaac1f5b7b6e5a'
++GFX_PIN='6651b542ed0cd8ab7119f14c87958159c0200dabeaa1949902406457321aa798'
+ PRE_PIN='52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa'
+ PRE_ELF='8d596b9071b8202de74a6fe6e78ecceb0753603fedf0d0b5dbd7d466860f3e6d'
+ FLAGS='39f42407a2ad28b24896d9e5111ad540a082eb1231835bd98f8e7d4f0d5728ae'
+@@ -93,7 +93,7 @@
+     after=derive(source,volumes)
+     def report(control,files,raw):
+         d=observer.report_for(control,files,raw)
+-        return d|dict(scope='CPH2205 #31i. Manual Android UI with GLES HWC and bounded frame statistics.',
++        return d|dict(scope='CPH2205 #31h. Manual Android UI with GLES HWC and bounded frame statistics.',
+             immediate_parent_sha256=PRE_PIN,immediate_parent_binary_sha256=PRE_ELF,
+             graphics_evidence_sha256=GFX_PIN,composer_sha256=meta['composer_sha256'],
+             rro_sha256=meta['rro_sha256'],graphics_changed_sources=CHANGED,
+--- a/profile31.py
++++ b/profile31.py
+@@ -1,4 +1,4 @@
+-"""#31i. Private, manual Android display with a verified PowerVR graphics backend."""
++"""#31h. Private, manual Android display with a verified PowerVR graphics backend."""
+ from pathlib import Path
+ from hashlib import sha256
+ from importlib.util import spec_from_file_location, module_from_spec
+@@ -9,8 +9,8 @@
+ CTRL = ROOT/'physical-ui-route-31c'
+ MANUAL = ROOT/'physical-ui-manual-31d'
+ LAUNCHER = HERE/'launcher-01'
+-COMPILE31 = 'f3b4bd6ad23b873594f69e930f2bceae300c762094d37dd885bf5d9115f040b6'
+-ELF31 = '63d0c0e31820901110276c6de8920dd6821573aa8590c6a3ab09b101f391df01'
++COMPILE31 = 'abd1f7665d8522d2299203976936f62c4848ca60ea9a2f15aa93f0adcb64012e'
++ELF31 = 'ca961c454fe574039eef0443d3f4a5c2ad46861c9e7d66d1121ae6b21da1a571'
+ MODE = '53a072c69f1a59a486038d27331cc80147cd83115c11d44200979e7d769f63e9'
+ 
+ def _load(key,path,expected):
+@@ -26,24 +26,24 @@
+ ref = _load('display31g',ROOT/'physical-ui-sim-31g/profile31.py','8c3dacf3c2052de580bcf3e80ca5610f137d6e8a2047712d1afc828c02e0a03e')
+ need,read,pack,volumes=ref.need,ref.read,ref.pack,ref.volumes
+ mode=ref.mode
+-MANIFEST31='1a4ead98a1944c0476b6de1d351bb1cd970561b6115fe5b1a61b634e8d8760b3'
+-BUNDLE_SHA,BUNDLE_BYTES='a21068eafbeb1989ba66cc5191da64cdcbd479175b31de3810c8be0993ab9e3d',3215290368
++MANIFEST31='c9c53f814fcd609cd550190c520da7d119e1b7cd2b1c1d1005efe613a88a7f03'
++BUNDLE_SHA,BUNDLE_BYTES='8a55bc1c9b85c52ed375a9f7a982f75d94ed3c9e7baba40c6a2a5ceb25f69dc9',3215286272
+ GFX=HERE/'graphics-02'
+ CHANGES={
+-    "scope": "CPH2205 #31i. Manual Android UI with GLES HWC and bounded frame statistics.",
+-    "elf_sha256": "63d0c0e31820901110276c6de8920dd6821573aa8590c6a3ab09b101f391df01",
++    "scope": "CPH2205 #31h. Manual Android UI with GLES HWC and bounded frame statistics.",
++    "elf_sha256": "ca961c454fe574039eef0443d3f4a5c2ad46861c9e7d66d1121ae6b21da1a571",
+     "elf_bytes": 2301312,
+     "pinned_source_sha256": {
+         "handoff/bootstrap_assets.generated.h": "4929059f890ee9e64a985af3873ff8762a34542efd7c25138d55f4d2986b68bc",
+-        "volume_pins.h": "c114e5bd3b7d3eb5b0a60a62113be762ef6815092cd8d56104104e005e2f5714",
++        "volume_pins.h": "8a2d7d817e5c9ac08d4a5bfae822946312c3232102caf7f79cab4fd755e92c6a",
+         "handoff/ram14/physical_ram14.c": "d02ecbee79e3cd2525786cc80b2fffdd39eea821be4cf792430c60d1f9a78cfc",
+         "handoff/ram14/physical_main.h": "761b8995880483e1c6883ceacea573b9dd0c520ce7d916d9dcd551cdc7599799",
+         "handoff/ram14/observer.h": "253fd2ccaad4857e0b5a54cb5557918dcf7f567901a331b44165675939e41e91",
+         "handoff/ram14/power_gpu.h": "c86bf4165ccf8784c7118d7969dda41ee8f24001cc43e4b19994ace7955bf216"
+     },
+-    "manifest_sha256": "1a4ead98a1944c0476b6de1d351bb1cd970561b6115fe5b1a61b634e8d8760b3",
+-    "provisional_bundle_sha256": "a21068eafbeb1989ba66cc5191da64cdcbd479175b31de3810c8be0993ab9e3d",
+-    "provisional_bundle_bytes": 3215290368,
++    "manifest_sha256": "c9c53f814fcd609cd550190c520da7d119e1b7cd2b1c1d1005efe613a88a7f03",
++    "provisional_bundle_sha256": "8a55bc1c9b85c52ed375a9f7a982f75d94ed3c9e7baba40c6a2a5ceb25f69dc9",
++    "provisional_bundle_bytes": 3215286272,
+     "display_report": {
+         "kernel_build": 31,
+         "protocol": "BRDISPLAY/2",
+@@ -55,8 +55,8 @@
+         "touch_protocol": "BRTCH/2",
+         "input_protocol": "BRINPUT/3"
+     },
+-    "graphics_evidence_sha256": "3a0b270a68f97a3ed9d782f14d2c198959a15443b6ef47d30ceaac1f5b7b6e5a",
+-    "composer_sha256": "3b9792e144d487b7c4033ee8aba10dade535d73e23675058cfc681286e918c5b",
++    "graphics_evidence_sha256": "6651b542ed0cd8ab7119f14c87958159c0200dabeaa1949902406457321aa798",
++    "composer_sha256": "a3b3294c43956f6a61f19d98bf8a7cac7147fa3b15afa1c2cdfb264b357ef1cc",
+     "flags_sha256": "39f42407a2ad28b24896d9e5111ad540a082eb1231835bd98f8e7d4f0d5728ae",
+     "input_report_source_sha256": "fae8d7981ba814e068053c3649f1e1486b6cc58b0452926b045e6123bf39e02f",
+     "immediate_parent_sha256": "52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa",
+@@ -103,7 +103,7 @@
+          and all(pack.sha(after[k])==v for k,v in CHANGES['pinned_source_sha256'].items()),
+          'Unexpected source delta')
+ def launcher(number,compile_sha,manifest_sha):
+-    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31i')
++    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31h')
+     folder, original, control_volumes = ref.launcher(31,ref.COMPILE31,ref.MANIFEST31)
+     compiled = json.loads(read(LAUNCHER/'compile.json',COMPILE31),object_pairs_hook=pack.unique_keys)
+     validate_meta(compiled,original)
+--- a/receive31.py
++++ b/receive31.py
+@@ -29,7 +29,7 @@
+ 
+ def _check_summary(summary, build, build_sha, compiled):
+     r.need(summary == dict(
+-        arm="gpu-31i", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
++        arm="gpu-31h", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
+         policy_sha256=compiled["policy_sha256"], build_sha256=build_sha,
+         compile_receipt_sha256=r.COMPILE31, volume_manifest_sha256=r.MANIFEST31,
+         manifest=(r.LAUNCHER/"manifest.json").relative_to(ROOT).as_posix()),
+@@ -168,7 +168,7 @@
+ 
+ 
+ def collect31(run: Path) -> int:
+-    """Receive only a validated gpu-31i run. Return code denotes telemetry, not Android UI success."""
++    """Receive only a validated gpu-31h run. Return code denotes telemetry, not Android UI success."""
+     run, preflight_sha, compiled, volumes, summary = _validated31(run)
+     source = run / "preflight.json"
+ 
+--- a/verify_run31.py
++++ /dev/null
+@@ -1,112 +0,0 @@
+-"""Offline review of a completed trial. Observation is independent of telemetry."""
+-import argparse
+-import json
+-from hashlib import sha256
+-from statistics import median
+-from collections import Counter
+-import re
+-import profile31 as p
+-from profile31 import need, ROOT, pack
+-
+-def verify(name):
+-    need(re.fullmatch(r'physical-kernel31-gles-\d{8}T\d{6}Z',name),'Physical #31 directory required')
+-    d=ROOT/name
+-    need(d.resolve()==d and d.is_dir(),'Unexpected folder')
+-    receipts={}
+-    def read(path):
+-        src=d/path
+-        need(src.resolve()==src and src.is_file() and src.stat().st_size<=pack.PARTITION_SIZE,'Unexpected record')
+-        raw=src.read_bytes()
+-        receipts[path]=sha256(raw).hexdigest()
+-        return raw
+-    def load(path):
+-        return json.loads(read(path),object_pairs_hook=pack.unique_keys)
+-    initial=load('preflight.json')
+-    pre=load('package/fastboot-preinstall.json')
+-    build=load('package/build.json')
+-    report=load('package/pack-summary.json')
+-    flash=read('package/flash.log')
+-    raw=read('package/recovery.img')
+-    need(build['candidate_sha256']==report['candidate_sha256']==pre['image_sha256']==receipts['package/recovery.img']
+-         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31i'
+-         and pre['write_target']=='recovery' and pre['product']=='k79v1_64' and pre['unlocked']=='yes'
+-         and not pre['is_userspace'] and 0<=pre['preflight_age_seconds']<=120 and
+-         re.findall(rb"Writing '([^']+)'",flash)==[b'recovery'] and re.search(rb"Writing 'recovery'\s+OKAY",flash),
+-         'Install evidence mismatch')
+-    need(build['kernel_build']==31 and build['kernel_sha256']==p.IMAGE_SHA and p.dt_receipt(build)
+-         and build['stock_avb_properties_verified'] and build['retained_image'] and not build['oem_signature']
+-         and pack.sha(pack.AndroidV2(raw).components['recovery_dtbo'])==p.DT_PIN,'Unexpected kernel or DT')
+-    import trial31
+-    rec=trial31.dependencies()
+-    canonical,_=p.assets.read_host_preflight(d/'preflight.json')
+-    _,compiled,volumes=p.launcher(31,p.COMPILE31,p.MANIFEST31)
+-    rec._check_summary(report,build,receipts['package/build.json'],compiled)
+-    rec._check_image(raw,build,compiled,initial,canonical)
+-    stage=load('capture/staged.json')
+-    need(stage['passed'] and stage['staged'] and stage['verified']==stage['mounted']==5
+-         and stage['wire_digest']==p.BUNDLE_SHA and stage['staged_bytes']==p.BUNDLE_BYTES,'Staging')
+-    lines=[json.loads(row) for row in read('capture/display.jsonl').splitlines()]
+-    need([row['event'] for row in lines]==['begin','driver_state','handoff_complete'] and
+-         lines[0]['kernel_build']==31 and lines[1]['driver_verified'] and lines[2]['verified'],'Display state')
+-    state=re.fullmatch(r'.* ft3518=(registered|no-client|unbound|no-adapter|unknown)',lines[1]['raw'])
+-    need(state,'Missing FT3518 status')
+-    run=load('capture/run.json')
+-    need(run['kernel_build']==31 and run['kernel_sha256']==p.IMAGE_SHA and run['compile_sha256']==p.COMPILE31 and
+-         run['manifest_sha256']==p.MANIFEST31 and run['recovery_sha256']==report['candidate_sha256'] and
+-         run['volume_sha256']=={v.name:v.sha for v in volumes} and not run['error'] and run['staged'],'Capture')
+-    movies=load('capture/movies.json')['rows']
+-    cpu=load('capture/cpu.json')['rows']
+-    phases=load('capture/phases.json')
+-    need(len(cpu)==len(movies)==run['valid_cpu_samples'] and all(
+-         m['index']==c['index']==i and m['completion_ns']==c['completion_ns']
+-         for i,(m,c) in enumerate(zip(movies,cpu))),'Telemetry alignment')
+-    mov=[(b['completion_ns']-a['completion_ns'])/1e6 for a,b in zip(movies,movies[1:])
+-         if a['kind']==b['kind']=='match']
+-    post=load('post-coloros.json')
+-    need(post['properties']=={'ro.product.model':'CPH2205','ro.bootmode':'normal','sys.boot_completed':'1',
+-         'ro.build.version.ota':trial31.target.OTA} and post['model']==initial['model']=='CPH2205'
+-         and post['kernel']=='4.19.191+' and post['recovery_install_log_sha256']==receipts['package/flash.log'],
+-         'ColorOS return')
+-    import touch_report
+-    touch=load("capture/touch.json")
+-    if touch["status"] in ("observed","unavailable"):
+-        need(touch==touch_report.decode(read("capture/touch-wire.bin")),"Touch capture mismatch")
+-    else:
+-        need(touch["status"]=="missing-or-invalid","Unknown touch state")
+-    import gpu_report as screen_report
+-    dispatch=load("capture/input.json")
+-    if dispatch["status"] in ("observed","unavailable"):
+-        need(dispatch==screen_report.decode(read("capture/input-wire.bin")),"Input report mismatch")
+-    else:
+-        need(dispatch["status"]=="missing-or-invalid","Unknown input state")
+-    observation=load('observacion-visual.json')
+-    a,b=(dispatch.get('android_'+side) for side in 'ab')
+-    front=lambda x: bool(x and x['wizard_resumed'] and x['wizard_layer'])
+-    paired=bool(a and b and a['log'] and b['log'] and front(a) and front(b))
+-    increasing=bool(paired and b['shown']>a['shown'] and b['multi']>=a['multi'])
+-    proof=dict(counter_increased_while_setup_visible=increasing,
+-               additional_presented_floor=b['shown']-a['shown'] if increasing else None,
+-               additional_multi_floor=b['multi']-a['multi'] if increasing else None,
+-               hwui_app_acceleration_verified=False,zero_copy=False,
+-               mean_includes_first_initialization=True,scope='HWC3 present, not application rendering')
+-    return dict(device='CPH2205',variant='gpu-31i',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
+-        recovery_sha256=build['candidate_sha256'],changed_dtbo_entries=[9],write_target='recovery',staged=stage,
+-        ft3518_before_android=state[1],touch=touch,dispatch=dispatch,observation=observation,software_keymint=True,data_limit_mib=768,
+-        samples=len(movies),movie_classification=dict(Counter(r['kind'] for r in movies)),
+-        movie_median_adjacent_ms=median(mov) if mov else None,copy_median_ms=phases['phases']['br_opaque_frame']['median_ms'],
+-        coloros_return=post,observation_deadline_s=None,automatic_return_requested=False,recovery_restored_by_host=False,partition_readback=False,evidence_sha256=receipts)
+-
+-if __name__=='__main__':
+-    cli=argparse.ArgumentParser()
+-    cli.add_argument('name')
+-    cli.add_argument('--save',action='store_true')
+-    opt=cli.parse_args()
+-    report=verify(opt.name)
+-    out=ROOT/opt.name/'verification.json'
+-    if out.exists():
+-        need(json.loads(out.read_bytes())==report,'Evidence changed')
+-    elif opt.save:
+-        with out.open('x',encoding='utf8') as dest:
+-            json.dump(report,dest,indent=2,ensure_ascii=False)
+-            dest.write('\n')
+-    print({k:v for k,v in report.items() if k in ('device','variant','gpu_proof','ft3518_before_android','samples','write_target')})
+--- a/vm_dynamic.c
++++ /dev/null
+@@ -1,35 +0,0 @@
+-/* SPDX-License-Identifier: MIT */
+-#include "br_layers.h"
+-#include <dlfcn.h>
+-#include <stdio.h>
+-#include <stdlib.h>
+-#include <string.h>
+-#include <unistd.h>
+-static void *check(const char *path,const char *symbol) {
+-    void *lib=dlopen(path,RTLD_NOW|RTLD_LOCAL);
+-    if (!lib) {
+-        printf("BRVM dlopen %s: %s\n",path,dlerror());
+-        return NULL;
+-    }
+-    void *api=dlsym(lib,symbol);
+-    if (!api) printf("BRVM missing %s\n",symbol);
+-    return api;
+-}
+-int main(void) {
+-    setvbuf(stdout,NULL,_IONBF,0);
+-    printf("BRVM Android14 uid=%d gid=%d\n",getuid(),getgid());
+-    if (getuid()!=1000 || getgid()!=1003 || !access("/dev/dri/renderD128",F_OK)) return 10;
+-    br_compose_fn fn=(br_compose_fn)check("/vendor/lib64/libbr_gles.so","br_compose_v1");
+-    if (!fn) return 11;
+-    unsigned char data[16];
+-    memset(data,0xa5,sizeof(data));
+-    struct br_target t={.abi=BR_ABI,.count=1,.base=data,.length=sizeof(data),.width=2,.height=2,.stride=8,
+-        .layers={{.format=BR_SOLID,.opacity=1.f,.w=2,.h=2,.rgba={1,0,0,1}}}};
+-    for (int i=0;i<3;i++) if (fn(&t)!=BR_NO_DEVICE) return 12;
+-    for (int i=0;i<16;i++) if (data[i]!=0xa5) return 13;
+-    puts("BRVM fallback=3 preserved=16");
+-    if (!check("/vendor/lib64/zink_dri.so","__driDriverGetExtensions_zink")) return 14;
+-    if (!check("/vendor/lib64/hw/vulkan.mt6779.so","HMI")) return 15;
+-    puts("BRVM vendor elf linkage ok hardware=0");
+-    return 0;
+-}
+--- a/vm_dynamic.py
++++ /dev/null
+@@ -1,97 +0,0 @@
+-#!/usr/bin/env python3
+-"""Run the handset DLL selection and no-device fallback on ARM64 virt.
+-The system directory and the two read-only APEX extracts come from the
+-same system volume as the #31i manifest. This test does not emulate a GPU.
+-"""
+-from build_renderer import HERE,LAB,need,digest,pinned
+-import sys,json,os,re,shutil,subprocess as sp
+-from pathlib import Path as P
+-sys.path.insert(0,str(LAB/'ddk-memory31-10'))
+-from build_egl import NDK
+-from vk_files import BASE,KERNEL,configure
+-import build_graphics_stats as graphics
+-B=BASE/'rose-hwc'
+-ORIG=B/'a14'
+-K=BASE.parent/'kernel31-ft3518-01-link/out-copy/arch/arm64/boot/Image'
+-IMG='3a0b270a68f97a3ed9d782f14d2c198959a15443b6ef47d30ceaac1f5b7b6e5a'
+-R=P('apex/com.android.runtime')
+-BI=R/'lib64/bionic'
+-SYS=P('system/lib64')
+-VNDK=P('apex/com.android.vndk.v31/lib64')
+-VEND=P('vendor/lib64')
+-def make(label):
+-    need(not os.geteuid()==0 and re.fullmatch('dyn-[0-9]{2}',label),'offline directory')
+-    pinned(K,KERNEL)
+-    w=B/label; w.mkdir(mode=0o700)
+-    fs=w/'ram'; fs.mkdir()
+-    for n in ('dev','sys','proc','vendor/bin/hw','linkerconfig','system/bin'):
+-        (fs/n).mkdir(parents=True,exist_ok=True)
+-    sp.run(['aarch64-linux-gnu-gcc','-static','-O2','-Wall','-Werror',HERE/'vm_init.c','-s','-o',fs/'init'],check=True)
+-    sp.run([NDK/'bin/aarch64-linux-android31-clang','-Wall','-Wextra','-Werror','-O2',
+-            HERE/'vm_dynamic.c','-ldl','-o',fs/'vendor/bin/hw/rose-link'],check=True)
+-    receipt=json.loads(pinned(HERE/'graphics-02/verification.json',IMG).read_bytes())
+-    meta=json.loads(pinned(graphics.PRIVATE/'runtime-vk31-02/manifest.json',graphics.F72).read_bytes())
+-    config=configure(meta).replace('dir.brvk = /system/bin','dir.brvk = /vendor/bin').replace(
+-        'namespace.default.permitted.paths = /system/bin','namespace.default.permitted.paths = /vendor/bin')
+-    (fs/'linkerconfig/ld.config.txt').write_text(config)
+-    runtime=graphics.runtime()
+-    runtime.update({'lib64/'+k:v for k,v in graphics.artifacts('renderer-01',graphics.RENDER).items()})
+-    need(sorted(runtime)==receipt['additions'],'overlay')
+-    files={P('vendor')/k:pinned(p,receipt['inventory'][k]['sha256']) for k,p in runtime.items()}
+-    files[P('system/bin/linker64')]=ORIG/R/'bin/linker64'
+-    def deps(path):
+-        data=sp.check_output(['readelf','-dW',path]).decode()
+-        return re.findall(r'\(NEEDED\).*?\[([^\]]+)\]',data)
+-    def target(base,name):
+-        if base in (VEND,VEND/'hw') and VEND/name in files: return VEND/name
+-        if (ORIG/BI/name).is_file():return BI/name
+-        if base not in (BI,SYS):
+-            if name in meta['ll']: return SYS/name
+-            if name in meta['vndk'] or base==VNDK:
+-                if (ORIG/VNDK/name).is_file(): return VNDK/name
+-                raise ValueError('missing vndk '+name)
+-            raise ValueError('not in public dependencies '+name)
+-        return SYS/name
+-    todo=list(files)
+-    while todo:
+-        f=todo.pop()
+-        for soname in deps(files[f]):
+-            need(re.fullmatch('[a-zA-Z0-9_.+@-]+',soname),'invalid name')
+-            k=target(f.parent,soname)
+-            if k in files: continue
+-            x=ORIG/k
+-            need(x.is_file() and x.resolve().is_relative_to(ORIG),('missing',k,f))
+-            files[k]=x;todo.append(k)
+-    print(len(files),'ELFs',sum(x.stat().st_size for x in files.values()),'bytes',flush=True)
+-    for k,f in files.items():
+-        dest=fs/k
+-        dest.parent.mkdir(parents=True,exist_ok=True)
+-        shutil.copyfile(f,dest)
+-        dest.chmod(0o755 if dest.name=='linker64' else 0o644)
+-    for d in fs.rglob('*'):
+-        if d.is_dir():d.chmod(0o755)
+-    (w/'closure.json').write_text(json.dumps({str(k):digest(fs/k) for k in files},indent=2)+'\n')
+-    path=fs
+-    IMAGE=K
+-    with (w/'initrd').open('xb') as archive:
+-        parts=sorted(str(p.relative_to(path)) for p in path.rglob('*'))
+-        sp.run(['cpio','-H','newc','--reproducible','--owner=0:0','-o'],cwd=path,
+-               input=('\n'.join(parts)+'\n').encode(),stdout=archive,check=True)
+-    args=['qemu-system-aarch64','-nodefaults','-no-reboot','-monitor','none','-display','none',
+-          '-nic','none','-serial','stdio','-accel','tcg,thread=multi','-machine','virt-8.2,gic-version=3',
+-          '-cpu','cortex-a76','-smp','4','-m','1536M','-kernel',str(IMAGE),'-initrd','initrd',
+-          '-append','console=ttyAMA0 earlycon=pl011,0x09000000 rdinit=/init loglevel=7 panic=-1']
+-    with (w/'console.log').open('xb') as output:
+-        r=sp.run(args,cwd=w,timeout=80,stdin=sp.DEVNULL,stdout=output,stderr=sp.STDOUT)
+-    log=(w/'console.log').read_text(errors='replace')
+-    for row in log.splitlines():
+-        if any(t in row for t in ('BRVM','CANNOT LINK','execve','linker:','WARNING','Failed to execute')):print(row[:510])
+-    need(r.returncode==0 and 'BRVM exit=0' in log and 'BRVM vendor elf linkage ok hardware=0' in log
+-         and 'BRVM fallback=3 preserved=16' in log and 'Power down' in log and 'Kernel panic' not in log,
+-         'VM Android linker')
+-    info=dict(arm64=True,hardware=False,test=label,closure=digest(w/'closure.json'),
+-              console=digest(w/'console.log'),sources={n:digest(HERE/n) for n in ['vm_dynamic.py','vm_dynamic.c','vm_init.c']},
+-              graphics=IMG,kernel=KERNEL,loaded=True,fallback=True)
+-    (w/'verification.json').write_text(json.dumps(info,indent=2)+'\n')
+-    print('VM passed',digest(w/'verification.json'))
+-if __name__=='__main__':make(sys.argv[1])
+--- a/vm_init.c
++++ /dev/null
+@@ -1,39 +0,0 @@
+-/* SPDX-License-Identifier: MIT */
+-#define _GNU_SOURCE
+-#include <fcntl.h>
+-#include <sys/wait.h>
+-#include <sys/mount.h>
+-#include <sys/reboot.h>
+-#include <sys/sysmacros.h>
+-#include <sys/stat.h>
+-#include <unistd.h>
+-#include <grp.h>
+-#include <stdio.h>
+-static int enter(void) {
+-    unsigned long flags=MS_NOEXEC|MS_NODEV|MS_NOSUID;
+-    if (mount("proc","/proc","proc",flags,0)||mount("sysfs","/sys","sysfs",flags,0)) return 80;
+-    if (mknod("/dev/null",S_IFCHR|0666,makedev(1,3))||mknod("/dev/zero",S_IFCHR|0666,makedev(1,5))||
+-        mknod("/dev/random",S_IFCHR|0444,makedev(1,8))||mknod("/dev/urandom",S_IFCHR|0444,makedev(1,9))) return 81;
+-    pid_t pid=fork();
+-    if (pid<0) return 82;
+-    if (!pid) {
+-        if (setgroups(0,NULL)||setresgid(1003,1003,1003)||setresuid(1000,1000,1000)) _exit(83);
+-        char *argv[]={"/vendor/bin/hw/rose-link",NULL};
+-        char *env[]={"MESA_LOADER_DRIVER_OVERRIDE=zink","LIBGL_DRIVERS_PATH=/vendor/lib64","GALLIUM_THREAD=0",NULL};
+-        execve(argv[0],argv,env);perror("execve");_exit(84);
+-    }
+-    int status=0;
+-    if (waitpid(pid,&status,0)!=pid) return 85;
+-    return WIFEXITED(status)?WEXITSTATUS(status):128+WTERMSIG(status);
+-}
+-int main(void) {
+-    if (getpid()!=1 || getuid()!=0) return 1;
+-    umask(0);
+-    mknod("/dev/console",S_IFCHR|0600,makedev(5,1));
+-    int fd=open("/dev/console",O_RDWR|O_NOCTTY);
+-    if (fd>=0) {dup2(fd,0);dup2(fd,1);dup2(fd,2);}
+-    setvbuf(stdout,NULL,_IONBF,0);
+-    printf("BRVM exit=%d\n",enter());
+-    reboot(RB_POWER_OFF);
+-    for (;;) pause();
+-}

@@ -1,0 +1,581 @@
+--- a/build_mesa.py
++++ /dev/null
+@@ -1,64 +0,0 @@
+-#!/usr/bin/env python3
+-"""Re-link the recorded public Mesa build for use only in the private RAM test."""
+-import hashlib,json,os,shlex,subprocess as sp,sys,re
+-from pathlib import Path as P
+-HERE=P(__file__).resolve().parent
+-MESA=P.home()/'mesa-gm9446-lab'
+-NDK=MESA/'android-ndk-r27d/toolchains/llvm/prebuilt/linux-x86_64'
+-FRESH=MESA/'fresh-two'
+-OBJ=FRESH/'android-legacy'
+-OUT=P('/opt/bloodrose/build/mt6779-pvr-31/vulkan')
+-STOCK='bba3dd2a769086f901e36eb88e83f8e71950a60487287ce790c6fd287236f317'
+-SOURCE='7374de423909888961d04752d0cb6cc3873d8166c40b428685bb6fdda017b08a'
+-OBJECTS='8d7327fdf22803565d12e7775d2a8047369b554646b2ae03c6c0c3156298fc95'
+-ENV={'PATH':'/usr/bin:/bin','LANG':'C','HOME':str(P.home())}
+-
+-def check(ok,msg):
+-    if not ok: raise RuntimeError(msg)
+-def sha(p):
+-    return hashlib.sha256(p.read_bytes()).hexdigest()
+-def run(*cmd):
+-    return sp.check_output(cmd,env=ENV,cwd=OBJ,timeout=60)
+-def build(name):
+-    check(os.geteuid()!=0 and re.fullmatch('mesa-[0-9]{2}',name),'local target')
+-    w=OUT/name
+-    check(not w.exists(),'existing folder')
+-    stock='src/gallium/rose-zink'
+-    z=NDK/'sysroot/usr/lib/aarch64-linux-android/libz.a'
+-    check(sha(z)=='727ef90a9a7fbade8b0725b0a8c4872b01a63ec4cd918f307cd28ca58f5b9237','static zlib')
+-    check(sha(OBJ/stock)==STOCK and sha(FRESH/'mesa-22.1.7/src/gallium/rose_zink.c')==SOURCE,'Mesa')
+-    line=run('ninja','-t','commands',stock).splitlines()[-1]+b'\n'
+-    check(hashlib.sha256(line).hexdigest()=='66dabd9fd9739348785dbe6e51f0e4357c5aeb90478ffb037d2279ea88b7e692','link recipe')
+-    args=shlex.split(line.decode())
+-    check(args[0]==str(NDK/'bin/aarch64-linux-android31-clang++') and
+-          args.count(stock)==1 and args[args.index(stock)-1]=='-o','compiler and target')
+-    def inputs():
+-        return {v:sha(OBJ/v) for v in args if v.endswith(('.o','.a'))}
+-    objects=inputs()
+-    check(len(objects)==14 and hashlib.sha256(json.dumps(objects,sort_keys=True).encode()).hexdigest()==OBJECTS,'Mesa objects')
+-    sources={n:sha(HERE/n) for n in ['hal.h','mesa_client.c','build_mesa.py']}
+-    check(sources['hal.h']=='5451dac7e048ce14ce13f717b8d4211979c12679a046da107c22c1a780bbf069','HAL layout')
+-    w.mkdir(mode=0o700)
+-    replay=[str(w/'original') if a==stock else a for a in args]
+-    run(*replay)
+-    check(sha(w/'original')==STOCK,'link control')
+-    (w/'br_hardware.h').write_text((HERE/'hal.h').read_text().split('#define INSTANCE_API(X)')[0])
+-    run(NDK/'bin/aarch64-linux-android31-clang','-std=c11','-Wall','-Wextra','-Werror',
+-        '-O2','-fPIE','-fstack-protector-strong','-D_FORTIFY_SOURCE=2','-I',w,'-c',
+-        HERE/'mesa_client.c','-o',w/'client.o')
+-    final=[a if a!=stock else str(w/'br_zink') for a in args if a not in ('-lvulkan','-lz')]
+-    final.insert(final.index('-Wl,--whole-archive'),str(w/'client.o'))
+-    final.insert(final.index('-Wl,--end-group'),str(z))
+-    run(*final,'-ldl','-Wl,-z,noexecstack,-z,relro,-z,now')
+-    elf=w/'br_zink'
+-    text=run(NDK/'bin/llvm-readelf','-hlWd',elf).decode()
+-    libs=sorted(re.findall(r'\(NEEDED\).*?\[([^\]]+)\]',text))
+-    check(libs==['libc.so','libdl.so','liblog.so','libm.so'] and
+-          'AArch64' in text and '/system/bin/linker64' in text and 'BIND_NOW' in text and 'GNU_RELRO' in text
+-          and 'TEXTREL' not in text and elf.stat().st_size<16*1024**2,'Android links: '+str(libs))
+-    check(inputs()==objects and all(sources[f]==sha(HERE/f) for f in sources),'changed source')
+-    notes=dict(sources=sources,program=sha(elf),size=elf.stat().st_size,
+-               demo=SOURCE,original=STOCK,objects=OBJECTS,libz=sha(z),libs=libs,hardware=False)
+-    (w/'verification.json').write_text(json.dumps(notes,indent=2)+'\n')
+-    print('control',sha(w/'original'),'candidate',sha(elf),elf.stat().st_size,'receipt',sha(w/'verification.json'))
+-if __name__=='__main__': build(sys.argv[1])
+--- a/build_probe.py
++++ b/build_probe.py
+@@ -5,9 +5,9 @@
+ sys.path.insert(0,str(LAB/'survey'))
+ from build_survey import emit
+ VM={
+-    '12':('normal','3210f873d8990539020237a0daad8a735342e69d2973611bbdad32f023095d76'),
+-    '13':('missing','7bf93e96cc8d7800b8b878b1dd800a6b24f3ce39417ec434618bcd1b661f8537'),
+-    '14':('invalid','e6f1a94405767f3fd6223e9c00bba0c270a30bf1d431747edd3ab42072a14069')}
++    '09':('normal','5b23f15f056e2651b0f1f2a73e0ba77b742e1d5eae65af0c894c67476be4d5cf'),
++    '10':('missing','20332fd39c70a8b56e2f9be2747cc1ea4903b0badf254c6d641c7204a00a6821'),
++    '11':('invalid','29704ca153211ddf6f82afccbd1cfcb033b6d5da02a6b05af9a434679cca6173')}
+ KO=BASE.parent/'kernel31-ft3518-01-link/out-copy'
+ 
+ def run(*cmd,cwd):
+@@ -18,7 +18,6 @@
+         t=read(d/'result.json',pin)
+         check(t['mode']==mode and t['verified'] and not t['hardware'] and
+               t['kernel']==KERNEL and t['probe']==BUILD and t['runtime']==SYS and
+-              t['mesa']==MESA and t['zink']==sha(M/'br_zink') and
+               t['console']==sha(d/'console.log') and t['package']==sha(d/'initrd'),'runtime controls')
+         for n,h in t['inputs'].items():
+             check(sha(HERE/n)==h,'runtime implementation '+n)
+@@ -59,7 +58,7 @@
+     w.mkdir()
+     local=['build_probe.py','vk_files.py','system_side.py','runtime.py','verify.c','hal.h',
+            'link_check.c','vk_events.h','build_vk.py','quad.vert','rose.frag','guest.c','vk_stage.h','vk_runtime.h',
+-           'test_guest.c','vm_runtime.py','vm_runtime.c','mesa_client.c','build_mesa.py','zink_check.h']
++           'test_guest.c','vm_runtime.py','vm_runtime.c']
+     sources={n:sha(HERE/n) for n in local}
+     items,h=layout(files(w),w)
+     (w/'vk_files.h').write_text(h)
+@@ -94,8 +93,7 @@
+     raw=(w/'init').read_bytes()
+     archive=items['fixtures/vk-runtime']
+     check(raw[18:20]==b'\xb7\x00' and all(t in raw for t in (sha(signed).encode(),sha(archive).encode(),
+-          sha(B/'br_vk').encode(),sha(M/'br_zink').encode(),b'BRGPU4:zink',b'/system/bin/br_zink',
+-          b'gm9446_zink_readback_ok',b'BRGPU4-VULKAN',b'BRGPU4-RETURN',b'BRGPU4:module',b'BRGPU4:open',b'BRGPU4:vk',
++          sha(B/'br_vk').encode(),b'BRGPU4-VULKAN',b'BRGPU4-RETURN',b'BRGPU4:module',b'BRGPU4:open',b'BRGPU4:vk',
+           b'/sys/class/block',b'/sys/module/pvrsrvkm/parameters/bloodrose',b'BLOODROSE_HOST_PREFLIGHT_V1',
+           b'/sys/class/drm/renderD128/device/driver',b'/dev/dri/renderD128',b'/system/bin/br_vk',b'/dev/pvr_sync',
+           b'/vendor/lib64/hw/vulkan.mt6779.so',b'/linkerconfig/ld.config.txt')) and
+@@ -104,7 +102,6 @@
+     check(evidence()==reference and all(sha(HERE/n)==p for n,p in sources.items()),'source drift')
+     rec=old | dict(label=label,physical=False,android_uses_gpu=False,driver_receipt=DRIVER,instrumented_receipt=extra,
+         hardware_reference=PROOF,table_check=table_pin,runner=BUILD,probe=sha(B/'br_vk'),runtime=SYS,vm=VM,host=result,
+-        mesa=MESA,zink=sha(M/'br_zink'),
+         files={'init':sha(w/'init'),'pvrsrvkm.ko':sha(signed),'vk-runtime':sha(archive)},
+         source=old['source'] | {HERE.name+'/'+n:h for n,h in sources.items()})
+     out.mkdir()
+--- a/guest.c
++++ b/guest.c
+@@ -252,24 +252,12 @@
+     if (draw) {
+         const char third[]="BRGPU4:vk\n";
+         if (send_bytes(transport,third,sizeof(third)-1)) return -1;
+-        vk.setup=vk_run(&vk,0);
++        vk.setup=vk_run(&vk);
+         lab_pause(800);
+         if (snapshot(data,sizeof(data)))
+             return report("snapshot_error=3\n") || log_flags();
+     }
+-    struct vk_result zink={0};
+-    unsigned calls=0,jobs=0,ctx=0;
+-    int try_zink=draw && after_open(data) && !measure_flags(&mask) && !mask &&
+-                 zink_gate(&vk,&calls,&jobs,&ctx);
+-    if (try_zink) {
+-        const char fourth[]="BRGPU4:zink\n";
+-        if (send_bytes(transport,fourth,sizeof(fourth)-1)) return -1;
+-        zink.setup=vk_run(&zink,1);
+-        lab_pause(1000);
+-        if (snapshot(data,sizeof(data)))
+-            return report("snapshot_error=4\n") || log_flags();
+-    }
+-    if (vk_report(draw,&vk) || zink_report(try_zink,&zink,calls,jobs,ctx)) return -1;
++    if (vk_report(draw,&vk)) return -1;
+     if (report("open_errno=%d\nopen_signal=%d\nopened=%d\nversion=%d\n"
+                "drm_major=%d\ndrm_minor=%d\ndrm_patch=%d\ndrm_valid=%d\n%s",
+                test.err, test.child_signal, test.opened, test.version, test.major,
+--- a/mesa_client.c
++++ /dev/null
+@@ -1,187 +0,0 @@
+-/* SPDX-License-Identifier: MIT
+- * Private, single-instance OSMesa test, not a system Vulkan loader.
+- * Link the original 22.1.7 ARM64 objects directly to Android's HWVulkan
+- * interface, in the same no-window environment as the Vulkan control.
+- * There is no fallback ICD and the application cannot load extra layers.
+- */
+-#include <vulkan/vulkan.h>
+-#include <stdio.h>
+-#include <stdint.h>
+-#include <stdlib.h>
+-#include <string.h>
+-#include <unistd.h>
+-#include <sys/stat.h>
+-#include <sys/sysmacros.h>
+-#include <sys/utsname.h>
+-#include "br_hardware.h"
+-
+-static struct hwvulkan_device_t *hal;
+-static VkInstance current;
+-static PFN_vkGetDeviceProcAddr query_device;
+-static _Noreturn void stop(unsigned code)
+-{
+-    fprintf(stderr,"BR_MESA stop=%u\n",code);
+-    _exit((int)code);
+-}
+-
+-static void finish_hal(void)
+-{
+-    if (hal && hal->common.close) {
+-        if (hal->common.close(&hal->common)) stop(75);
+-    }
+-    hal=NULL;
+-}
+-
+-__attribute__((constructor)) static void init_client(void)
+-{
+-    struct utsname host;
+-    struct stat st;
+-    if (getuid()!=2000 || getgid()!=1003 || geteuid()!=2000 || getegid()!=1003 ||
+-        uname(&host) || strncmp(host.release,"6.6.89-cph2205-lab",sizeof("6.6.89-cph2205-lab")-1)) stop(64);
+-    void *driver=dlopen("/vendor/lib64/hw/vulkan.mt6779.so",RTLD_NOW|RTLD_LOCAL);
+-    if (!driver) stop(65);
+-    struct hw_module_t *m=dlsym(driver,"HMI");
+-    if (!m || m->tag!=0x48574d54 || !m->id || strcmp(m->id,"vulkan") ||
+-        !m->methods || !m->methods->open) stop(66);
+-    if (lstat("/dev/dri/renderD128",&st) || !S_ISCHR(st.st_mode) ||
+-        st.st_rdev!=makedev(226,128)) stop(67);
+-    m->dso=driver;
+-    struct hw_device_t *d=NULL;
+-    if (m->methods->open(m,"vk0",&d) || !d || d->tag!=0x48574454) stop(68);
+-    hal=(struct hwvulkan_device_t *)d;
+-    if (!hal->create || !hal->get || !hal->enumerate || atexit(finish_hal)) stop(69);
+-    fputs("BR_MESA hal=1\n",stderr);
+-}
+-
+-VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL
+-vkGetInstanceProcAddr(VkInstance i,const char *name)
+-{
+-    if (!hal || !name) return NULL;
+-    return hal->get(i,name);
+-}
+-
+-VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL
+-vkGetDeviceProcAddr(VkDevice d,const char *name)
+-{
+-    if (!query_device || !d || !name) return NULL;
+-    return query_device(d,name);
+-}
+-
+-VKAPI_ATTR VkResult VKAPI_CALL
+-vkEnumerateInstanceLayerProperties(uint32_t *count,VkLayerProperties *list)
+-{
+-    (void)list;
+-    if (!count) return VK_ERROR_INITIALIZATION_FAILED;
+-    *count=0;
+-    return VK_SUCCESS;
+-}
+-
+-VKAPI_ATTR VkResult VKAPI_CALL
+-vkEnumerateInstanceExtensionProperties(const char *layer,uint32_t *count,VkExtensionProperties *list)
+-{
+-    if (layer) return VK_ERROR_LAYER_NOT_PRESENT;
+-    return hal->enumerate(NULL,count,list);
+-}
+-
+-VKAPI_ATTR VkResult VKAPI_CALL
+-vkCreateInstance(const VkInstanceCreateInfo *info,const VkAllocationCallbacks *allocator,VkInstance *i)
+-{
+-    if (!info || !i || current) return VK_ERROR_INITIALIZATION_FAILED;
+-    if (info->enabledLayerCount) return VK_ERROR_LAYER_NOT_PRESENT;
+-    VkResult r=hal->create(info,allocator,i);
+-    if (r==VK_SUCCESS) {
+-        if (!*i) stop(70);
+-        current=*i;
+-        query_device=(PFN_vkGetDeviceProcAddr)hal->get(current,"vkGetDeviceProcAddr");
+-        if (!query_device) stop(71);
+-        fputs("BR_MESA instance=1\n",stderr);
+-    }
+-    return r;
+-}
+-
+-#define INSTANCE(fn) \
+-    PFN_##fn call=(PFN_##fn)vkGetInstanceProcAddr(current,#fn); \
+-    if (!current || !call) stop(72)
+-#define DEVICE(fn) \
+-    PFN_##fn call=(PFN_##fn)vkGetDeviceProcAddr(d,#fn); \
+-    if (!call) stop(73)
+-
+-VKAPI_ATTR void VKAPI_CALL
+-vkDestroyInstance(VkInstance i,const VkAllocationCallbacks *a)
+-{
+-    if (i!=current) stop(74);
+-    INSTANCE(vkDestroyInstance);
+-    call(i,a);
+-    current=VK_NULL_HANDLE;
+-    query_device=NULL;
+-}
+-
+-VKAPI_ATTR VkResult VKAPI_CALL
+-vkEnumeratePhysicalDevices(VkInstance i,uint32_t *n,VkPhysicalDevice *p)
+-{
+-    if (i!=current) return VK_ERROR_INITIALIZATION_FAILED;
+-    INSTANCE(vkEnumeratePhysicalDevices);
+-    return call(i,n,p);
+-}
+-VKAPI_ATTR void VKAPI_CALL
+-vkGetPhysicalDeviceProperties(VkPhysicalDevice p,VkPhysicalDeviceProperties *r)
+-{
+-    INSTANCE(vkGetPhysicalDeviceProperties);
+-    call(p,r);
+-    if (r->vendorID!=0x1010 || r->deviceID!=0x24208504 || r->driverVersion!=5776728 ||
+-        r->deviceType!=VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ||
+-        !strstr(r->deviceName,"PowerVR Rogue GM9446")) stop(76);
+-}
+-VKAPI_ATTR void VKAPI_CALL
+-vkGetPhysicalDeviceQueueFamilyProperties(VkPhysicalDevice p,uint32_t *n,VkQueueFamilyProperties *r)
+-{
+-    INSTANCE(vkGetPhysicalDeviceQueueFamilyProperties);
+-    call(p,n,r);
+-}
+-VKAPI_ATTR void VKAPI_CALL
+-vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice p,VkPhysicalDeviceMemoryProperties *r)
+-{
+-    INSTANCE(vkGetPhysicalDeviceMemoryProperties);
+-    call(p,r);
+-}
+-VKAPI_ATTR void VKAPI_CALL
+-vkGetPhysicalDeviceFeatures(VkPhysicalDevice p,VkPhysicalDeviceFeatures *r)
+-{
+-    INSTANCE(vkGetPhysicalDeviceFeatures);
+-    call(p,r);
+-}
+-VKAPI_ATTR VkResult VKAPI_CALL
+-vkEnumerateDeviceExtensionProperties(VkPhysicalDevice p,const char *layer,uint32_t *n,VkExtensionProperties *r)
+-{
+-    INSTANCE(vkEnumerateDeviceExtensionProperties);
+-    if (layer) return VK_ERROR_LAYER_NOT_PRESENT;
+-    return call(p,NULL,n,r);
+-}
+-VKAPI_ATTR VkResult VKAPI_CALL
+-vkCreateDevice(VkPhysicalDevice p,const VkDeviceCreateInfo *info,const VkAllocationCallbacks *a,VkDevice *d)
+-{
+-    INSTANCE(vkCreateDevice);
+-    VkResult r=call(p,info,a,d);
+-    if (r==VK_SUCCESS) fputs("BR_MESA device=1\n",stderr);
+-    return r;
+-}
+-VKAPI_ATTR void VKAPI_CALL
+-vkGetDeviceQueue(VkDevice d,uint32_t family,uint32_t index,VkQueue *queue)
+-{
+-    DEVICE(vkGetDeviceQueue);
+-    call(d,family,index,queue);
+-}
+-VKAPI_ATTR VkResult VKAPI_CALL
+-vkCreateGraphicsPipelines(VkDevice d,VkPipelineCache cache,uint32_t n,
+-     const VkGraphicsPipelineCreateInfo *info,const VkAllocationCallbacks *a,VkPipeline *pipes)
+-{
+-    DEVICE(vkCreateGraphicsPipelines);
+-    return call(d,cache,n,info,a,pipes);
+-}
+-VKAPI_ATTR VkResult VKAPI_CALL
+-vkCreateComputePipelines(VkDevice d,VkPipelineCache cache,uint32_t n,
+-     const VkComputePipelineCreateInfo *info,const VkAllocationCallbacks *a,VkPipeline *pipes)
+-{
+-    DEVICE(vkCreateComputePipelines);
+-    return call(d,cache,n,info,a,pipes);
+-}
+--- a/test_guest.c
++++ b/test_guest.c
+@@ -122,49 +122,6 @@
+     parse_vk(sample,len,&bad);
+     assert(!bad.valid && bad.log_error);
+     printf("VK transcript bytes %zu, status, signal and setup mutations rejected\n",len);
+-    char proof[BR_VK_LIMIT]={0};
+-    for (int warn=0; warn<=1; ++warn) {
+-        proof[0]=0;
+-        for (int j=0;j<ZINK_STEPS;++j) {
+-            if (j==4 && warn) strcat(proof,zink_warning);
+-            strcat(proof,zink_lines[j]);
+-        }
+-        size_t size=strlen(proof);
+-        assert(size==(warn?669U:436U));
+-        struct vk_result zr={0};
+-        parse_zink(proof,size,&zr);
+-        assert(zr.valid && zr.stage==9 && zr.log_size==(int)size && zr.um[0]==(unsigned)warn);
+-        for (size_t j=0;j<size;++j) {
+-            struct vk_result corrupt={0},cut={0};
+-            char saved=proof[j];
+-            parse_zink(proof,j,&cut);
+-            proof[j]=saved;
+-            assert(!cut.valid);
+-            proof[j]^=1;
+-            parse_zink(proof,size,&corrupt);
+-            assert(!corrupt.valid);
+-            proof[j]^=1;
+-        }
+-        for (int j=0;j<3;++j) {
+-            struct vk_result fail={.sig=j==0,.status=j==1,.setup=j==2};
+-            parse_zink(proof,size,&fail);
+-            assert(!fail.valid);
+-        }
+-        struct vk_result dup={0},nul={0};
+-        strcat(proof,zink_warning);
+-        strcat(proof,zink_warning);
+-        parse_zink(proof,strlen(proof),&dup);
+-        assert(!dup.valid);
+-        proof[10]=0;
+-        parse_zink(proof,size,&nul);
+-        assert(!nul.valid && nul.log_error);
+-    }
+-    unsigned v=0;
+-    assert(!count_before("\nop_ta3d=2\n","\nop_ta3d=",&v) && v==2);
+-    assert(count_before("\nop_ta3d=2\nop_ta3d=3\n","\nop_ta3d=",&v));
+-    assert(count_before("\nop_ta3d=-2\n","\nop_ta3d=",&v));
+-    assert(count_before("\nop_ta3d=2","\nop_ta3d=",&v));
+-    puts("Mesa exact frames, no stale or truncated evidence and bounded counters OK");
+     assert(report("format=%d\n",3)==0 && !strcmp(record,"format=3\n"));
+     assert(report("%04100d",1)!=0);
+     puts("OK 17 handoff rejections, DRM version and 4 errors, child isolation, driver USB and bounds");
+--- a/vk_files.py
++++ b/vk_files.py
+@@ -7,8 +7,6 @@
+ PRIVATE=LAB/'private'
+ BASE=P('/opt/bloodrose/build/mt6779-pvr-31')
+ B=BASE/'vulkan/hal-03'
+-M=BASE/'vulkan/mesa-01'
+-MESA='d978705e16cec72d3e1787a5f4b30a74a2a03b41e634e29c9516967b9bcdb6bd'
+ PROOF='486e21b970b80cd9659686408cafe72263e177204d461eee37b8408117d70e24'
+ DRIVER='c1264630aaf518f4126ee84a6223c63849b8868363023711ac9e7faf6e27cfd4'
+ RUNTIME='c6cf4db485a23d85c1a408f02d96d026889e335811283e9f9b6621c3111641c7'
+@@ -99,12 +97,6 @@
+     cfg.write_text(configure(doc))
+     result['/linkerconfig/ld.config.txt']=cfg
+     result['/system/bin/br_vk']=B/'br_vk'
+-    z=read(M/'verification.json',MESA)
+-    check(not z['hardware'] and all(sha(HERE/n)==h for n,h in z['sources'].items()) and
+-          z['original']==sha(M/'original')=='bba3dd2a769086f901e36eb88e83f8e71950a60487287ce790c6fd287236f317'
+-          and z['program']==sha(M/'br_zink') and z['size']==(M/'br_zink').stat().st_size
+-          and set(z['libs'])<=set(doc['ll']),'Mesa 22.1.7')
+-    result['/system/bin/br_zink']=M/'br_zink'
+     if vm: result['/system/bin/vm_link']=B/'vm_link'
+     return result
+ 
+@@ -114,11 +106,10 @@
+     dirs=set()
+     lines=['/* Derived from the reviewed, private Android runtime manifest. */',
+            '#define VK_PROBE_SHA "'+sha(paths['/system/bin/br_vk'])+'"',
+-           '#define ZINK_PROGRAM_SHA "'+sha(paths['/system/bin/br_zink'])+'"',
+            'static const struct br_asset br_files[] = {']
+     with archive.open('xb') as fp:
+         for dest,src in sorted(paths.items()):
+-            check(re.fullmatch(r'/system/bin/(br_vk|br_zink|vm_link|linker64)',dest) or
++            check(re.fullmatch(r'/system/bin/(br_vk|vm_link|linker64)',dest) or
+                   dest=='/linkerconfig/ld.config.txt' or allowed(dest),'runtime path')
+             dirs.update(str(parent) for parent in P(dest).parents if str(parent)!='/')
+             mode='0555' if dest.startswith('/system/bin/') else '0444'
+@@ -128,7 +119,7 @@
+             check(zlib.decompress(data)==raw and sha(src)==hashlib.sha256(raw).hexdigest(),'round trip')
+             lines.append('    {"%s","%s",%d,%d,%s},'%(dest,sha(src),len(data),len(raw),mode))
+             fp.write(data)
+-    check(archive.stat().st_size<28*1024**2 and sum(x.stat().st_size for x in paths.values())<49*1024**2,'budget')
++    check(archive.stat().st_size<28*1024**2 and sum(x.stat().st_size for x in paths.values())<40*1024**2,'budget')
+     lines.extend(['};','static const char *const br_dirs[] = {'])
+     lines.extend('    "'+s+'",' for s in sorted(dirs,key=lambda s:(s.count('/'),s)))
+     lines+=['};','#define VK_ARCHIVE_SHA "'+sha(archive)+'"','#define VK_ARCHIVE_BYTES '+str(archive.stat().st_size)]
+--- a/vk_stage.h
++++ b/vk_stage.h
+@@ -85,12 +85,11 @@
+     }
+ }
+ 
+-#include "zink_check.h"
+-static int vk_run(struct vk_result *x, int zink)
++static int vk_run(struct vk_result *x)
+ {
+     unsigned minor_num=0;
+     if (!phase_guard() || bootstrap_verify_disk_inventory()) return 11;
+-    int setup=zink?0:vk_unpack();
++    int setup=vk_unpack();
+     if (setup) return setup;
+     if (!phase_guard() || bootstrap_verify_disk_inventory()) return 12;
+     if (read_devid(SYNC,10,-1,&minor_num) || vk_grant(NODE,226,128) ||
+@@ -101,7 +100,7 @@
+         close(pipefd[0]);close(pipefd[1]); return 15;
+     }
+     pid_t child=fork();
+-    if (!child) vk_exec(zink?"/system/bin/br_zink":"/system/bin/br_vk",pipefd[1]);
++    if (!child) vk_exec("/system/bin/br_vk",pipefd[1]);
+     close(pipefd[1]);
+     if (child<0) {close(pipefd[0]); return 16;}
+     int64_t start=monotonic_ms();
+@@ -122,7 +121,6 @@
+                 if (n>0) used+=(size_t)n;
+             } while (n>0 && used<sizeof(raw));
+             if (n!=0 || used==sizeof(raw)) rc=19;
+-            else if (zink) parse_zink(raw,used,x);
+             else parse_vk(raw,used,x);
+             break;
+         }
+--- a/vm_runtime.c
++++ b/vm_runtime.c
+@@ -30,8 +30,6 @@
+     if (rc) return;
+     int reject=try_child("/system/bin/br_vk");
+     int link=try_child("/system/bin/vm_link");
+-    int zink=try_child("/system/bin/br_zink");
+-    printf("BRVM mesa_without_node=%d\n",zink);
+     printf("BRVM reject=%d link=%d hardware=0\n",reject,link);
+ }
+ int main(void)
+--- a/vm_runtime.py
++++ b/vm_runtime.py
+@@ -47,20 +47,18 @@
+     log=(w/'console.log').read_text(errors='replace')
+     marks=['BRVM runtime','Power down']
+     if mode=='normal':
+-        marks+=['BRVM unpack=0','BR_MESA stop=67','BRVM mesa_without_node=67',
+-                'BR_VK status=failed step=kernel-or-render-node result=-1 verified=0',
++        marks+=['BRVM unpack=0','BR_VK status=failed step=kernel-or-render-node result=-1 verified=0',
+                 'BRVM classification OK','BR_LINK_OK hardware=0','BRVM reject=1 link=0 hardware=0']
+     else:
+         marks+=['BRVM unpack='+('2' if mode=='missing' else '3')]
+-        check('BR_STAGE' not in log and 'BRVM reject=' not in log and 'BR_MESA' not in log,'unexpected execution')
++        check('BR_STAGE' not in log and 'BRVM reject=' not in log,'unexpected execution')
+     faults=['verified=1','Kernel panic','CFI failure','Internal error:','WARNING: CPU:',
+             'BUG:','Unexpected kernel BRK','Unable to handle kernel','runtime error:','UBSAN:']
+     passed=(not r.returncode and all(m in log for m in marks) and not any(m in log for m in faults))
+     doc=dict(label=label,mode=mode,hardware=False,verified=passed,kernel=KERNEL,probe=BUILD,
+         runtime=SYS,package=sha(w/'initrd'),console=sha(w/'console.log'),
+         program=sha(init),layout=sha(w/'vk_files.h'),inputs={n:sha(HERE/n) for n in
+-        ('vm_runtime.py','vm_runtime.c','vk_runtime.h','vk_files.py','mesa_client.c','build_mesa.py')},
+-        mesa=MESA,zink=sha(M/'br_zink'))
++        ('vm_runtime.py','vm_runtime.c','vk_runtime.h','vk_files.py')})
+     (w/'result.json').write_text(json.dumps(doc,indent=2)+'\n')
+     print('\n'.join(row[:260] for row in log.splitlines() if any(t in row for t in
+           ['BRVM','BR_','CANNOT LINK','linker:','Fatal signal','Abort message:','Kernel panic']))[-1550:])
+--- a/zink_check.h
++++ /dev/null
+@@ -1,73 +0,0 @@
+-/* SPDX-License-Identifier: MIT
+- * Account only for incremental GPU work after a valid two-frame control.
+- * No raw output from the Android process is returned to the host.
+- */
+-static const char *const zink_lines[]={
+-    "BR_MESA hal=1\n",
+-    "stage=start frontend=osmesa driver=zink mesa=22.1.7\n",
+-    "BR_MESA instance=1\n",
+-    "BR_MESA device=1\n",
+-    "stage=screen vendor=0x1010 device=0x24208504 name=zink (PowerVR Rogue GM9446)\n",
+-    "stage=context renderer=zink (PowerVR Rogue GM9446) version=2.1 Mesa 22.1.7\n",
+-    "stage=readback frame=0 pixels=4096 mismatches=0 max_delta=0 front_errors=0\n",
+-    "stage=readback frame=1 pixels=4096 mismatches=0 max_delta=0 front_errors=0\n",
+-    "result=gm9446_zink_readback_ok\n",
+-};
+-static const char zink_warning[]="WARNING: Some incorrect rendering might occur because the selected Vulkan device (PowerVR Rogue GM9446) doesn't support base Zink requirements: feats.features.fillModeNonSolid have_EXT_custom_border_color have_EXT_line_rasterization\n";
+-enum { ZINK_STEPS=sizeof(zink_lines)/sizeof(zink_lines[0]) };
+-
+-static void parse_zink(char *out,size_t size,struct vk_result *x)
+-{
+-    if (size>=BR_VK_LIMIT || memchr(out,'\0',size)) { x->log_error=1; return; }
+-    out[size]=0;
+-    x->log_size=(int)size;
+-    const char *p=out;
+-    while (*p) {
+-        if (!x->um[0] && !strncmp(p,zink_warning,sizeof(zink_warning)-1)) {
+-            x->um[0]=1;
+-            p+=sizeof(zink_warning)-1;
+-            continue;
+-        }
+-        if (x->stage==ZINK_STEPS) {x->log_error=2; break;}
+-        const size_t n=strlen(zink_lines[x->stage]);
+-        if (strncmp(p,zink_lines[x->stage],n)) {
+-            x->log_error=3;
+-            break;
+-        }
+-        ++x->stage;
+-        p+=n;
+-    }
+-    x->valid=x->stage==ZINK_STEPS && !x->log_error && !x->sig && !x->status && !x->setup;
+-}
+-
+-static int count_before(const char *str,const char *tag,unsigned *n)
+-{
+-    const char *s=strstr(str,tag);
+-    if (!s) return -1;
+-    s+=strlen(tag);
+-    size_t len=strspn(s,"0123456789");
+-    if (!len || len>7 || s[len]!='\n' || strstr(s,tag)) return -1;
+-    *n=(unsigned)strtoul(s,NULL,10);
+-    return 0;
+-}
+-static int zink_gate(const struct vk_result *v,unsigned *calls,unsigned *jobs,unsigned *ctx)
+-{
+-    if (!v->valid || v->setup || v->status || v->sig || v->log_error ||
+-        v->stage!=10 || v->log_size!=287 || !phase_guard() ||
+-        bootstrap_verify_disk_inventory()) return 0;
+-    char buf[1024];
+-    if (bootstrap_read_small("/sys/module/pvrsrvkm/parameters/br_memory",buf,sizeof(buf),0) ||
+-        !strstr(buf,"\nbr_rejects=0\n") || !strstr(buf,"\nsvc_fail=0\n") ||
+-        !strstr(buf,"\nsvc_cpuerr=0\n") || !strstr(buf,"\nerr_ta3d=0\n") ||
+-        count_before(buf,"\nbr_calls=",calls) || count_before(buf,"\nop_ta3d=",jobs) ||
+-        count_before(buf,"\nop_context=",ctx)) return 0;
+-    return *jobs==2 && *ctx==1 && *calls>0;
+-}
+-static int zink_report(int attempted,const struct vk_result *x,unsigned calls,unsigned jobs,unsigned ctx)
+-{
+-    return report("zink_attempt=%d\nzink_setup=%d\nzink_status=%d\nzink_signal=%d\n"
+-                  "zink_stage=%d\nzink_completed=%d\nzink_log_size=%d\nzink_log_error=%d\n"
+-                  "zink_warning=%u\nzink_probe=%s\nzink_base_calls=%u\nzink_base_jobs=%u\nzink_base_ctx=%u\n",
+-                  attempted,x->setup,x->status,x->sig,x->stage,x->valid,x->log_size,
+-                  x->log_error,x->um[0],ZINK_PROGRAM_SHA,calls,jobs,ctx);
+-}

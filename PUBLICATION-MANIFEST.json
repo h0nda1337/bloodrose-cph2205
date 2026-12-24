@@ -76,16 +76,16 @@
     },
     {
       "path": "NOTICE.md",
-      "bytes": 1790,
-      "sha256": "12eb81295d96d8623c5354ff48ae023faf942ec0b458b97134298a5126b8ec82",
-      "git_blob_sha1": "7024e5bf7138eb8d52794521e271457c148fe0a8",
+      "bytes": 2399,
+      "sha256": "e38aa42e8d0a9343e863c3e084a565932bb832bac92bba3ec9ec17537977bb80",
+      "git_blob_sha1": "9437a8cf86e6bbc2b0d3689cd40ae8fd7e7fca42",
       "mode": "100644"
     },
     {
       "path": "README.md",
-      "bytes": 4418,
-      "sha256": "ae5d1357ccf0168b39ed7c219515b285bdd8b6b3a172946e3e40abf344cc07fe",
-      "git_blob_sha1": "f32d5743b03be467e8e7fcb96d9706f736023811",
+      "bytes": 5629,
+      "sha256": "e2fda7ccd3d2a37c14ae1dfc6b9140c45a4a7b0898ddb93af982ab16835d4adb",
+      "git_blob_sha1": "3bc540cdd083797f0ee83603bb707ab2a36e832a",
       "mode": "100644"
     },
     {
@@ -4268,6 +4268,937 @@
       "mode": "100644"
     },
     {
+      "path": "diagnostics/bringup-2026-12-24/README.md",
+      "bytes": 2234,
+      "sha256": "1fb8b1c587de346d12f56a878cdfe10f88541d9a5daf943a34a466b34b419af3",
+      "git_blob_sha1": "7ce9add854ca478f7f346f96ea9fe01439bb74dd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/experimental/31r-incomplete.patch",
+      "bytes": 9938,
+      "sha256": "3be1c0a3fea71fbc0e28b102a3bad9030c7b7b3ea108cf924febdcf8863d647b",
+      "git_blob_sha1": "2c12ae63c1f900ff5e69ad988155266b3427e745",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/experimental/README.md",
+      "bytes": 1015,
+      "sha256": "c6a241778f49b2101cd9c04d329d5fc53cd779f2303a0941eee079a0da172f11",
+      "git_blob_sha1": "6a502a514cec49980b65741afd8f7ad1dbee1f63",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/graphics-ahb-31-01/br_ahb.c",
+      "bytes": 4747,
+      "sha256": "08d1bac2c13553ad2eb041bb7f92c654037a8c42ca20baa68e2409e214a155a9",
+      "git_blob_sha1": "211046bbb3b1c93023cc4e0b4244c76f8fefbb1b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/graphics-ahb-31-01/br_ahb.h",
+      "bytes": 1498,
+      "sha256": "70cdad93d66aa8e394eaf8c80f725bb176783d01b5d299aa5774a4b57dd32512",
+      "git_blob_sha1": "b1151dad68f7390dea72878dd1470a60f4502ec7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/graphics-ahb-31-01/run_vm.py",
+      "bytes": 4845,
+      "sha256": "dbb1b37bc3576de0cd01b4595c3b27499e3557f97caab8eb02d50c1eb829637a",
+      "git_blob_sha1": "25f85cef89194cd0b21ffb6576411574302b68af",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/graphics-ahb-31-01/test_ahb.c",
+      "bytes": 6336,
+      "sha256": "01d279f33ab41c5212dd32c0f74c72abb617d6c891400d64f2f959afc96372ae",
+      "git_blob_sha1": "c36667398417400e071769ee6e6651c11e4e25da",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/graphics-ahb-formats-31/format_query.c",
+      "bytes": 4272,
+      "sha256": "f286c2585bf44a9649f108fe4bb0699c985a6e1b05ad5c847b2378ef5df9cfb2",
+      "git_blob_sha1": "40f5bdfb98ad4d1b6c5d80946a880bbf8ebf325e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/02-to-01.patch",
+      "bytes": 36065,
+      "sha256": "48e84d981e2ab46fdcea49e1b29e098be0c9bdd80c4b3f453987de7d074d8c2e",
+      "git_blob_sha1": "fb0376bc3a259417269f2b80568dda1536247b77",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/03-to-02.patch",
+      "bytes": 8827,
+      "sha256": "f97e6cd1331f3d00c2ad48bb2c784dfda97cf19c856963ccfbd411cf38a3c9a6",
+      "git_blob_sha1": "f04d1ee3457d0a51fb8469f2314f667e71ab43d9",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/04-to-03.patch",
+      "bytes": 41547,
+      "sha256": "b774ca04432e6d525a8c045d3f4783599ed915e7fba82fd0621f7e81831fbf04",
+      "git_blob_sha1": "4bc0fef3967fd79c683fc08b110dcc7fd339cd78",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/05-to-04.patch",
+      "bytes": 8543,
+      "sha256": "64d2af036898d49cda018ad6a1fe8d4271933bf35231c432d16cb9b140e9c612",
+      "git_blob_sha1": "f1c3a7edc62bef4bf7978fc419c1b857d905d92f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/06-to-05.patch",
+      "bytes": 10919,
+      "sha256": "928ba5ae6a5e9d067c83c3dd13f53106eb2db01d4922910ce8f8c5e557087a75",
+      "git_blob_sha1": "33f27bbcbb585d9e51a2c40b9987c8da88a0cfc4",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/07-to-06.patch",
+      "bytes": 12167,
+      "sha256": "1687e9e04f49f5447fecc09dc6a59eb970c99a12f70ad4034751ef7f86712aec",
+      "git_blob_sha1": "9117da2e01fc6a2b381caf61a1891b41ee07cb2f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/08-to-07.patch",
+      "bytes": 26650,
+      "sha256": "c0c98a8dea85971404acc2a94df772806a062cb9e3c3e808c837c146e454c02a",
+      "git_blob_sha1": "d65ff2424805c6b3bd7861730ab73145d72d4795",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/09-to-08.patch",
+      "bytes": 3114,
+      "sha256": "2063dbdef78df5fce3d08b5027a3311af679055938eb796e23027d3daf0c12b6",
+      "git_blob_sha1": "4f7da8ea6359ccd56ecd095f63834d653b81f9c6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/ddk/10-to-09.patch",
+      "bytes": 16652,
+      "sha256": "1562f7f552ff1c32dc4e478c6baafec334382277f85eddd2a5a712f7528fdde8",
+      "git_blob_sha1": "57cd4b94aba6bdd0e97737cebc100192b42f5d62",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31i-to-31h.patch",
+      "bytes": 45265,
+      "sha256": "8871070fd5ab22cf592e66d9ab4181d0738767b984746b206d4747597dd873fc",
+      "git_blob_sha1": "6d67cea164d23d4b8545394ac300116a0d5bc104",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31j-to-31i.patch",
+      "bytes": 16734,
+      "sha256": "48e044c306edd30aeccdccf2688b7baec366cf232686c1fb52a90896d9cc5ce1",
+      "git_blob_sha1": "b112984195d10d14aa18fe01bf6b0565e7c9245a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31k-to-31j.patch",
+      "bytes": 48592,
+      "sha256": "ed5e721838849aa5fe9edbf12cb707c964b9dcf08274577f4c2152bc64d3cada",
+      "git_blob_sha1": "ff0398cdc00b04b40bd2118119f0a0ce309fca9a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31l-to-31k.patch",
+      "bytes": 23916,
+      "sha256": "af125e1d44811c0917a803faa06dd3e7105d046522ab7c39fec8984f800d94c6",
+      "git_blob_sha1": "42d36c1269117b6c9abc0b89be417373e699a7ef",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31m-to-31l.patch",
+      "bytes": 26128,
+      "sha256": "c4c3c287c2ed4457b0516856426a9e742f67f4cf01c8009aac1e48ed0ec5e6c5",
+      "git_blob_sha1": "8496db806f7aeb3b38ec349171216634868d0fc8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31n-to-31m.patch",
+      "bytes": 30809,
+      "sha256": "5ca8845205d02c7770170fd8f48843f410b8da1009310151aae49062e564b488",
+      "git_blob_sha1": "bbede5e793692564fe5c47040de918492303e75e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31o-to-31n.patch",
+      "bytes": 24246,
+      "sha256": "5ee34bd1d6d37472c3199dbe680b053cb8a9af193d33b2353996dea29154e042",
+      "git_blob_sha1": "c48d69e43fbf288adc6f0822183b6d734ad91f80",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31p-to-31o.patch",
+      "bytes": 42153,
+      "sha256": "70ec9f940ecaf073ed2521a091e91d1cd20ee53ca1d495af7f11ceeaa9db3e0f",
+      "git_blob_sha1": "f6d01947129dde5b66580e684f8163121b208aab",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/history/hwc/31q-to-31p.patch",
+      "bytes": 51484,
+      "sha256": "c59165ff1182e2c640cf83eff7661fbce8b99283fe08b6e3a1d406adb018caf0",
+      "git_blob_sha1": "94f3956a4e7857c9394a68454b8d180ddcb1ebf2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/board_overlay.py",
+      "bytes": 4807,
+      "sha256": "016164801db4016b0910292a46caedb444299a5ae2ed7bcc83bcfa97eb14190e",
+      "git_blob_sha1": "34456c1b824ee502ace8dcad0f207dd1e03a2763",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/br_cpu_map.h",
+      "bytes": 590,
+      "sha256": "97938126fa57b7988b3f525121524df2e0a07b1e27bda7dbce43f0c3405e4108",
+      "git_blob_sha1": "8f9188582670a28c64d1b3b0f4d970bd77c0792f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/br_mfg.c",
+      "bytes": 11873,
+      "sha256": "79b72acef2bb0c3bf6bec919f1284a1970eed670065562cf6397f0bc70045244",
+      "git_blob_sha1": "7d89db02c817c3a74976760e8ad6326dbfee8eb3",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/br_trace.h",
+      "bytes": 983,
+      "sha256": "03cfb70248a36006a52bb23e0f74c0fd4a1c4a53a99d80be309ac05999a556c0",
+      "git_blob_sha1": "6409587d5b38107a3538618187364efb7c0f23ea",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/build_control.py",
+      "bytes": 2381,
+      "sha256": "9f288989233c515f1b59419966463884a003d5ff8ea555669c2859709dcef627",
+      "git_blob_sha1": "2ac7485b1bc93a47e7eefd5e2837d2b1b3ef3608",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/build_driver.py",
+      "bytes": 17034,
+      "sha256": "452fd11530d600eae2dc1e69b6e065a5629958dcb0c81438aaa631b187afdafb",
+      "git_blob_sha1": "96610ea29f082746c19dba3b0983de1d31b45ea2",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/build_egl.py",
+      "bytes": 4709,
+      "sha256": "b70376db4a6a356a51b768eb426c94a1876e4dfb6ca02f707ccfce2986dc2aa7",
+      "git_blob_sha1": "3ed2fa894dde20482607eec936ca8a7fa43c770b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/build_guest.py",
+      "bytes": 5793,
+      "sha256": "730fd472cd293f197a84510ff860c91194469572207447cbfcc6c238344d6213",
+      "git_blob_sha1": "24cdb144f5d1942c2cc2d1e6eb81f561fb2891e5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/build_mesa.py",
+      "bytes": 3835,
+      "sha256": "7fd17f750007882ea7dc511048f2e9025891aada4f5254480e7f509630b77009",
+      "git_blob_sha1": "ed81098fc070155fc6a47b4c4fbec4541a0e2c31",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/build_probe.py",
+      "bytes": 7648,
+      "sha256": "8ce21617d76e427d7dd1d60b952d577256c7c31d8652a29348d01a337591b1c0",
+      "git_blob_sha1": "d3ca1990186ac3d4512e1a56bc308976b3f14100",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/build_vk.py",
+      "bytes": 5554,
+      "sha256": "c4181be162f1a3c464533c5a214946ce57dee639143b66f847eca4740fc567bd",
+      "git_blob_sha1": "cf4f9a1fe8641425e9100dd8b7eb2c9941a1d507",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/control.c",
+      "bytes": 18127,
+      "sha256": "2ccc6ccbbdbe6d5281aeaf881c4e3acc813767e42990875cae1ccfa08e119505",
+      "git_blob_sha1": "a5b1caa62693ce506e4841093147423cf409dc2c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/drm_guest.c",
+      "bytes": 8771,
+      "sha256": "ee47aa1191e680ad38906422372acd464a433f3c7d625b0e3d8eb15e5af526e3",
+      "git_blob_sha1": "d234d27e2bb4f249a3a5db70cd67bf1b9a226336",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/guest.c",
+      "bytes": 9957,
+      "sha256": "5f6ca5437a7d0b186ebf1e06e7b51c2347112163604648f90c95f1550af14f6d",
+      "git_blob_sha1": "0274320c2ef03a2966d5f0a5ae6b112f5dfe2d17",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/hal.h",
+      "bytes": 4694,
+      "sha256": "5451dac7e048ce14ce13f717b8d4211979c12679a046da107c22c1a780bbf069",
+      "git_blob_sha1": "d809c7f18f959287f4711c5de70cdbabb80c0650",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/link_check.c",
+      "bytes": 843,
+      "sha256": "626a497c920fc85caa4c9bf5b9ac6c533e9962f058fc369b4cadf6d7854cbc43",
+      "git_blob_sha1": "1385ace397bcba148e1061c2fa429d1d76278ec0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/mesa_client.c",
+      "bytes": 6205,
+      "sha256": "a04610fa6b3036d3991aca115772ac740a9f9d74988540f7d4ae01b363777d0d",
+      "git_blob_sha1": "58f4aa03a156c2b048677884b2a52f530812cc79",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/quad.vert",
+      "bytes": 155,
+      "sha256": "7b5e7aab46374dfb04428c3db5232aa67a2b925a96f6ddc57cea446492a0b33c",
+      "git_blob_sha1": "2f120990cccaa04c3cce7f371868be00eb9f6be6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/rgxdefs_km.h",
+      "bytes": 12460,
+      "sha256": "49b2e48c0a70d80a037bb23f1b0851cd5bec51d34187e9204b66b2ef646896da",
+      "git_blob_sha1": "dbec14bf1818ac362682bf837e22a9ae00e48d8b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/rose.frag",
+      "bytes": 394,
+      "sha256": "69bf5b85d544fc2b57902947ed25e1ed26d6fe39f0061d3a4a18797df9dbdc03",
+      "git_blob_sha1": "aa0d8de2c54765b10d2ce870e527a6511108c9f0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/runtime.py",
+      "bytes": 5032,
+      "sha256": "f116d3325ba6e37590999f6b3587a7949ae844a8b28c08fb0fb7a0a27c9e1518",
+      "git_blob_sha1": "04ce7974c27eaebd26420373f0bd78c7d7a39f98",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/system_side.py",
+      "bytes": 3878,
+      "sha256": "fe7d6cc0e9e6c70b84c9626dc655f76eb638efcb81aac4142c3371256616c3a5",
+      "git_blob_sha1": "0720c3041a64d0f6aeb82c1b75c134c927923c19",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/table_layout.py",
+      "bytes": 3966,
+      "sha256": "94c88fdc76efba5e719ba036d1cee6afab06bdc5772afed734108f8270f4f131",
+      "git_blob_sha1": "f1ffac1c470f19523bf035b422fb75dd3e8d355b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/test_guest.c",
+      "bytes": 6713,
+      "sha256": "9db37cc17f1da0cd3cd8e005354df9635f2bf2f9b5229f7d339c1c3d97fbc79c",
+      "git_blob_sha1": "ae45272a784d1128d7b8e685370d76c7f323d885",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/verify.c",
+      "bytes": 18408,
+      "sha256": "eeb0c5609f626a8607cf8928dc52c2ea236348431f716c952b066b503ed1ef4c",
+      "git_blob_sha1": "0af9b755da1aa09d106735a740cf9aff4030209f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vk_events.h",
+      "bytes": 3080,
+      "sha256": "025a3bd29a3e7f54b7175561cd79c1eaa45e5def9f056335e62c97d32ab058d7",
+      "git_blob_sha1": "2aff18be16b4c7f8a6bd3cd99b3f8abd114c46b8",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vk_files.py",
+      "bytes": 7474,
+      "sha256": "867708ee92c7e2b780e211395426192ab904ca992ac722eba6b9d8e028aa7618",
+      "git_blob_sha1": "91898ebb7e544a3f383e646fd23e3d392cf16f18",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vk_runtime.h",
+      "bytes": 3541,
+      "sha256": "6baa01483cc774fac7ba3c08e0ddaf77d786a423e3ea6a0587e8dc6835fca05a",
+      "git_blob_sha1": "95bb55df11f9f9a34b5fb56aac0981859e8dc3fe",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vk_stage.h",
+      "bytes": 7392,
+      "sha256": "f6b5ef39833363277fcbe24cd607bacc840f4ce823024040006fd4875ccee1a1",
+      "git_blob_sha1": "4a18faf65b51a218efbb70462b1cf6a980991085",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_board.py",
+      "bytes": 6210,
+      "sha256": "56fc2178daa6bb7ac06020b635b4ae3e6ed8e951e54e704a4dae6456d8632da9",
+      "git_blob_sha1": "19291c0d573b5def23dd15dec4ecac22ae91bc3f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_dispatch.inc",
+      "bytes": 2068,
+      "sha256": "3b10903e9fbcad984582725cc74ed5785c8dba3e0679b50329ef07a4cb4c661c",
+      "git_blob_sha1": "eb5e9190b3d16390fce94dd3dbd7f23e15626fdb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_init.c",
+      "bytes": 2619,
+      "sha256": "ca9892a855c6e732d35f7421d898c93cf68f4b6675053c9aae4e4c56968a5a58",
+      "git_blob_sha1": "47cba42f25f7c2f6a920d1e83a1f7ccb5a96fe0f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_mmu.inc",
+      "bytes": 1604,
+      "sha256": "658a9d6e0d33cac4898c56737c7a31e3ab99eca104f6da084086defbf89a1878",
+      "git_blob_sha1": "143b563917b4a61504e866a43fff81a2d3f81392",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_notify.inc",
+      "bytes": 3312,
+      "sha256": "ad8c44e6cd7b4d0d1b7ca684c118b4585c90061d40ba56a40c1800d9fe910a96",
+      "git_blob_sha1": "117d4382f12a39e20d3437e801322744ef34c7c6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_pmr.inc",
+      "bytes": 1180,
+      "sha256": "0836fe6866f6bd9449ff6b5fb6a2d10c8525c51ad19269f2f29616337507194a",
+      "git_blob_sha1": "02eeedabecb7ee30506ee73da7227a69cb27e015",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_runtime.c",
+      "bytes": 1856,
+      "sha256": "23d95e47af50b564d984f5641982e934d15a099dcec92e8241b49217d0d598a0",
+      "git_blob_sha1": "298bc0fccea0c7f663596abb0a26b5360df4138f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_runtime.py",
+      "bytes": 4223,
+      "sha256": "5a015e1288c6bc33fe830d891ed0b94ee493a68135da4ff02ae8c19d36cc51aa",
+      "git_blob_sha1": "897292e5fa4934b04366b35dcbe9e6e7fb0e03ae",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_tables.py",
+      "bytes": 5732,
+      "sha256": "502e29fe34504854f6795a75237f5ed303b5e97e9ff52924996d534b74272fe7",
+      "git_blob_sha1": "fdccceaf1fb7539d438069599713c0150364db99",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/vm_test.py",
+      "bytes": 3605,
+      "sha256": "793f290739b35a6011e85e016bb9fe0a55a5f7d4d1e1180d27cc8aa18f52b027",
+      "git_blob_sha1": "6154bde958817bcce54f271de5c351a24435e285",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-memory31-10/zink_check.h",
+      "bytes": 3960,
+      "sha256": "2a30c061d48bdbfc3608b375a5f5e71a9e7f57fcb254c6909acc16e86a2786d7",
+      "git_blob_sha1": "30204ea9480b78754d8dce7f676c5cbff1acc532",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/board_overlay.py",
+      "bytes": 4807,
+      "sha256": "016164801db4016b0910292a46caedb444299a5ae2ed7bcc83bcfa97eb14190e",
+      "git_blob_sha1": "34456c1b824ee502ace8dcad0f207dd1e03a2763",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/br_mfg.c",
+      "bytes": 7014,
+      "sha256": "7e373b877c7f93bbeda03e1941c65b0cc49d2b8a7934dbff51ed7cbf2af5a5b3",
+      "git_blob_sha1": "12a8f5aae7527712657cd25c3642aa4d46901f86",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/br_trace.h",
+      "bytes": 472,
+      "sha256": "7b39a6b6d65d2bb87549564eed9203ab3b02a96e6c4075350ed1d8cc37f6e134",
+      "git_blob_sha1": "6a4763eafd8e6f3d6a5660079cae46df34326366",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/build_driver.py",
+      "bytes": 8710,
+      "sha256": "89c432a2d0a6d21e860f8eda7cafe6e8b0c9dc91f4e261e9f68e90b63d4efd12",
+      "git_blob_sha1": "e3e260f0bfcafd7c2deb2026af1d048c07143e3c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/build_guest.py",
+      "bytes": 4754,
+      "sha256": "3710af4fd8cf1de73578851be9987f6bb13a6e0c860baf5563855608a7212f41",
+      "git_blob_sha1": "a5afb5ab6bbb4a5ae463a41d4976f793ecc89029",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/guest.c",
+      "bytes": 8771,
+      "sha256": "ee47aa1191e680ad38906422372acd464a433f3c7d625b0e3d8eb15e5af526e3",
+      "git_blob_sha1": "d234d27e2bb4f249a3a5db70cd67bf1b9a226336",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/table_layout.py",
+      "bytes": 3952,
+      "sha256": "d8aec4b0a3a1bbd6e618df66396bfeee8f2e761060bc23027fe078850235c37f",
+      "git_blob_sha1": "57610fd69e35c8b2b1318e53cc1aa5b1dcf2bc84",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/test_guest.c",
+      "bytes": 3191,
+      "sha256": "e2a88276c7b03d086b4d68df50b5142a26704cae049c4e620f18b0b5d1df2391",
+      "git_blob_sha1": "f2e0808f5177b7f36ab3c2e0445d50aa7b035c7a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/vm_board.py",
+      "bytes": 6171,
+      "sha256": "041de61a8f59b1ef801eacbf592ce78e34e686740b75fb56ab8e79ee1ad6389f",
+      "git_blob_sha1": "18921442d80dd98b93c7aac22c715c1e984badf5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/vm_init.c",
+      "bytes": 1567,
+      "sha256": "58201dec130d698a8e8e286ce202fe68b76b7b38086346a18e4c0b78cae793b4",
+      "git_blob_sha1": "644c9ecb9a492c1c86d528324663db0f3fa111a5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/vm_mmu.inc",
+      "bytes": 1604,
+      "sha256": "658a9d6e0d33cac4898c56737c7a31e3ab99eca104f6da084086defbf89a1878",
+      "git_blob_sha1": "143b563917b4a61504e866a43fff81a2d3f81392",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/vm_notify.inc",
+      "bytes": 3312,
+      "sha256": "ad8c44e6cd7b4d0d1b7ca684c118b4585c90061d40ba56a40c1800d9fe910a96",
+      "git_blob_sha1": "117d4382f12a39e20d3437e801322744ef34c7c6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/vm_pmr.inc",
+      "bytes": 1180,
+      "sha256": "0836fe6866f6bd9449ff6b5fb6a2d10c8525c51ad19269f2f29616337507194a",
+      "git_blob_sha1": "02eeedabecb7ee30506ee73da7227a69cb27e015",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/vm_tables.py",
+      "bytes": 5548,
+      "sha256": "3ce60136022e010c13b28c4d424f152a4cb6c091e1d6caf2541425e9d313199f",
+      "git_blob_sha1": "10239d119743cfbb8146629de7aafd6168a6fb15",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-screen31-01/vm_test.py",
+      "bytes": 3605,
+      "sha256": "793f290739b35a6011e85e016bb9fe0a55a5f7d4d1e1180d27cc8aa18f52b027",
+      "git_blob_sha1": "6154bde958817bcce54f271de5c351a24435e285",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/board_overlay.py",
+      "bytes": 4807,
+      "sha256": "016164801db4016b0910292a46caedb444299a5ae2ed7bcc83bcfa97eb14190e",
+      "git_blob_sha1": "34456c1b824ee502ace8dcad0f207dd1e03a2763",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/build_probe.py",
+      "bytes": 5383,
+      "sha256": "32134e7d5c7c02ba68d92e123ed90aca238bb317d9ab4f3ab1d0c693b7aae668",
+      "git_blob_sha1": "fdd715ec89d751e3e327fe8558658433b1749abb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/build_vk.py",
+      "bytes": 5270,
+      "sha256": "67ea675a07283fb9cd9cf083c065ce938e2707f398dbeac9675345617a75a042",
+      "git_blob_sha1": "25ee362d77414f96427f3805959e2aa5fd722d92",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/guest.c",
+      "bytes": 9406,
+      "sha256": "452cd3a6f86c81f64636a7c8b5f323f3d2319f1ae142c7f431a26891ae806af4",
+      "git_blob_sha1": "638f22844826e4bdc2766e4533c2b8116167040c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/hal.h",
+      "bytes": 4694,
+      "sha256": "5451dac7e048ce14ce13f717b8d4211979c12679a046da107c22c1a780bbf069",
+      "git_blob_sha1": "d809c7f18f959287f4711c5de70cdbabb80c0650",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/link_check.c",
+      "bytes": 533,
+      "sha256": "ba147c2a1bfc25ab33f16a0767782d7ef59d8d0930c3cc0f9176312398f4d517",
+      "git_blob_sha1": "aee6fe66c0dd2142bc975ea401b5c8ae801986ed",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/quad.vert",
+      "bytes": 155,
+      "sha256": "7b5e7aab46374dfb04428c3db5232aa67a2b925a96f6ddc57cea446492a0b33c",
+      "git_blob_sha1": "2f120990cccaa04c3cce7f371868be00eb9f6be6",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/rose.frag",
+      "bytes": 394,
+      "sha256": "69bf5b85d544fc2b57902947ed25e1ed26d6fe39f0061d3a4a18797df9dbdc03",
+      "git_blob_sha1": "aa0d8de2c54765b10d2ce870e527a6511108c9f0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/runtime.py",
+      "bytes": 5032,
+      "sha256": "f116d3325ba6e37590999f6b3587a7949ae844a8b28c08fb0fb7a0a27c9e1518",
+      "git_blob_sha1": "04ce7974c27eaebd26420373f0bd78c7d7a39f98",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/system_side.py",
+      "bytes": 3878,
+      "sha256": "fe7d6cc0e9e6c70b84c9626dc655f76eb638efcb81aac4142c3371256616c3a5",
+      "git_blob_sha1": "0720c3041a64d0f6aeb82c1b75c134c927923c19",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/test_guest.c",
+      "bytes": 4065,
+      "sha256": "2ed93f7bba7bc80b5e0d613c06e7f232077d4f34f491a291fd94fe04df6d03d7",
+      "git_blob_sha1": "4328dbaa57209e28086c4370fdf7dd14da7281e5",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/verify.c",
+      "bytes": 15394,
+      "sha256": "fafa90a7b977c1dea12bf2e11b405710f97e9c3337226d6e56558f6e89aa9c92",
+      "git_blob_sha1": "2c4a3a63c26d8d7172408058f67e36d471b84608",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/vk_files.py",
+      "bytes": 6515,
+      "sha256": "7832af5be5368b12a3f136155f13f9a0c7e737aa9164c1bc8b541414bee46945",
+      "git_blob_sha1": "4d1c3016d50ce32db70e58770a0ed3735a76d5e1",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/vk_runtime.h",
+      "bytes": 3541,
+      "sha256": "6baa01483cc774fac7ba3c08e0ddaf77d786a423e3ea6a0587e8dc6835fca05a",
+      "git_blob_sha1": "95bb55df11f9f9a34b5fb56aac0981859e8dc3fe",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/vk_stage.h",
+      "bytes": 5083,
+      "sha256": "6d5622de5d7a63000f690eacdf44d0a31080332d17a05a5bf5207ac4cc4dcd69",
+      "git_blob_sha1": "a6ca89ffc8090bf7d23f19eab2c361863b381d8f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/vm_runtime.c",
+      "bytes": 1760,
+      "sha256": "4dd21b60338517d675c5ad8bbab67dd6748270893fddf3e3ffdd737821ef6e70",
+      "git_blob_sha1": "439850ce84ceeda8c2059c086385ace399b6b669",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/kernel-reference/mt6779-powervr-31/ddk-vk31-01/vm_runtime.py",
+      "bytes": 3945,
+      "sha256": "a1f7e9ea11fbc468e5331acd98f6416ec0491399ccbe88bf8a02dcb1b5df13be",
+      "git_blob_sha1": "c15ae37046fd21aa405eab5f3eeded0633f32acc",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31l/br_gles.c",
+      "bytes": 13954,
+      "sha256": "85d46964dfe19fe93151b68cbef7883ece985e487651010d444082c01630ac37",
+      "git_blob_sha1": "92cb2c27a38d72b62275cc85bfa2101ec6a05242",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31n/br_gles.c",
+      "bytes": 19571,
+      "sha256": "93dbc5afab4df62e5b16c975c433e4ae46f110ce3b2cc93129add15176871fc1",
+      "git_blob_sha1": "bcec24e0b96678c8b53352b8994766dbde83f5fd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31o/hwc_client.c",
+      "bytes": 8649,
+      "sha256": "98d080012d264b1283e0d39fb1a28c908f4b410bed4d61b52389e2a97497fb97",
+      "git_blob_sha1": "ded0ab00437ff380e72d354f76cef957de6d95e0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/BrRetainedOutput.h",
+      "bytes": 1367,
+      "sha256": "32eccfd6162904ea61ca5fbd234e53ddda9e7122d6b10eeee6453b61c6eb6235",
+      "git_blob_sha1": "7e0b39375d8617e9e47d623d80440f501439687f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/GuestGlesStats.h",
+      "bytes": 7884,
+      "sha256": "8eb216f4c06f4ddd0ea32ab43e23235f734016fcb77c00601f526f1196b3a1b4",
+      "git_blob_sha1": "0b60226188dcf43820800758fcd819ded3ffcb68",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/br_ahb.c",
+      "bytes": 4747,
+      "sha256": "08d1bac2c13553ad2eb041bb7f92c654037a8c42ca20baa68e2409e214a155a9",
+      "git_blob_sha1": "211046bbb3b1c93023cc4e0b4244c76f8fefbb1b",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/br_ahb.h",
+      "bytes": 1498,
+      "sha256": "70cdad93d66aa8e394eaf8c80f725bb176783d01b5d299aa5774a4b57dd32512",
+      "git_blob_sha1": "b1151dad68f7390dea72878dd1470a60f4502ec7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/br_bounds.h",
+      "bytes": 1687,
+      "sha256": "bf1ceb4636ce55a3587d804b94d01bcd2d13f1d737b07975ff67f3adab66de9e",
+      "git_blob_sha1": "1245b383bb2bbfcef3fd3d4623590052e1faf071",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/br_gles.c",
+      "bytes": 21899,
+      "sha256": "cfab63d1d5eb8dcc40514c4085d163d1fd9322ef0545d2e309bdeeb5c28ffa13",
+      "git_blob_sha1": "4d138ae42eb6488cfb4fee4f5c210a2acac13ffb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/br_gpu_diag.h",
+      "bytes": 2001,
+      "sha256": "5ca02fc9f93edd2d1f81b967abca40b7c89f93c2b389b6e141b0b407bee3cfe5",
+      "git_blob_sha1": "c11f8f107510300a3df7394d495e4952528ac7aa",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/br_layers.h",
+      "bytes": 1853,
+      "sha256": "92098ae507e9c133afea86f3f6a7bdefbd1f4cc28a8168b5094fe83fa9d85013",
+      "git_blob_sha1": "50f50d06810ec77f406894fdb3e82a43e0df8379",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/build_graphics_stats.py",
+      "bytes": 7264,
+      "sha256": "d83a1973f3e3f5f15c7ae7708e8634aba46ea77eba33f1893f8b53791d682174",
+      "git_blob_sha1": "d5ab736c4b83a27805656b1fe34ee5eeb809611c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/build_hwc_stats.py",
+      "bytes": 8346,
+      "sha256": "76e6f13f42b267105a41a452405552a8ececb1b1594e2b357deb540180849d71",
+      "git_blob_sha1": "3b2475c00098f27c470b72d099bf611f38a2e162",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/build_renderer.py",
+      "bytes": 5616,
+      "sha256": "f9232c76d34eee2710d92a32149c0e506a0f1e27c0ad54e11c37c69e1e00d199",
+      "git_blob_sha1": "f957727b3953340f607b337068812fc07aba60ad",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/build_ui.py",
+      "bytes": 7967,
+      "sha256": "eadc7de298e35d6d18a00ee2338ccabb9f3c407910a5627f34ffc0dacaec323f",
+      "git_blob_sha1": "52087ef304d91ab6e3a60fe7a2fd924be51eef3d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/gpu_flags.py",
+      "bytes": 3052,
+      "sha256": "15008fda7402c1cc6096db42a397f0a263d74e3f9cee81bd474c7b7b97ebda78",
+      "git_blob_sha1": "123d20d15e3a1413468ee60713d73b736ac359dd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/gpu_report.py",
+      "bytes": 3714,
+      "sha256": "cf1a6bcac86e39e9138029182010aa45ebdc4052bfe22e95e96d667302115b6d",
+      "git_blob_sha1": "e70aa9583bb463371c09f8e85736a1e9f61a5f6a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/hwc_client.c",
+      "bytes": 9489,
+      "sha256": "9d9b7db4a490a8c4c029fbbab0abb62633e14a00fd702a60873b715d0a99854e",
+      "git_blob_sha1": "1c270d135b0646ceeb76ba3ecf35e090e454f0cd",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/power_gpu.h",
+      "bytes": 8843,
+      "sha256": "dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426",
+      "git_blob_sha1": "1313fd6dda0c9d9cb5248e7cc73943d3cc19f9eb",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/profile31.py",
+      "bytes": 13756,
+      "sha256": "d10175fcd810424b0abdeaf235ff80b8419c8002b7a7df7a0e692249f8b5acbe",
+      "git_blob_sha1": "21dc1e2b1de4b08b628af1ca75740399d69b427d",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/query_graphics.py",
+      "bytes": 3344,
+      "sha256": "a17c4d4b9b9e7d28a00d1963a78bc7b02d0376febf0ebe761b783b55f0ac85d5",
+      "git_blob_sha1": "c5434d659bd038eba6100143626373403dfe58c7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/receive31.py",
+      "bytes": 9875,
+      "sha256": "8057e556b4378cf2f4a946ed79ff20ea9f09398e959f977740a7af7dde472d12",
+      "git_blob_sha1": "fd7ef08f7ecf25ff0a6dd1502379bd13c3041712",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/test_backend.c",
+      "bytes": 3980,
+      "sha256": "609c4e9c8b53b89f75938ea549e2bc9469022b1558ec624de94e29a365720164",
+      "git_blob_sha1": "c0bad2badc2cc208866b6ccfe0bd07de9fcdf583",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/test_bands.c",
+      "bytes": 5437,
+      "sha256": "72701a6dce168beaa9fdf0336e9be5eec625c6dd27c5d001b534e6cc7565c740",
+      "git_blob_sha1": "6b3a226c3d8ec796fd48657bb4222c932e4c3d0a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/test_bands.py",
+      "bytes": 2395,
+      "sha256": "aff0a7b2e53cdbb12e7e7b549387d59332c96f6d0342bc6e46509a4adf74e59d",
+      "git_blob_sha1": "446f1b1cbf72abfee91def758d705eee227f4c1a",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/test_first_open.py",
+      "bytes": 3961,
+      "sha256": "5ebb6583a3fbf98453d684f11faef0b9e715004eae4fedf690c12a02ebe6a6e5",
+      "git_blob_sha1": "c646a3661750b090ce08ca7fd0d3fbeace411d2f",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/test_motion.c",
+      "bytes": 2139,
+      "sha256": "de2a09a9def9c4420214f78b60af2185bb0e555474d3c64da9f378f8b407d182",
+      "git_blob_sha1": "1e3192fbb8a81c997815ef63a88df5a85b7aa9c7",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/test_retained.cpp",
+      "bytes": 4752,
+      "sha256": "bf7109099af7bf8428a5e8e85b69db4a10b33396c442e1cfaf1094ed211d2409",
+      "git_blob_sha1": "3d934192ea1dff21e09fe557cf59f3f1f3aa2ef0",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/test_status.py",
+      "bytes": 3425,
+      "sha256": "4a7cf883036a9678020506543f50897d0a743a0e82d09b807763116fcb648b5e",
+      "git_blob_sha1": "d03c64bc5ed3f6110b6f1a4d0f8956e75c9a7aed",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/ueventd.rc",
+      "bytes": 33,
+      "sha256": "1cc6acee95767c2fcc510e14fc5cd8740f09f171fa9ae4cf49546141532f5499",
+      "git_blob_sha1": "a644f823acc0f48ca070bf3a1098575cfd308e17",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/verify_run31.py",
+      "bytes": 6904,
+      "sha256": "14711135c39f432a39025e423b263320ec0630b060518ccddaa73b0ccfdd1181",
+      "git_blob_sha1": "fac6ca4eaed62c4d57a9a0a6e3eb74dc114ad18c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/vm_dynamic.c",
+      "bytes": 3221,
+      "sha256": "3edc72577fe4fdd25422faff436d192b00ebff2cda56335783ed007a2d0175bf",
+      "git_blob_sha1": "d15a1172705cf4aeb7400e287c9602f2b558296e",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/vm_dynamic.py",
+      "bytes": 6291,
+      "sha256": "367fedf6e5c40fdc473f67c1e314e1659a37de084c6e50adaf266c46928ec27a",
+      "git_blob_sha1": "cf4a39df5e10d23a932434a004ed9adc66e06b43",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/vm_init.c",
+      "bytes": 1532,
+      "sha256": "427d7130c6286ac8834df7894c7269280e649c34e63c46a24cc3fd6c39375148",
+      "git_blob_sha1": "7983e8a16fb5d9a79a80650f742fd93d0cc6049c",
+      "mode": "100644"
+    },
+    {
+      "path": "diagnostics/bringup-2026-12-24/physical-ui-gpu-31q/vm_vndk34.py",
+      "bytes": 5667,
+      "sha256": "59edb39f24a60dd85472c5c544977e43caf3616770fd5e2e3acb0595bcd5cf3f",
+      "git_blob_sha1": "90059fac2c60209a85f403c44259046e5ee9c610",
+      "mode": "100644"
+    },
+    {
       "path": "diagnostics/helpers/bpf/bpf_probe.c",
       "bytes": 8865,
       "sha256": "0a7d25f520e7dfc7d5dcc9956c1064d6925ce7fbf1955df0e3aeb18560cfc0df",
@@ -4625,6 +5556,104 @@
       "mode": "100644"
     },
     {
+      "path": "docs/laboratorio/GPU-kernel31/AHB-31.md",
+      "bytes": 10167,
+      "sha256": "dee1d7a76c0a29f895b4d9414384f92a98257b943fda10b44e2b5f4f18a90ffa",
+      "git_blob_sha1": "e2751b244c385a94ac2298a7c84bc97bf12253f6",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/AVANCE.md",
+      "bytes": 21093,
+      "sha256": "439817734b86fba4c9704d096d0c540ded8a584b4d678e5d1697c54ecfbecd07",
+      "git_blob_sha1": "9b05b740e56e1ad8e12e4a976747422163310c97",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/BASE-19.md",
+      "bytes": 6436,
+      "sha256": "71ac953b67fca62db5fd3e5cf3a1faba82c2d16c364694e415159ebd6f80d432",
+      "git_blob_sha1": "c144f00db27aa0af5dc8a752f6adeeb232368d38",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/EGL-22.md",
+      "bytes": 2768,
+      "sha256": "36542e9643256d1253881fe6074f44d431a79d8fc2f2797a08190c269a0433ad",
+      "git_blob_sha1": "4ac4f7a659eb03931561e26539232ecc25cd4154",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/GLES-31i.md",
+      "bytes": 31531,
+      "sha256": "ac014b7bd17c6707e7458d16a07ae3438ccd50a026b9b9f4f6b98b12d688751f",
+      "git_blob_sha1": "fd891371f85c4fd799039a5475c19d6d46b198b4",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/MESA-21.md",
+      "bytes": 8502,
+      "sha256": "280f2456b08b39392e6080ba71fdaf87cb9ee56f98a2e56b12243745f276ac0f",
+      "git_blob_sha1": "873fcda1b8a9d3748be42013025690a3aca24d14",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/comparar_interfaz.py",
+      "bytes": 4150,
+      "sha256": "43ea72cbcc7d4eb22a1c0442efcf94a6e3b49423de9fbc5672e9d1dc7b9af7f9",
+      "git_blob_sha1": "492181012e918b7dacaeaa24520679f971f0c480",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/reconstruir.py",
+      "bytes": 10708,
+      "sha256": "b6b26d74e3a14e12e45cf14be1e8bb2f06389823cb53cf8ec225bfa77d2bd3c0",
+      "git_blob_sha1": "d29bcbedd1ffda18cdcd8f951ba9859d4c6572cf",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/revisar_reinicios_vm.py",
+      "bytes": 1066,
+      "sha256": "8c2193097dbe9062496e86e8cc1e5626891f45c5a3f6857b925389551337d6bd",
+      "git_blob_sha1": "23b6631da7ef03df15dcbcff2938e4bbf412519f",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/verificar.py",
+      "bytes": 23138,
+      "sha256": "69ee55052630182fe9780c9ad8903740ffb547fb5490b80764bcebed9bcf954c",
+      "git_blob_sha1": "843cb7bde471979005dd6fbae10f58cbb9c0cbf8",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/verificar_ahb.py",
+      "bytes": 2929,
+      "sha256": "cfb0b8aaecae294cc877d8a7d21d7a6b8c84c03db758352748da0e99c67c3c61",
+      "git_blob_sha1": "97f274d418d06e9442b0d2f73956839ab3c9e792",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/verificar_filas.py",
+      "bytes": 5890,
+      "sha256": "46064a9ae18a3cc96abdb2db672d6882d0b10904d4c45163b6b4ba6a4e044da1",
+      "git_blob_sha1": "a7908a11fcca8ce83e725fc7cf95a6c904b53529",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/verificar_sinc.py",
+      "bytes": 4627,
+      "sha256": "5f4ce503a39984e9f90e6b2263ed50c7afbfdada88cddb3d681f38cec9040a0d",
+      "git_blob_sha1": "d038abbb0415f61c9b53f3142d6a2e338dbec8f9",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/laboratorio/GPU-kernel31/verification.json",
+      "bytes": 27746,
+      "sha256": "198ad880c683779a56b0d750d3e9ce24ce0409970d9333b8a0cbafdad1cd1797",
+      "git_blob_sha1": "63c7122ecea0c003b92a8992035aeeae206a1aa2",
+      "mode": "100644"
+    },
+    {
       "path": "docs/phone-2026-12-21.md",
       "bytes": 5452,
       "sha256": "dc7ed6fc0f7ce3176019cfb6ce08c105bd40a95430c5eec29083d2f31d61621d",
@@ -4640,9 +5669,9 @@
     },
     {
       "path": "docs/progress.md",
-      "bytes": 4955,
-      "sha256": "764770d9faf291251db50fcb67c4bbce6f60a768af803d4958036e6b8c15e553",
-      "git_blob_sha1": "687e3e60f42a4c3a0282718d2992db8d2fb15054",
+      "bytes": 5230,
+      "sha256": "5dd8bcf5981ae047d1df98dbf59a9a99751471551203bd2f794b2e54b1bef9b3",
+      "git_blob_sha1": "e4fccb8ba5a6b2bc8d9029cbb74c96b14b18c990",
       "mode": "100644"
     },
     {
@@ -4661,9 +5690,9 @@
     },
     {
       "path": "docs/roadmap.md",
-      "bytes": 2602,
-      "sha256": "bbdc8f809f6ac3341e35100b688b422b7560683f0364d5d1dc78c34ebf434591",
-      "git_blob_sha1": "a3dcb9905c806d9a9a368b6ac587966e64a491ad",
+      "bytes": 3109,
+      "sha256": "226d5d5f2e44d4ca20a6ff0cb1892d34aa97d1a25bd322a9e03802478716f462",
+      "git_blob_sha1": "90a8cad3a3999919df2fb70edda8f1dd040078de",
       "mode": "100644"
     },
     {
@@ -4962,9 +5991,23 @@
     },
     {
       "path": "proof/README.md",
-      "bytes": 1104,
-      "sha256": "1e6ffc027f3830b76afc1090b60b3c8ed2cd11ae7e636e900615202209963548",
-      "git_blob_sha1": "2e316999708e4fa5cbe9ed758b875ba5ba100389",
+      "bytes": 1457,
+      "sha256": "7109b38ad05f86a34039b807c8156b87ebcab95f81522c879784f0ca3fae273e",
+      "git_blob_sha1": "95117a7d82e1f16232cf8f4227c028de9468f92b",
+      "mode": "100644"
+    },
+    {
+      "path": "proof/compositor-31q.json",
+      "bytes": 2805,
+      "sha256": "bf0f4e9ca0cca2142c2f071f56a9b2472acea9fd1ab898cb4b74ef949b2ea189",
+      "git_blob_sha1": "69ab02d2b2256907cbe865cdd16097edc011a7dc",
+      "mode": "100644"
+    },
+    {
+      "path": "proof/gm9446-formats-2026-12-24.json",
+      "bytes": 9030,
+      "sha256": "3d6c1f35911dc8236862657182f4eac98191f4b0fdaae32b9eb7c1bed8559193",
+      "git_blob_sha1": "44d22c4b8fe231f697d7d583ebd61a987623828c",
       "mode": "100644"
     },
     {
@@ -5038,5 +6081,5 @@
       "mode": "100644"
     }
   ],
-  "latest_progress_date": "2026-12-21"
+  "latest_progress_date": "2026-12-24"
 }

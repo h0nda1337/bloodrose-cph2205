@@ -1,0 +1,513 @@
+--- a/br_gles.c
++++ b/br_gles.c
+@@ -18,35 +18,11 @@
+ #endif
+ #include "br_bounds.h"
+ 
+-/* The previous readback is private to this serialized EGL context. Never
+- * infer unchanged pixels from a gralloc address, buffer age or a hash.
+- * Pack the logical crop only, comparing every byte before skipping an
+- * upload. No borrowed addresses survive the call. */
+-#define BR_PIXEL_BUDGET (24u*1024u*1024u)
+-struct br_band { int lo,hi; const uint8_t *packed; };
+-struct br_match {
+-    int x,y,w,h,sw,sh,format,blend,transform;
+-    float rgba[4],opacity;
+-};
+-struct br_history {
+-    struct br_match layout[BR_LIMIT];
+-    int width,height;
+-    unsigned count;
+-    size_t capacity;
+-    uint8_t *pixels;
+-};
+-#ifdef BR_HOST_TEST
+-static size_t test_row_uploads,test_row_reads;
+-void br_test_cost(size_t *writes,size_t *reads) {
+-    *writes=test_row_uploads; *reads=test_row_reads;
+-}
+-#endif
+ struct br_texture {
+     GLuint handle;
+     int w,h,kind;
+ };
+ struct br_state {
+-    struct br_history prev;
+     EGLDisplay display;
+     EGLSurface surface;
+     EGLContext context;
+@@ -225,63 +201,7 @@
+         !eglMakeCurrent(s->display,s->surface,s->surface,s->context)) return BR_CURRENT;
+     return s->ready?BR_DONE:br_pipeline(s);
+ }
+-static int br_visible(const struct br_target *t,const struct br_layer *l) {
+-    return l->opacity && l->x<t->width && l->y<t->height && l->x+l->w>0 && l->y+l->h>0;
+-}
+-static struct br_match br_stamp(const struct br_layer *l) {
+-    struct br_match d={.x=l->x,.y=l->y,.w=l->w,.h=l->h,.format=l->format,
+-        .blend=l->blend,.transform=l->transform,.opacity=l->opacity};
+-    if (l->format==BR_SOLID) memcpy(d.rgba,l->rgba,sizeof(d.rgba));
+-    else { d.sw=l->sw; d.sh=l->sh; }
+-    return d;
+-}
+-static struct br_band br_changes(struct br_history *prev,const struct br_target *t,
+-                                  struct br_band *bands) {
+-    const struct br_band full={0,t->height,NULL};
+-    size_t size=0;
+-    int same=prev->width==t->width && prev->height==t->height && prev->count==t->count;
+-    for (unsigned i=0;i<t->count;++i) {
+-        const struct br_layer *l=&t->layers[i];
+-        struct br_match now=br_stamp(l);
+-        if (memcmp(&now,&prev->layout[i],sizeof(now))) same=0;
+-        prev->layout[i]=now;
+-        if (l->format==BR_SOLID || !br_visible(t,l)) continue;
+-        size+=(size_t)l->sw*l->sh*(l->format==BR_565?2:4);
+-    }
+-    prev->count=0;
+-    if (!size || size>BR_PIXEL_BUDGET || !br_grow(&prev->pixels,&prev->capacity,size))
+-        return full; /* Leave bands unset for the original upload path. */
+-    prev->width=t->width; prev->height=t->height; prev->count=t->count;
+-    struct br_band changed={t->height,0,NULL};
+-    size_t offset=0;
+-    for (unsigned i=0;i<t->count;++i) {
+-        const struct br_layer *l=&t->layers[i];
+-        if (l->format==BR_SOLID || !br_visible(t,l)) continue;
+-        const size_t bpp=l->format==BR_565?2:4,row=(size_t)l->sw*bpp;
+-        const uint8_t *src=(const uint8_t *)l->base+(size_t)l->sy*l->stride+l->sx*bpp;
+-        uint8_t *dst=prev->pixels+offset;
+-        offset+=row*l->sh;
+-        int lo=0,hi=l->sh;
+-        if (same) {
+-            while (lo<hi && !memcmp(dst+lo*row,src+(size_t)lo*l->stride,row)) ++lo;
+-            while (hi>lo && !memcmp(dst+(hi-1)*row,src+(size_t)(hi-1)*l->stride,row)) --hi;
+-        }
+-        bands[i]=(struct br_band){lo,hi,dst};
+-        if (hi==lo) continue;
+-        if (row==(size_t)l->stride) memcpy(dst+lo*row,src+lo*row,row*(hi-lo));
+-        else for (int y=lo;y<hi;++y) memcpy(dst+y*row,src+(size_t)y*l->stride,row);
+-        int exact=!l->transform && l->sw==l->w && l->sh==l->h;
+-        int y0=l->y+(exact?lo:0), y1=l->y+(exact?hi:l->h);
+-        if (y0<changed.lo) changed.lo=y0;
+-        if (y1>changed.hi) changed.hi=y1;
+-    }
+-    if (changed.lo<0) changed.lo=0;
+-    if (changed.hi>t->height) changed.hi=t->height;
+-    /* Always do a real draw for the presentation counter. A transition,
+-     * empty range or new geometry deliberately gets a full frame. */
+-    return same && changed.lo<changed.hi ? changed : full;
+-}
+-static int br_upload(struct br_state *s,const struct br_layer *l,unsigned index,const struct br_band *band) {
++static int br_upload(struct br_state *s,const struct br_layer *l,unsigned index) {
+     if (l->format==BR_SOLID) {
+         glBindTexture(GL_TEXTURE_2D,s->white);
+         return BR_DONE;
+@@ -291,8 +211,7 @@
+     int bpp=l->format==BR_565?2:4;
+     const uint8_t *p=(const uint8_t *)l->base+(size_t)l->sy*l->stride+(size_t)l->sx*bpp;
+     const size_t row=(size_t)w*bpp;
+-    if (band->packed) p=band->packed;
+-    else if (row!=(size_t)l->stride || (bpp==2 && ((uintptr_t)p&1))) {
++    if (row!=(size_t)l->stride || (bpp==2 && ((uintptr_t)p&1))) {
+         if (!br_grow(&s->input,&s->in_cap,row*h)) return BR_STORAGE;
+         for (int k=0;k<h;k++) memcpy(s->input+k*row,p+(size_t)k*l->stride,row);
+         p=s->input;
+@@ -304,16 +223,9 @@
+     br_filter((rotated?h:w)==l->w && (rotated?w:h)==l->h?GL_NEAREST:GL_LINEAR);
+     GLenum format=bpp==2?GL_RGB:GL_RGBA;
+     GLenum type=bpp==2?GL_UNSIGNED_SHORT_5_6_5:GL_UNSIGNED_BYTE;
+-    if (tex->w==w && tex->h==h && tex->kind==bpp) {
+-        const int lo=band->packed?band->lo:0,hi=band->packed?band->hi:h;
+-        if (hi>lo) glTexSubImage2D(GL_TEXTURE_2D,0,0,lo,w,hi-lo,format,type,p+row*lo);
+-#ifdef BR_HOST_TEST
+-        test_row_uploads+=(size_t)(hi-lo);
+-#endif
+-    } else {
+-#ifdef BR_HOST_TEST
+-        test_row_uploads+=(size_t)h;
+-#endif
++    if (tex->w==w && tex->h==h && tex->kind==bpp)
++        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,format,type,p);
++    else {
+         glTexImage2D(GL_TEXTURE_2D,0,format,w,h,0,format,type,p);
+         tex->w=w; tex->h=h; tex->kind=bpp;
+     }
+@@ -322,13 +234,6 @@
+ static int br_draw(struct br_state *s,const struct br_target *t) {
+     const size_t row=(size_t)t->width*4;
+     if (!br_grow(&s->output,&s->out_cap,row*t->height)) return BR_STORAGE;
+-    struct br_band bands[BR_LIMIT]={0};
+-    struct br_band region=br_changes(&s->prev,t,bands);
+-    int partial=region.lo!=0 || region.hi!=t->height;
+-    if (partial) {
+-        glEnable(GL_SCISSOR_TEST);
+-        glScissor(0,region.lo,t->width,region.hi-region.lo);
+-    }
+     glClearColor(0,0,0,1);
+     glClear(GL_COLOR_BUFFER_BIT);
+     for (unsigned i=0;i<t->count;i++) {
+@@ -336,7 +241,7 @@
+         if (l->x>=t->width || l->y>=t->height || l->x+l->w<=0 || l->y+l->h<=0 ||
+             !l->opacity) continue;
+         if (l->w>s->max_x || l->h>s->max_y) return BR_LIMITS;
+-        int err=br_upload(s,l,i,bands+i);
++        int err=br_upload(s,l,i);
+         if (err) return err;
+         GLfloat v[16];
+         for (int j=0;j<4;j++) {
+@@ -363,14 +268,9 @@
+         glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+     }
+     if (glGetError()!=GL_NO_ERROR) return BR_DRAW;
+-    /* Rebuild all layers of the damaged band. Keep the last validated
+-     * readback outside this band, independent of pbuffer preservation. */
+-    if (partial) glDisable(GL_SCISSOR_TEST);
+-    glReadPixels(0,region.lo,t->width,region.hi-region.lo,GL_RGBA,GL_UNSIGNED_BYTE,
+-                 s->output+row*region.lo);
+-#ifdef BR_HOST_TEST
+-    test_row_reads+=(size_t)(region.hi-region.lo);
+-#endif
++    /* Full synchronous transfer is intentional in the first integration.
++     * The caller's scanout is untouched until all rendering has succeeded. */
++    glReadPixels(0,0,t->width,t->height,GL_RGBA,GL_UNSIGNED_BYTE,s->output);
+     if (glGetError()!=GL_NO_ERROR) return BR_READ;
+     return BR_DONE;
+ }
+@@ -400,7 +300,7 @@
+         if (s->context) eglDestroyContext(s->display,s->context);
+         eglTerminate(s->display);
+     }
+-    free(s->prev.pixels); free(s->input); free(s->output);
++    free(s->input); free(s->output);
+     memset(s,0,sizeof(*s));
+ }
+ #ifdef BR_HOST_TEST
+--- a/build_graphics_stats.py
++++ b/build_graphics_stats.py
+@@ -10,9 +10,9 @@
+ PRIVATE=LAB/'private'
+ G31='1c445335f25d20237f1699a6b2923f58911a1021b337ff77fe3e6d7d78cec2ff'
+ HWC='aa3a09149033f01ec2ba98f55c846a808f43c363aacd8f78b6287fbee91ee47e'
+-RENDER='e21dd19ebc185b6b2586c4f4273b68505b6fb9f26eba577191d2d9aadeb8d002'
++RENDER='ff8002cc6087cd07f9f80b79026fbbb071df5519e08cdb9c742c0cd9eb472ac0'
+ F72='91daf8bce21355b6235339605c832a13defe1c88c2308ce156d25dc3f7c2d499'
+-NAME='br31m-graphics.erofs.img'
++NAME='br31l-graphics.erofs.img'
+ RC='etc/init/hwc3.rc'
+ SYNC='etc/ueventd.rc'
+ SYNC_PIN='1cc6acee95767c2fcc510e14fc5cd8740f09f171fa9ae4cf49546141532f5499'
+@@ -95,7 +95,7 @@
+                 with tar.open('xb') as fh:
+                     recipe.vm.write_tar(fh,wanted,lambda n:inputs.get(n,tree/n))
+                 sp.run(['mkfs.erofs','--tar=f','-b4096','-zlz4hc,9','-C4096','--preserve-mtime',
+-                    '-Uf38337d7-7bda-4c0b-a651-f8f13902942b','-E^xattr-name-filter',image,tar],
++                    '-Udec361f9-3846-4667-8b44-50fd2345a360','-E^xattr-name-filter',image,tar],
+                     check=True,stdout=sp.DEVNULL,env=dict(os.environ,SOURCE_DATE_EPOCH='1702768060'))
+         sig=digest(image)
+         with recipe.mounted(image,sig) as tree:
+@@ -108,10 +108,10 @@
+             need(compare['verified'] and compare['hardlink_groups_preserved'],'metadata')
+         delta=sorted(k for k in inv if inv[k]!=wanted[k])
+         need(delta==sorted([primary,RC,'lib64','lib64/hw','etc']),'unrelated edits')
+-        ref=HERE.parent/'physical-ui-gpu-31l/graphics-02/verification.json'
+-        paired=json.loads(pinned(ref,'2b2ea8701a27d4c1b1ba44b10a013218415d65e6f49c90277a323af646cac596').read_bytes())['inventory']
+-        need(wanted.keys()==paired.keys() and [n for n in paired if paired[n]!=wanted[n]]
+-             ==['lib64/libbr_gles.so'],'only GLES backend in L versus M')
++        ref=HERE.parent/'physical-ui-gpu-31k/graphics-02/verification.json'
++        paired=json.loads(pinned(ref,'9770fb7dbcb5ecfcd36528a2199f54cea6e0b5adec0d0b6f9bfbb98209cc773f').read_bytes())['inventory']
++        need(wanted.keys()-paired.keys()=={SYNC} and paired.keys()<=wanted.keys()
++             and [name for name in paired if paired[name]!=wanted[name]]==['etc'],'only ueventd in K versus L')
+         receipt=dict(image=NAME,image_sha256=sig,size=image.stat().st_size,control_sha256=G31,
+             control_image_sha256=control['image_sha256'],parent=old.BEFORE,idc_sha256=old.IDC,
+             primary=primary,composer_sha256=wanted[primary]['sha256'],renderer=RENDER,hwc=HWC,
+--- a/build_ui.py
++++ b/build_ui.py
+@@ -1,4 +1,4 @@
+-"""#31m. Add the PowerVR boot path and bounded HWC status to the original UI."""
++"""#31l. Add the PowerVR boot path and bounded HWC status to the original UI."""
+ import json,sys,re,subprocess
+ from pathlib import Path
+ from hashlib import sha256
+@@ -8,7 +8,7 @@
+ PRE=ROOT/'physical-ui-sim-31g'
+ OUT=HERE/'launcher-01'
+ GFX=HERE/'graphics-02'
+-GFX_PIN='af280dc523a3d77e8237562d23f587a6f15de080e2bdf72b0ce1ce875b0a8709'
++GFX_PIN='2b2ea8701a27d4c1b1ba44b10a013218415d65e6f49c90277a323af646cac596'
+ PRE_PIN='52f832b6aadb9904d6f08f731c5fab5b82112af9c84976adaa34efaa79b9c9fa'
+ PRE_ELF='8d596b9071b8202de74a6fe6e78ecceb0753603fedf0d0b5dbd7d466860f3e6d'
+ FLAGS='0566ae575b29dcdba10fafdd62083dd8025c18df267cbbdbc80126599b3f85a6'
+@@ -100,7 +100,7 @@
+     after=derive(source,volumes)
+     def report(control,files,raw):
+         d=observer.report_for(control,files,raw)
+-        return d|dict(scope='CPH2205 #31m. Android GLES damage bands on synchronized GPU, manual GLES HWC preview.',
++        return d|dict(scope='CPH2205 #31l. Android GPU sync device in vendor ueventd profile, manual GLES HWC preview.',
+             immediate_parent_sha256=PRE_PIN,immediate_parent_binary_sha256=PRE_ELF,
+             graphics_evidence_sha256=GFX_PIN,composer_sha256=meta['composer_sha256'],
+             rro_sha256=meta['rro_sha256'],graphics_changed_sources=CHANGED,
+--- a/profile31.py
++++ b/profile31.py
+@@ -1,4 +1,4 @@
+-"""#31m. Private, manual Android display with a verified PowerVR graphics backend."""
++"""#31l. Private, manual Android display with a verified PowerVR graphics backend."""
+ from pathlib import Path
+ from hashlib import sha256
+ from importlib.util import spec_from_file_location, module_from_spec
+@@ -9,8 +9,8 @@
+ CTRL = ROOT/'physical-ui-route-31c'
+ MANUAL = ROOT/'physical-ui-manual-31d'
+ LAUNCHER = HERE/'launcher-01'
+-COMPILE31 = '4ec627abb9bba6005ae4ca9aa037e3a687f4ff55040fe9927ef29547166be8d2'
+-ELF31 = '5966ab25c0a0a66a56a8d80ff700e620d843d991d8229a55f515da5253b123ca'
++COMPILE31 = '6e847ac1e39e059661e3ec25548846fe0c8c003748158507172214af7b1b5dfb'
++ELF31 = 'a32369a9db76c08e169a582f093ec7d3dfa4485f9841acf24f7adbaf2b565fd6'
+ MODE = '53a072c69f1a59a486038d27331cc80147cd83115c11d44200979e7d769f63e9'
+ 
+ def _load(key,path,expected):
+@@ -26,23 +26,23 @@
+ ref = _load('display31g',ROOT/'physical-ui-sim-31g/profile31.py','8c3dacf3c2052de580bcf3e80ca5610f137d6e8a2047712d1afc828c02e0a03e')
+ need,read,pack,volumes=ref.need,ref.read,ref.pack,ref.volumes
+ mode=ref.mode
+-MANIFEST31='5b13805e17cd8b781cdafd465c30196d045c86ad802ae7fe7382f37a0aba578b'
+-BUNDLE_SHA,BUNDLE_BYTES='272018a2eb918e6c58422022da50f7bffbbaa929ad55097a3fdc4a34fd767e21',3215290368
++MANIFEST31='d859c11b8691f53ecfa8f6bb8f3b60dd2dfe47ee26cb0f8201bfcc3542ed395b'
++BUNDLE_SHA,BUNDLE_BYTES='17152b8b8d5465addbcd144cfcf02186e4c6cc83fb1ecef5945819836288db80',3215290368
+ GFX=HERE/'graphics-02'
+ CHANGES={
+-    "scope": "CPH2205 #31m. Android GLES damage bands on synchronized GPU, manual GLES HWC preview.",
+-    "elf_sha256": "5966ab25c0a0a66a56a8d80ff700e620d843d991d8229a55f515da5253b123ca",
++    "scope": "CPH2205 #31l. Android GPU sync device in vendor ueventd profile, manual GLES HWC preview.",
++    "elf_sha256": "a32369a9db76c08e169a582f093ec7d3dfa4485f9841acf24f7adbaf2b565fd6",
+     "elf_bytes": 2305608,
+     "pinned_source_sha256": {
+         "handoff/bootstrap_assets.generated.h": "2fca2992e6871e3321bb5435ac5a480674f83603a0370778f854b00ab366b23a",
+-        "volume_pins.h": "e0696e8d50a51810850421fb1dbff33467a1d0d55a3893eff60033d4a9fe4026",
++        "volume_pins.h": "554804a5efb66e8ee75c9fa1a489a4a7ab0f2390e94ef6bbbcffc0fbf78a2a11",
+         "handoff/ram14/physical_ram14.c": "9369110cffd9eeaa0a85b00a1e1c332b960018d9bc15ff544bb403eccf444d9a",
+         "handoff/ram14/physical_main.h": "761b8995880483e1c6883ceacea573b9dd0c520ce7d916d9dcd551cdc7599799",
+         "handoff/ram14/observer.h": "a2d6124ad3ef360cb09c305f4c9d399296da566b3ce64618c8fe734aad0491d6",
+         "handoff/ram14/power_gpu.h": "dfc20f7b31539d28a1c5c05c48df0bff75227c1840cb4babda0b0827b9753426"
+     },
+-    "manifest_sha256": "5b13805e17cd8b781cdafd465c30196d045c86ad802ae7fe7382f37a0aba578b",
+-    "provisional_bundle_sha256": "272018a2eb918e6c58422022da50f7bffbbaa929ad55097a3fdc4a34fd767e21",
++    "manifest_sha256": "d859c11b8691f53ecfa8f6bb8f3b60dd2dfe47ee26cb0f8201bfcc3542ed395b",
++    "provisional_bundle_sha256": "17152b8b8d5465addbcd144cfcf02186e4c6cc83fb1ecef5945819836288db80",
+     "provisional_bundle_bytes": 3215290368,
+     "display_report": {
+         "kernel_build": 31,
+@@ -55,7 +55,7 @@
+         "touch_protocol": "BRTCH/2",
+         "input_protocol": "BRINPUT/4"
+     },
+-    "graphics_evidence_sha256": "af280dc523a3d77e8237562d23f587a6f15de080e2bdf72b0ce1ce875b0a8709",
++    "graphics_evidence_sha256": "2b2ea8701a27d4c1b1ba44b10a013218415d65e6f49c90277a323af646cac596",
+     "composer_sha256": "22468dd1fd2e37f7847832925904793c6f8099beb8995f6df9ef57b29ce9af3c",
+     "flags_sha256": "0566ae575b29dcdba10fafdd62083dd8025c18df267cbbdbc80126599b3f85a6",
+     "input_report_source_sha256": "f544c754e4036411fae1d1ff454fa36b7bb5762dbdebd536d673c782dfd01ade",
+@@ -109,7 +109,7 @@
+          and all(pack.sha(after[k])==v for k,v in CHANGES['pinned_source_sha256'].items()),
+          'Unexpected source delta')
+ def launcher(number,compile_sha,manifest_sha):
+-    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31m')
++    need((number,compile_sha,manifest_sha)==(31,COMPILE31,MANIFEST31),'Expected #31l')
+     folder, original, control_volumes = ref.launcher(31,ref.COMPILE31,ref.MANIFEST31)
+     compiled = json.loads(read(LAUNCHER/'compile.json',COMPILE31),object_pairs_hook=pack.unique_keys)
+     validate_meta(compiled,original)
+--- a/receive31.py
++++ b/receive31.py
+@@ -29,7 +29,7 @@
+ 
+ def _check_summary(summary, build, build_sha, compiled):
+     r.need(summary == dict(
+-        arm="gpu-31m", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
++        arm="gpu-31l", candidate_sha256=build["candidate_sha256"], kernel_sha256=r.IMAGE_SHA,
+         policy_sha256=compiled["policy_sha256"], build_sha256=build_sha,
+         compile_receipt_sha256=r.COMPILE31, volume_manifest_sha256=r.MANIFEST31,
+         manifest=(r.LAUNCHER/"manifest.json").relative_to(ROOT).as_posix()),
+@@ -168,7 +168,7 @@
+ 
+ 
+ def collect31(run: Path) -> int:
+-    """Receive only a validated gpu-31m run. Return code denotes telemetry, not Android UI success."""
++    """Receive only a validated gpu-31l run. Return code denotes telemetry, not Android UI success."""
+     run, preflight_sha, compiled, volumes, summary = _validated31(run)
+     source = run / "preflight.json"
+ 
+--- a/test_bands.c
++++ /dev/null
+@@ -1,94 +0,0 @@
+-/* SPDX-License-Identifier: MIT
+- * Compare the original full-frame renderer with the stripe renderer.
+- * Only synthetic inputs. No device connection, display or file output. */
+-#include "br_bounds.h"
+-#include <stdlib.h>
+-#include <stdio.h>
+-#include <string.h>
+-#define CHECK(e) do { if (!(e)) { fprintf(stderr,"line %d: %s\n",__LINE__,#e); exit(1); } } while (0)
+-int ref_compose(const struct br_target *);
+-void ref_end(void);
+-void br_test_end(void);
+-void br_test_cost(size_t *,size_t *);
+-static size_t frames,pixels;
+-static void pair(struct br_target *t,uint8_t *a,uint8_t *b,int uploads,int reads) {
+-    size_t old_w,old_r,w,r;
+-    br_test_cost(&old_w,&old_r);
+-    memset(a,0xa9,t->length); memset(b,0xa9,t->length);
+-    t->base=a;
+-    CHECK(!ref_compose(t));
+-    t->base=b;
+-    CHECK(!br_compose_v1(t));
+-    br_test_cost(&w,&r);
+-    if (memcmp(a,b,t->length)) {
+-        for (size_t i=0;i<t->length;++i) if (a[i]!=b[i]) {
+-            fprintf(stderr,"frame %zu first differing byte %zu ref=%d actual=%d\n",frames,i,a[i],b[i]);break;
+-        }
+-        exit(3);
+-    }
+-    /* The initial backend self-test uploads and reads a 2x2 pattern. */
+-    if (!frames) {old_w+=2;old_r+=2;}
+-    if ((reads>=0 && r-old_r!=(size_t)reads) || (uploads>=0 && w-old_w!=(size_t)uploads))
+-        fprintf(stderr,"frame %zu %dx%d expected %d/%d, got %zu/%zu\n",frames,t->width,t->height,
+-                uploads,reads,w-old_w,r-old_r);
+-    if (reads>=0) CHECK(r-old_r==(size_t)reads);
+-    if (uploads>=0) CHECK(w-old_w==(size_t)uploads);
+-    frames++; pixels+=(size_t)t->width*t->height;
+-}
+-static void exercise(int width,int height) {
+-    int pitch=width*4+32;
+-    size_t bytes=(size_t)pitch*height;
+-    uint8_t *a=malloc(bytes),*b=malloc(bytes),*s=malloc(bytes),*u=malloc(bytes);
+-    CHECK(a&&b&&s&&u);
+-    for (size_t i=0;i<bytes;i++) s[i]=(uint8_t)(i*73+i/127);
+-    struct br_target t={.abi=BR_ABI,.count=2,.length=bytes,.width=width,.height=height,.stride=pitch,
+-        .layers={{.base=s,.length=bytes-32,.format=BR_RGBA,.blend=BR_REPLACE,.width=width,
+-           .height=height,.stride=pitch,.sw=width,.sh=height,.w=width,.h=height,.opacity=1},
+-           {.x=-3,.y=4,.w=17,.h=32,.format=BR_SOLID,.blend=BR_PREMULT,.opacity=0.6f,.rgba={1,.2f,0,.85f}}}};
+-    pair(&t,a,b,height,height);
+-    /* Unchanged pixels in a different buffer with modified padding. */
+-    memcpy(u,s,bytes); u[width*4]=17; t.layers[0].base=u;
+-    pair(&t,a,b,0,height);
+-    u[0]^=100; pair(&t,a,b,1,1);
+-    u[bytes-34]^=100; pair(&t,a,b,1,1);
+-    u[10*pitch]^=101; u[13*pitch+2]^=75;
+-    pair(&t,a,b,4,4);
+-    t.layers[1].rgba[2]=.3f; pair(&t,a,b,height,height);
+-    t.layers[1].y=-20; pair(&t,a,b,height,height);
+-    t.layers[1]=t.layers[0]; t.layers[1].base=s; t.layers[1].blend=BR_COVERAGE;
+-    pair(&t,a,b,2*height,height);
+-    s[16*pitch+3]^=123; u[19*pitch]^=129;
+-    pair(&t,a,b,2,4);
+-    t.layers[0].opacity=0;
+-    pair(&t,a,b,height,height);
+-    t.layers[0].opacity=1;
+-    pair(&t,a,b,2*height,height);
+-    /* Handle changes of viewport, crop, format, alpha, clipping and order. */
+-    for (int k=0;k<(width>500?9:122);++k) {
+-        struct br_layer *p=&t.layers[1];
+-        p->transform=k%8;
+-        p->x=k%11-4; p->y=k%13-7;
+-        p->sx=4; p->sy=k%3; p->sw=width-7; p->sh=height-5;
+-        p->w=width-1; p->h=height-2;
+-        p->format=k%5==1?BR_565:(k%2?BR_RGBA:BR_RGBX);
+-        p->blend=k%3; p->opacity=(float)(k%8+1)/8.f;
+-        pair(&t,a,b,-1,height);
+-        s[9*pitch+19]^=113;
+-        pair(&t,a,b,1,-1);
+-    }
+-    t.count=1; t.layers[0].y=-3; pair(&t,a,b,height,height);
+-    u[4*pitch+1]^=32; pair(&t,a,b,1,1);
+-    t.layers[0].y=height+2; pair(&t,a,b,0,height);
+-    t.layers[0].y=1; pair(&t,a,b,height,height);
+-    if (width>500) {
+-        t.count=3;t.layers[1]=t.layers[0];t.layers[2]=t.layers[0];
+-        pair(&t,a,b,3*height,height); pair(&t,a,b,3*height,height);
+-        t.count=1;pair(&t,a,b,height,height);
+-    }
+-    free(a);free(b);free(s);free(u);
+-}
+-int main(void) {
+-    exercise(49,53); exercise(1080,2400);
+-    printf("Reference 31l vs 31m: %zu frames, %zu exact pixels, stride padding intact\n",frames,pixels);
+-    br_test_end(); ref_end(); return 0;
+-}
+--- a/test_bands.py
++++ /dev/null
+@@ -1,29 +0,0 @@
+-#!/usr/bin/env python3
+-"""Offline regression tests for physical-ui-gpu-31m. Uses llvmpipe on WSL."""
+-from pathlib import Path
+-import os, subprocess, tempfile, hashlib
+-here=Path(__file__).resolve().parent
+-ref=here.parent/'physical-ui-gpu-31l/br_gles.c'
+-tools=Path('/opt/bloodrose/build/mt6779-pvr-31/rose-hwc')
+-libs=tools/'lib/usr/lib/x86_64-linux-gnu'
+-for path,pin in [(ref,'85d46964dfe19fe93151b68cbef7883ece985e487651010d444082c01630ac37'), (here/'br_gles.c','2bd6c28a74606aa5037d36772b8db6b56236750c9b34748c4527dd9290156874')]:
+-    if hashlib.sha256(path.read_bytes()).hexdigest()!=pin: raise ValueError(path)
+-env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',GALLIUM_DRIVER='llvmpipe',
+-         LP_NUM_THREADS='3', EGL_PLATFORM='surfaceless')
+-def run(*argv):
+-    subprocess.run(argv, cwd=here, env=env, timeout=120, check=True)
+-with tempfile.TemporaryDirectory(dir=tools) as tmp:
+-    root=Path(tmp)
+-    cc=['cc','-Wall','-Wextra','-Werror','-std=c11','-DUSE_OZONE','-DBR_HOST_TEST',
+-        '-I'+str(tools/'headers'),'-O2']
+-    link=['-l:libEGL.so.1','-L'+str(libs),'-Wl,-rpath,'+str(libs),'-l:libGLESv2.so.2','-lpthread']
+-    run(*cc,'-o',root/'test','br_gles.c','test_backend.c',*link)
+-    run(root/'test')
+-    for sanitize in (False,True):
+-        flags=cc.copy()
+-        if sanitize:
+-            flags.extend(['-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer'])
+-            env.update(ASAN_OPTIONS='detect_leaks=0:halt_on_error=1',UBSAN_OPTIONS='halt_on_error=1')
+-        run(*flags,'-Dbr_compose_v1=ref_compose','-Dbr_test_end=ref_end','-c',ref,'-o',root/'ref.o')
+-        run(*flags,'-o',root/'bands','br_gles.c','test_bands.c',root/'ref.o',*link)
+-        run(root/'bands')
+--- a/verify_run31.py
++++ b/verify_run31.py
+@@ -9,7 +9,7 @@
+ from profile31 import need, ROOT, pack
+ 
+ def verify(name):
+-    need(re.fullmatch(r'physical-kernel31-glesm-\d{8}T\d{6}Z',name),'Physical #31 directory required')
++    need(re.fullmatch(r'physical-kernel31-glesl-\d{8}T\d{6}Z',name),'Physical #31 directory required')
+     d=ROOT/name
+     need(d.resolve()==d and d.is_dir(),'Unexpected folder')
+     receipts={}
+@@ -28,7 +28,7 @@
+     flash=read('package/flash.log')
+     raw=read('package/recovery.img')
+     need(build['candidate_sha256']==report['candidate_sha256']==pre['image_sha256']==receipts['package/recovery.img']
+-         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31m'
++         and receipts['package/build.json']==report['build_sha256'] and report['arm']=='gpu-31l'
+          and pre['write_target']=='recovery' and pre['product']=='k79v1_64' and pre['unlocked']=='yes'
+          and not pre['is_userspace'] and 0<=pre['preflight_age_seconds']<=120 and
+          re.findall(rb"Writing '([^']+)'",flash)==[b'recovery'] and re.search(rb"Writing 'recovery'\s+OKAY",flash),
+@@ -89,7 +89,7 @@
+                additional_multi_floor=b['multi']-a['multi'] if increasing else None,
+                hwui_app_acceleration_verified=False,zero_copy=False,
+                mean_includes_first_initialization=True,scope='HWC3 present, not application rendering')
+-    return dict(device='CPH2205',variant='gpu-31m',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
++    return dict(device='CPH2205',variant='gpu-31l',gpu_proof=proof,kernel_build=31,preflight=initial['observed_utc'],kernel_sha256=p.IMAGE_SHA,
+         recovery_sha256=build['candidate_sha256'],changed_dtbo_entries=[9],write_target='recovery',staged=stage,
+         ft3518_before_android=state[1],touch=touch,dispatch=dispatch,observation=observation,software_keymint=True,data_limit_mib=768,
+         samples=len(movies),movie_classification=dict(Counter(r['kind'] for r in movies)),
+--- a/vm_dynamic.py
++++ b/vm_dynamic.py
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+ """Run the handset DLL selection and no-device fallback on ARM64 virt.
+ The system directory and the two read-only APEX extracts come from the
+-same system volume as the #31m manifest. This test does not emulate a GPU.
++same system volume as the #31l manifest. This test does not emulate a GPU.
+ """
+ from build_renderer import HERE as LOCAL,LAB,need,digest,pinned
+ import sys,json,os,re,shutil,subprocess as sp
+@@ -14,7 +14,7 @@
+ B=BASE/'rose-hwc'
+ ORIG=B/'a14'
+ K=BASE.parent/'kernel31-ft3518-01-link/out-copy/arch/arm64/boot/Image'
+-IMG='af280dc523a3d77e8237562d23f587a6f15de080e2bdf72b0ce1ce875b0a8709'
++IMG='2b2ea8701a27d4c1b1ba44b10a013218415d65e6f49c90277a323af646cac596'
+ R=P('apex/com.android.runtime')
+ BI=R/'lib64/bionic'
+ SYS=P('system/lib64')

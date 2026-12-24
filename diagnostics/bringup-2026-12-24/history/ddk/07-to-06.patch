@@ -1,0 +1,203 @@
+--- a/build_driver.py
++++ b/build_driver.py
+@@ -44,14 +44,14 @@
+     ident.preflight()
+     return b.verify_inputs()
+ 
+-MM_INPUT=LAB/'private/mm-generation-02'
+-MM_PIN='f454b5fe336bc04b4c6c66a95fdbc90d40ee6f57c5067f93edad7c10c130e7ba'
++MM_INPUT=LAB/'private/mm-generation-01'
++MM_PIN='5dc95b89ef287537fce4c825f9a02f9c47868a4b880e560d9664db56f87a0832'
+ def apply_memory_update(src):
+     manifest=MM_INPUT/'inputs.json'
+     check(sha(manifest)==MM_PIN,'memory input manifest')
+     spec=json.loads(manifest.read_bytes())
+-    check(spec['oppo']==b.COMMIT and spec['commit']=='25162927ed20ef5092eeb3efcca9efcb95976075'
+-          and spec['subdir']==str(b.DDK) and len(spec['files'])==56,'DDK versions')
++    check(spec['oppo']==b.COMMIT and spec['commit']=='9132e1723e7d33c35457dc5709f9bbf1bf0e751a'
++          and spec['subdir']==str(b.DDK) and len(spec['files'])==89,'DDK versions')
+     for name,pin in spec['files'].items():
+         p=P(name)
+         check(not p.is_absolute() and '..' not in p.parts and p.suffix in ('.c','.h')
+@@ -64,13 +64,10 @@
+         check(hashlib.sha256(data).hexdigest()==pin['adapted'] and
+               b'Dual MIT/GPLv2' in data[:1300],'memory input '+name)
+         path.write_bytes(data)
+-    ta=(src/RGX/'rgxta3d.c').read_text()
+-    for name in ('RGXCreateFreeList','RGXCreateHWRTDataSet','RGXCreateZSBufferKM2'):
+-        func=ta.split('PVRSRV_ERROR '+name+'(',1)[1].split('\n}',1)[0]
+-        check('PVRSRV_ERROR_NOT_IMPLEMENTED' not in func and 'return PVRSRV_OK;' in func,name)
+-    check('PMRRefPMR(psFreeList->psFreeListPMR);' in ta and
+-          'PMRUnrefPMR(psFreeList->psFreeListPMR);' in ta and
+-          'psFreeList->uiFreeListPMROffset + ui32MapSize <= uiPMRSize' in ta,'PMR checks')
++    defs=src/'hwdefs/rogue/km/rgxdefs_km.h'
++    check(sha(defs)=='5b84604f3e6e4da4ab54ec3a2b577e7585a37ace6abddb5e7aa9add8b9a0ae7e' and
++          sha(HERE/'rgxdefs_km.h')=='49b2e48c0a70d80a037bb23f1b0851cd5bec51d34187e9204b66b2ef646896da','PM dimensions')
++    shutil.copyfile(HERE/'rgxdefs_km.h',defs)
+     # Compile the exact sizes observed from the ARM64 F.72 library on the phone.
+     bridge=src/'generated/rogue/mm_bridge/server_mm_bridge.c'
+     with bridge.open('a') as f:
+@@ -84,7 +81,7 @@
+     inputs={
+         'mm':'f22d614a162658aaaa290266ed39547c784721b1b4f9620941a26bc542f1b019',
+         'dmabuf':'8635363e85b81e0b17083eea3ea7a2cea6d6cd739cde39525616d32259b488a6',
+-        'rgxta3d':'b7353d0796f615a98860529e8f37f6a718c55c015c3f68557f2b6a607b664c94',
++        'rgxta3d':'a956a78ba5b9ae28a56204dc758748928f005f3995042f9a30bf0f10e4de2665',
+         'rgxtq':'aaa5c9f5a6fe07db94ee73ef12e7ffac59fb52c92afa33fa59a067e9fa05ec37',
+     }
+     operations=[
+@@ -125,7 +122,7 @@
+ def service_results(src):
+     # Record only the typed result of normal graphics operations. No argument data.
+     groups={'mm':46,'dmabuf':3,'cache':3,'cmm':3,'srvcore':17,'sync':10,
+-            'rgxcmp':8,'rgxta3d':16,'rgxtq':5,'rgxtq2':8,'rgxkicksync':4,'pvrtl':8}
++            'rgxcmp':8,'rgxta3d':18,'rgxtq':5,'rgxtq2':8,'rgxkicksync':4,'pvrtl':8}
+     for section,count in groups.items():
+         file=src/'generated/rogue'/(section+'_bridge')/('server_'+section+'_bridge.c')
+         orig=file.read_text()
+@@ -164,7 +161,7 @@
+     def before(needle,msg):
+         return needle, 'br_trace('+msg+');\n\t'+needle
+     bridge=ENVL/'pvr_bridge_k.c'
+-    check(sha(src/bridge)=='6b6a0138aa38bc358d0b25f150a6d13089aec6b9ab6938dbaab2b9933a982d90','bridge baseline')
++    check(sha(src/bridge)=='3d58c4ba9de31e05a6963bcd5d0f2f9e1fb64d51eb3b8752ad63a3e161ad1427','bridge baseline')
+     check(re.search(r'^#define PVRSRV_BRIDGE_MM\s+6UL$',(src/'services/include/pvr_bridge.h').read_text(),re.M)
+           and re.search(r'^#define PVRSRV_BRIDGE_MM_DEVMEMINTMAPPAGES\s+PVRSRV_BRIDGE_MM_CMD_FIRST\+24$',
+                         (src/'generated/rogue/mm_bridge/common_mm_bridge.h').read_text(),re.M),'MM labels')
+@@ -175,17 +172,17 @@
+     # Preserve Linux 6.6's active/requested permission invariant. Do not set
+     # any VMA bits. Retain PMR and shared-map checks in the original code.
+     shutil.copyfile(HERE/'br_cpu_map.h',src/'include/br_cpu_map.h')
+-    start=original.index('\t/* Note: PMRMMapPMR')
+-    end=start
++    start=original.index('\t/* Forcibly clear the VM_MAYWRITE')
++    end=original.index('\n\t/* Note: PMRMMapPMR',start)
+     guard='\t/* Strip potential writes from read-only CPU mappings only. */\n' \
+           '\tif (br_cpu_map_clear(ps_vma->vm_flags))\n' \
+-          '\t\tvm_flags_clear(ps_vma, VM_MAYWRITE);\n\n'
+-    check('VM_MAYWRITE' not in original,'base VMA profile')
++          '\t\tpvr_vm_flags_clear(ps_vma, VM_MAYWRITE);\n'
++    check(original[start:end].count('pvr_vm_flags_clear(ps_vma, VM_MAYWRITE);')==1,'read-only mapping')
+     mmap=original.index('PVRSRV_MMap(struct file')
+     lookup=original.index('\teError = PVRSRVLookupHandle(',mmap)
+     guard2='\tif (!br_cpu_map_allowed(ps_vma->vm_flags))\n\t\treturn -EACCES;\n\n'
+     original=original[:lookup]+guard2+original[lookup:start]+guard+original[end:]
+-    original='#include "br_cpu_map.h"\n'+original
++    original=original.replace('#include "kernel_compatibility.h"','#include "kernel_compatibility.h"\n#include "br_cpu_map.h"')
+     check(original.count('#include "br_cpu_map.h"')==1 and
+           original.count('PMRMMapPMR(psPMR, ps_vma, uiProtFlags);')==1 and
+           'PVRSRV_CHECK_CPU_WRITEABLE(psPMR->uiFlags)' in (src/'services/server/common/pmr.c').read_text()
+@@ -259,7 +256,7 @@
+ 
+ def source_pins():
+     return {str(p.relative_to(LAB)):sha(p) for p in
+-            [MM_INPUT/'inputs.json',HERE/'br_cpu_map.h',HERE/'build_driver.py',HERE/'table_layout.py',HERE/'br_mfg.c',HERE/'br_trace.h',PATCH,
++            [MM_INPUT/'inputs.json',HERE/'rgxdefs_km.h',HERE/'br_cpu_map.h',HERE/'build_driver.py',HERE/'table_layout.py',HERE/'br_mfg.c',HERE/'br_trace.h',PATCH,
+              POWER/'lorne_domains.h',POWER/'lorne_board.h',LAB/'build.py']}
+ 
+ def build(label):
+--- a/build_guest.py
++++ b/build_guest.py
+@@ -6,8 +6,8 @@
+ from build_driver import BASE, HERE, LAB, KO, F72, check, sha, command
+ from build_survey import emit
+ 
+-PIN='a7505bdd6c7f50c76a81f5529a8e5a299baef34ea6b9e03909df8b654f46fb55'
+-DDK=BASE/'ddk-12'
++PIN='7d5ba91b85598518a9bb9cb4fa3f69b45de3b4b6c7bb368a177ca8c9c59e44b9'
++DDK=BASE/'ddk-11'
+ 
+ def sign(work):
+     check(sha(DDK/'driver.json')==PIN,'DDK receipt')
+@@ -19,14 +19,14 @@
+           all(info['versions'].get(k)==v for k,v in base['module']['versions'].items()),'baseline imports')
+     routines=set(('DevmemXIntReserveRange DevmemXIntUnreserveRange DevmemXIntMapPages DevmemXIntUnmapPages '
+                   'DevmemIntReserveRange2 DevmemIntUnreserveRange2 DevmemIntMapPMR2 DevmemIntUnmapPMR2 '
+-                  'DevmemIntChangeSparse2 RGXCreateFreeList RGXCreateZSBufferKM2 RGXCreateHWRTDataSet').split())
++                  'DevmemIntChangeSparse2 RGXCreateFreeList2 RGXCreateZSBufferKM2 RGXCreateHWRTDataSet2').split())
+     symbols={l.split()[-1] for l in command('llvm-nm',DDK/'src/pvrsrvkm.ko').splitlines() if l.strip()}
+-    check(routines<=symbols and {'PVRSRVBridgeRGXCreateZSBuffer2','PVRSRVBridgeRGXCreateFreeList',
++    check(routines<=symbols and {'PVRSRVBridgeRGXCreateZSBuffer2',
+           'PVRSRVBridgeDevmemXIntMapPages','PVRSRVBridgeDevmemIntReserveRange2'}<=symbols,'MM services')
+     src=DDK/'pvrsrvkm.nodebug.ko'
+-    check(sha(src)==info['without_debug'] and info['crc_match'] and info['crc_count']==269
+-          and info['versions']==base['module']['versions']
+-          and 'sysfs_emit_at' in info['versions']
++    check(sha(src)==info['without_debug'] and info['crc_match'] and info['crc_count']==274
++          and {'__traceiter_gpu_mem_total','__tracepoint_gpu_mem_total','find_pid_ns',
++               'init_pid_ns','put_pid'}<=set(info['versions']) and 'sysfs_emit_at' in info['versions']
+           and 'kmalloc_size_roundup' in info['versions']
+           and all(x.endswith(('[-Wunused-but-set-variable]','[-Wimplicit-fallthrough]'))
+                   for x in doc['warnings']), 'DDK review')
+--- a/build_probe.py
++++ b/build_probe.py
+@@ -29,20 +29,20 @@
+     out=PRIVATE/label
+     check(not w.exists() and not out.exists(),'new label required')
+     reference=evidence()
+-    extra='0897de99aae35343f6736ed3f4cda15f32a5aa748ef1ac1f259621c5594b5c6f'
+-    old=read(PRIVATE/'probe-18/build.json',extra)
+-    check(old['driver']=='a7505bdd6c7f50c76a81f5529a8e5a299baef34ea6b9e03909df8b654f46fb55' and old['firmware']==reference['firmware']
++    extra='eb0d2d295d1ab765a96bba5d5d1101782bfeb5cc5498ffbf266a48f557929f05'
++    old=read(PRIVATE/'probe-16/build.json',extra)
++    check(old['driver']=='7d5ba91b85598518a9bb9cb4fa3f69b45de3b4b6c7bb368a177ca8c9c59e44b9' and old['firmware']==reference['firmware']
+           and old['board']==reference['board'] and old['image_sha256']==reference['image_sha256']==KERNEL
+           and all(sha(LAB/n)==h for n,h in old['source'].items()),'driver lineage')
+-    for d in ['vm-ddk-v18']+['board-ddk-v18-'+m for m in ('native-power','ged','board','no-sh','no-fw','wrong-path')]:
++    for d in ['vm-ddk-v16']+['board-ddk-v16-'+m for m in ('native-power','ged','board','no-sh','no-fw','wrong-path')]:
+         ctrl=json.loads((BASE/d/'result.json').read_bytes())
+         check(ctrl.get('control_result',ctrl.get('verified')) and not ctrl['hardware'] and
+               ctrl['kernel']==KERNEL and ctrl['module']==old['files']['pvrsrvkm.ko'] and
+               sha(BASE/d/'console.log')==ctrl['console'] and
+               'BRVM memory counters zero' in (BASE/d/'console.log').read_text(errors='replace'),d)
+     vm_verified()
+-    tbl=BASE/'vm-tables-05'
+-    table_pin='5a2b9eebab60bc0c0475f87d261f2d05e7b607ae148485af502a7326574a07c9'
++    tbl=BASE/'vm-tables-04'
++    table_pin='13b1c4c4ccc665a821259cfc7756287a224517f2e525b8230db3a4f9b351f4ce'
+     tables=read(tbl/'result.json',table_pin)
+     check(tables['verified'] and not tables['hardware'] and not tables['firmware_started']
+           and tables['vm_module']!=old['files']['pvrsrvkm.ko'] and tables['image']==KERNEL
+@@ -62,7 +62,7 @@
+     sources={n:sha(HERE/n) for n in local}
+     items,h=layout(files(w),w)
+     (w/'vk_files.h').write_text(h)
+-    signed=PRIVATE/'probe-18/pvrsrvkm.ko'
++    signed=PRIVATE/'probe-16/pvrsrvkm.ko'
+     check(sha(signed)==old['files']['pvrsrvkm.ko'] and signed.read_bytes().endswith(b'~Module signature appended~\n'),'signature')
+     root=LAB.parents[1]/'target-powervr-f72-01'
+     cfg=json.loads((root/'firmware.json').read_bytes())
+--- a/table_layout.py
++++ b/table_layout.py
+@@ -1,15 +1,15 @@
+ """Adapt the private PowerVR bookkeeping tables to the Linux 6.6 C dialect.
+ 
+-Inputs are from the reviewed OPPO and aligned v1.13 memory sources. All three arrays are
++Inputs are from the reviewed OPPO and Mudita v1.13 sources. All three arrays are
+ internal to the kernel. No firmware structure or userspace ABI is changed.
+ """
+ from hashlib import sha256
+ 
+ ORIGINAL = {
+-    'common/pvr_notifier.c':'3d1bc1d1d5010ecb3637f56165c13acb9c75358c11748559fa580c03c91fa02d',
+-    'common/mmu_common.c':'aa9b6b540742c9bcbd8c4a8acf6ff942d86c6ac20e719cea2e6d39b48af862e5',
+-    'common/pmr.c':'248482094c7c592dce12ee64a9c4e20929a184931f0392f1084c926f530eef13',
+-    'include/pmr.h':'4040d4d4d80d2781678105e79836215d312ae6df5c12b1ea0a93e524592167d8',
++    'common/pvr_notifier.c':'cd3b2feb81f6a7270de4b9db7e98371555bc63e1af730f3936d9ba96ffb3e73b',
++    'common/mmu_common.c':'c47cb75a543ee3142cda2d8452041b07623e7b00fa11c58032c9923a5f301474',
++    'common/pmr.c':'97ae7f5fb6ca079952d1f702ee196c428983d523bfd99a0738c79af95296d85e',
++    'include/pmr.h':'b781453cafd4eff85db29da63726fc640fad579ac6ab733d8c7b5117e1cca1d6',
+ }
+ 
+ def once(txt, old, new):
+--- a/vm_dispatch.inc
++++ b/vm_dispatch.inc
+@@ -45,7 +45,7 @@
+ int br_dispatch_vm(void)
+ {
+     int mm = br_vm_group(PVRSRV_BRIDGE_MM, 37, 45);
+-    int render = br_vm_group(PVRSRV_BRIDGE_RGXTA3D, 0, 15);
++    int render = br_vm_group(PVRSRV_BRIDGE_RGXTA3D, 15, 17);
+     pr_info("BR_VM_DISPATCH memory=%d render=%d\n", mm, render);
+     return mm || render || br_flags_vm();
+ }

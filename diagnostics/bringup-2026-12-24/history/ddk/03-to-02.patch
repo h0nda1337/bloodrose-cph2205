@@ -1,0 +1,167 @@
+--- a/br_mfg.c
++++ b/br_mfg.c
+@@ -52,50 +52,6 @@
+ 		atomic_inc(&success[op]);
+ }
+ 
+-/* Only aggregate the outcome of our normal Vulkan workload. Record the
+- * first and last rejected calls, never user pointers or the data itself.
+- * Read the values only after the graphics worker exits. */
+-static atomic_t br_calls, br_rejects, br_mm_calls, br_mm_pages;
+-struct br_failure {
+-	atomic_t group, command, input, output, status;
+-};
+-static struct br_failure br_head, br_tail;
+-static void br_record_failure(struct br_failure *f, unsigned int group,
+-			      unsigned int command, unsigned int input,
+-			      unsigned int output, int status)
+-{
+-	atomic_set(&f->group, group);
+-	atomic_set(&f->command, command);
+-	atomic_set(&f->input, input);
+-	atomic_set(&f->output, output);
+-	atomic_set(&f->status, status);
+-}
+-
+-void br_dispatch(unsigned int group, unsigned int command,
+-		 unsigned int input, unsigned int output, int status)
+-{
+-	atomic_inc(&br_calls);
+-	if (group == 6) {
+-		atomic_inc(&br_mm_calls);
+-		if (command == 24)
+-			atomic_inc(&br_mm_pages);
+-	}
+-	if (!status)
+-		return;
+-	if (atomic_inc_return(&br_rejects) == 1)
+-		br_record_failure(&br_head, group, command, input, output, status);
+-	br_record_failure(&br_tail, group, command, input, output, status);
+-}
+-
+-static int br_print_failure(char *buf, int used, const char *tag, struct br_failure *f)
+-{
+-	return sysfs_emit_at(buf, used,
+-		"%s_group=%d\n%s_cmd=%d\n%s_in=%d\n%s_out=%d\n%s_err=%d\n",
+-		tag, atomic_read(&f->group), tag, atomic_read(&f->command),
+-		tag, atomic_read(&f->input), tag, atomic_read(&f->output),
+-		tag, atomic_read(&f->status));
+-}
+-
+ static int br_memory_get(char *buf, const struct kernel_param *kp)
+ {
+ 	unsigned int i;
+@@ -105,11 +61,6 @@
+ 		used += sysfs_emit_at(buf, used, "op_%s=%d\nerr_%s=%d\n",
+ 				op_names[i], atomic_read(&success[i]), op_names[i],
+ 				atomic_read(&first[i]));
+-	used += sysfs_emit_at(buf, used, "br_calls=%d\nbr_rejects=%d\nbr_mm=%d\nbr_pages=%d\n",
+-		atomic_read(&br_calls), atomic_read(&br_rejects),
+-		atomic_read(&br_mm_calls), atomic_read(&br_mm_pages));
+-	used += br_print_failure(buf, used, "head", &br_head);
+-	used += br_print_failure(buf, used, "tail", &br_tail);
+ 	return used;
+ }
+ static const struct kernel_param_ops mem_ops = { .get = br_memory_get };
+--- a/br_trace.h
++++ b/br_trace.h
+@@ -23,6 +23,4 @@
+ 	BR_OP_COUNT
+ };
+ void br_complete_op(enum br_op op, int result);
+-void br_dispatch(unsigned int group, unsigned int command,
+-		 unsigned int input, unsigned int output, int status);
+ #endif
+--- a/build_driver.py
++++ b/build_driver.py
+@@ -96,18 +96,6 @@
+         return needle,needle+'\n\tbr_trace('+msg+');'
+     def before(needle,msg):
+         return needle, 'br_trace('+msg+');\n\t'+needle
+-    bridge=ENVL/'pvr_bridge_k.c'
+-    check(sha(src/bridge)=='5767aa77a62bc2da541bad411eedfa25b8412538cd9f59fc31abbc3f8282015d','bridge baseline')
+-    check(re.search(r'^#define PVRSRV_BRIDGE_MM\s+6UL$',(src/'services/include/pvr_bridge.h').read_text(),re.M)
+-          and re.search(r'^#define PVRSRV_BRIDGE_MM_DEVMEMINTMAPPAGES\s+PVRSRV_BRIDGE_MM_CMD_FIRST\+24$',
+-                        (src/'generated/rogue/mm_bridge/common_mm_bridge.h').read_text(),re.M),'MM labels')
+-    call='error = BridgedDispatchKM(psConnection, &sBridgePackageKM);'
+-    tap='\n\tbr_dispatch(sBridgePackageKM.ui32BridgeID, sBridgePackageKM.ui32FunctionID,\n' \
+-        '\t\t    sBridgePackageKM.ui32InBufferSize, sBridgePackageKM.ui32OutBufferSize, (int)error);'
+-    original=(src/bridge).read_text()
+-    instrument(bridge,[(call,call+tap)])
+-    check((src/bridge).read_text().removeprefix('#include "br_trace.h"\n').replace(tap,'')==original,
+-          'preserve dispatch and return')
+     instrument(DRM/'pvr_platform_drv.c',[
+         after('ret = pvr_drm_load(ddev, 0);','BR_LOAD, ret ? ret : 1'),
+         after('ret = drm_dev_register(ddev, 0);','BR_REGISTER, ret ? ret : 1')])
+@@ -198,7 +186,7 @@
+     check({'clk_rate_exclusive_get','regulator_get_mode','__clk_is_enabled','of_iomap','kmalloc_size_roundup'}<=imp,'board hooks')
+     check(not any(n.startswith(('clk_set_', 'regulator_set_', 'regulator_enable','regulator_disable',
+                                'dev_pm_opp_','__devm_regulator_get')) for n in imp),'DVFS')
+-    check(all(name in command('llvm-nm',mod) for name in ('br_trace','br_complete_op','br_memory_get','br_dispatch')),'telemetry')
++    check(all(name in command('llvm-nm',mod) for name in ('br_trace','br_complete_op','br_memory_get')),'telemetry')
+     check(compiler==evidence() and sources==source_pins(),'drift during the build')
+     result=dict(label=label,kernel=31,image_sha256=b.PINS['arch/arm64/boot/Image'],ddk='1.13@5776728',
+                 bvnc='24.50.208.504',oppo=b.COMMIT,compiler=compiler,source=sources,
+--- a/build_guest.py
++++ b/build_guest.py
+@@ -6,8 +6,8 @@
+ from build_driver import BASE, HERE, LAB, KO, F72, check, sha, command
+ from build_survey import emit
+ 
+-PIN='8dcef3e323cabb97e722347b671609becd56d18355dc5d2d20f2c66bd012a611'
+-DDK=BASE/'ddk-07'
++PIN='e131fced5c7b658fb198c1d819b700794b13281fe1835c7e8d2cbf47ab283c10'
++DDK=BASE/'ddk-06'
+ 
+ def sign(work):
+     check(sha(DDK/'driver.json')==PIN,'DDK receipt')
+--- a/build_probe.py
++++ b/build_probe.py
+@@ -29,12 +29,12 @@
+     out=PRIVATE/label
+     check(not w.exists() and not out.exists(),'new label required')
+     reference=evidence()
+-    extra='b00bec8eb6fa51cf2d5f7bdde1f4f07ffa6e30167951d18dafad1f78b31b1427'
+-    old=read(PRIVATE/'probe-10/build.json',extra)
+-    check(old['driver']=='8dcef3e323cabb97e722347b671609becd56d18355dc5d2d20f2c66bd012a611' and old['firmware']==reference['firmware']
++    extra='3a2aa2fa88e31c4cfabf7a7dfd062faec9932a4859dfec9c9ffcb02ef6d5eddb'
++    old=read(PRIVATE/'probe-07/build.json',extra)
++    check(old['driver']=='e131fced5c7b658fb198c1d819b700794b13281fe1835c7e8d2cbf47ab283c10' and old['firmware']==reference['firmware']
+           and old['board']==reference['board'] and old['image_sha256']==reference['image_sha256']==KERNEL
+           and all(sha(LAB/n)==h for n,h in old['source'].items()),'driver lineage')
+-    for d in ['vm-ddk-v10']+['board-ddk-v10-'+m for m in ('native-power','ged','board','no-sh','no-fw','wrong-path')]:
++    for d in ['vm-ddk-v07']+['board-ddk-v07b-'+m for m in ('native-power','ged','board','no-sh','no-fw','wrong-path')]:
+         ctrl=json.loads((BASE/d/'result.json').read_bytes())
+         check(ctrl.get('control_result',ctrl.get('verified')) and not ctrl['hardware'] and
+               ctrl['kernel']==KERNEL and ctrl['module']==old['files']['pvrsrvkm.ko'] and
+@@ -49,7 +49,7 @@
+     sources={n:sha(HERE/n) for n in local}
+     items,h=layout(files(w),w)
+     (w/'vk_files.h').write_text(h)
+-    signed=PRIVATE/'probe-10/pvrsrvkm.ko'
++    signed=PRIVATE/'probe-07/pvrsrvkm.ko'
+     check(sha(signed)==old['files']['pvrsrvkm.ko'] and signed.read_bytes().endswith(b'~Module signature appended~\n'),'signature')
+     root=LAB.parents[1]/'target-powervr-f72-01'
+     cfg=json.loads((root/'firmware.json').read_bytes())
+--- a/vm_board.py
++++ b/vm_board.py
+@@ -72,7 +72,7 @@
+         allowed.update({'ged','gpufreq'})
+     require(children==allowed,'extra board resources')
+     src=HERE/'vm_init.c'
+-    require(digest(src)=='71fdd196f32d639327a0bd28b1d4a3b87688c43ef67219d93394b2438a97c32b','VM source')
++    require(digest(src)=='b0722221a62517f08a8268f25c0c23875ba865c59db0f95fa43c15b651460613','VM source')
+     old='access("/sys/firmware/devicetree/base/soc/mfg_lorne@13000000",F_OK)==0'
+     require(src.read_text().count(old)==1,'VM guard')
+     text=src.read_text().replace(old,'access("/sys/firmware/devicetree/base/bloodrose,vm-guard",F_OK)!=0 ||\n'
+--- a/vm_init.c
++++ b/vm_init.c
+@@ -41,7 +41,7 @@
+             if (p>=0) close(p);
+             int mf=open("/sys/module/pvrsrvkm/parameters/br_memory", O_RDONLY|O_CLOEXEC);
+             char mtxt[768]={0};
+-            static const char zero[]="op_pmr=0\nerr_pmr=0\nop_locked=0\nerr_locked=0\nop_map=0\nerr_map=0\nop_reserve=0\nerr_reserve=0\nop_pages=0\nerr_pages=0\nop_import=0\nerr_import=0\nop_export=0\nerr_export=0\nop_context=0\nerr_context=0\nop_ta3d=0\nerr_ta3d=0\nop_tq=0\nerr_tq=0\nbr_calls=0\nbr_rejects=0\nbr_mm=0\nbr_pages=0\nhead_group=0\nhead_cmd=0\nhead_in=0\nhead_out=0\nhead_err=0\ntail_group=0\ntail_cmd=0\ntail_in=0\ntail_out=0\ntail_err=0\n";
++            static const char zero[]="op_pmr=0\nerr_pmr=0\nop_locked=0\nerr_locked=0\nop_map=0\nerr_map=0\nop_reserve=0\nerr_reserve=0\nop_pages=0\nerr_pages=0\nop_import=0\nerr_import=0\nop_export=0\nerr_export=0\nop_context=0\nerr_context=0\nop_ta3d=0\nerr_ta3d=0\nop_tq=0\nerr_tq=0\n";
+             if (mf<0 || read(mf,mtxt,sizeof(mtxt)-1)!=(ssize_t)sizeof(zero)-1 || strcmp(mtxt,zero)) {
+                 puts("BRVM counters failed");
+                 goto out;

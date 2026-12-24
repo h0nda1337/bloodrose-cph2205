@@ -1,0 +1,5 @@
+# Borrador 31r
+
+[31r-incomplete.patch](31r-incomplete.patch) recoge el trabajo interrumpido tras la prueba del 31q. Se aplica sobre una copia de las fuentes de 31q. Contiene una interpretación preliminar de la región modificada y los cambios del comparador de filas. El servicio aún no entrega esos datos a la nueva función. Faltan integración, pruebas de exactitud, compilación y medición en el teléfono.
+
+El contrato de [LayerCommand de AOSP](https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/android17-release/graphics/composer/aidl/android/hardware/graphics/composer3/LayerCommand.aidl) y la [interfaz de HWC](https://android.googlesource.com/platform/hardware/libhardware/+/89c7452/include/hardware/hwcomposer2.h) distinguen la ausencia de regiones de un rectángulo vacío. Antes de activar esta ruta hay que verificar ese contrato en el productor de Android 14 y contrastar cada cuadro de prueba con la composición completa. Ninguna cifra del 31q se atribuye a este parche.

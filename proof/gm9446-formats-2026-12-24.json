@@ -1,0 +1,497 @@
+{
+  "api": 4198531,
+  "ahb_rev": 3,
+  "rows": [
+    {
+      "fmt": 0,
+      "usage": 0,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 0,
+      "usage": 0,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 0,
+      "usage": 0,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 0,
+      "usage": 0,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 0,
+      "usage": 1,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 0,
+      "usage": 1,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 0,
+      "usage": 1,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 0,
+      "usage": 1,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 0,
+      "usage": 2,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 0,
+      "usage": 2,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 0,
+      "usage": 2,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 0,
+      "usage": 2,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 0,
+      "usage": 3,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 0,
+      "usage": 3,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 0,
+      "usage": 3,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 0,
+      "usage": 3,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 1,
+      "usage": 0,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 1,
+      "usage": 0,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 1,
+      "usage": 0,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 1,
+      "usage": 0,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 1,
+      "usage": 1,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 1,
+      "usage": 1,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 1,
+      "usage": 1,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 1,
+      "usage": 1,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 1,
+      "usage": 2,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 1,
+      "usage": 2,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 1,
+      "usage": 2,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 1,
+      "usage": 2,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 1,
+      "usage": 3,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 1,
+      "usage": 3,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 1,
+      "usage": 3,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 1,
+      "usage": 3,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 2,
+      "usage": 0,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 2,
+      "usage": 0,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 2,
+      "usage": 0,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 2,
+      "usage": 0,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 2,
+      "usage": 1,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 2,
+      "usage": 1,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 2,
+      "usage": 1,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 2,
+      "usage": 1,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 2,
+      "usage": 2,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 2,
+      "usage": 2,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 2,
+      "usage": 2,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 2,
+      "usage": 2,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 2,
+      "usage": 3,
+      "chain": 0,
+      "result": 0,
+      "fits": true,
+      "features": 0,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 2,
+      "usage": 3,
+      "chain": 1,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 0
+    },
+    {
+      "fmt": 2,
+      "usage": 3,
+      "chain": 2,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    },
+    {
+      "fmt": 2,
+      "usage": 3,
+      "chain": 3,
+      "result": 0,
+      "fits": true,
+      "features": 7,
+      "compatible": false,
+      "usage_summary": 3
+    }
+  ],
+  "when_utc": "2026-12-24T03:11:16.004926+00:00",
+  "target": "CPH2205 ColorOS F.72",
+  "gpu": "GM9446",
+  "driver": 5776728,
+  "loader": "libvulkan.so",
+  "physical_device_only": true,
+  "removed": true,
+  "source_sha": "f286c2585bf44a9649f108fe4bb0699c985a6e1b05ad5c847b2378ef5df9cfb2",
+  "binary_sha": "b603ecce330c8b53a78449e931be121050ab8740598f7de1d02a6b0fa5992b84",
+  "script_sha": "c0cfc060c738c1e665dca69311e33f84e9350a0737b79e0ec558ddedf7b99201",
+  "normal_after": true
+}
